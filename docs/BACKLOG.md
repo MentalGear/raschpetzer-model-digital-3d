@@ -351,6 +351,24 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   — the first reveal shot; later loops and the other reveal shots skip it (`attract.revealDone`).
   The descent toward the station starts at the sports complex (46 m there, 34 m after it).
   Idea: make it a setting (once / every loop).
+- **Seventh round (2026-11-29).** (1) Menu *Other buildings: none / ghosts / full* (default **none**)
+  replaces the "only landmarks solid" checkbox; landmarks stay solid. (2) *Site name label (far view)*
+  (default on): "Raschpëtzer" as a projected UI label on a dark-red pill over the site (a first
+  attempt painted the letters onto the hillside texture — dropped: hard to read at the low
+  tour angles); it replaces the floating far-away marker and fades out when the camera is close. (3) The opening flight draws the foot
+  route to the site (Rue Jean Mercatoris) as it climbs toward the plateau — data in
+  `data/tour.json` → `walkway` (OSM foot route, simplified to 3 m; `fromKey`/`toKey` time the
+  drawing). The final overview (steeper, framed on the plateau) shows **both** routes in their own
+  colours — town route amber, car park → visitor gallery green (`walkwayParking`) — and two **QR
+  cards** (site, car park; `assets/poi/qr-*.svg`, Google Maps directions links, made with `segno`;
+  to change a target, regenerate the SVG). Idea: label the street on the line; also draw it in the Explore view on request.
+  (4) Bug: stopping the tour part-way could leave zoom/orbit restricted — not reproduced in
+  automated runs, so the stop now hard-resets the controls (zoom/rotate/pan enabled, navigation
+  mode and zoom limits re-applied) and any user grab cancels the fly-back animation that used to
+  fight the drag. If it still happens: note the device (touch / trackpad / mouse) and the shot.
+  (4b) The thick blue aqueduct line in the far view is off (`FAR_LINE` in `index.html`).
+  (5) The 5 m / 25 m map lines on the melting terrain edge zig-zagged on the coarse context
+  terrain and looked like glitches: off (`EDGE_CONTOURS` in `index.html` brings them back).
 - **Loading screen, lower station fly-over, clearer dots — done 2026-11-24 (fifth round).**
   - `#loading` overlay covers the page until terrain, aerial photos and building atlases (HQ set
     too, when wanted) are in; the tour is built and frozen at t = 0 behind it, then starts when it

@@ -873,6 +873,14 @@
         #attract .at-cap-text { font-size: clamp(0.9rem, 1.4vw, 1.1rem); line-height: 1.45; color: #e7e1d6; }
         /* Station photo (data/poi.json tourPhoto): lower right, clear of the caption (lower left)
            and of the POI, which the shots frame left of centre. */
+        #attract .at-qr { position: absolute; right: clamp(20px, 4vw, 64px); bottom: clamp(56px, 9vh, 110px); display: flex; gap: 14px;
+            transition: opacity 0.6s ease, transform 0.6s ease; }
+        #attract .at-qr.hidden { opacity: 0; transform: translateY(8px); }
+        #attract .at-qr .qr { width: clamp(112px, 12vw, 150px); background: rgba(10,14,22,0.72); backdrop-filter: blur(6px); border-radius: 12px;
+            padding: 8px 8px 10px; border: 1px solid rgba(255,255,255,0.18); border-top: 4px solid var(--qc); color: #fff; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
+        #attract .at-qr img { width: 100%; display: block; border-radius: 6px; background: #fff; }
+        #attract .at-qr b { display: block; margin-top: 7px; font-size: 0.8rem; }
+        #attract .at-qr span { display: block; font-size: 0.64rem; opacity: 0.75; line-height: 1.25; margin-top: 2px; }
         #attract .at-photo { position: absolute; right: clamp(20px, 4vw, 64px); bottom: clamp(56px, 9vh, 110px);
             width: min(380px, 30vw); transition: opacity 0.6s ease, transform 0.6s ease; }
         #attract .at-photo.hidden { opacity: 0; transform: translateY(8px); }
@@ -886,6 +894,11 @@
         #attract .at-prompt { position: absolute; left: 50%; bottom: clamp(16px, 3vh, 34px); transform: translateX(-50%);
             font-size: clamp(0.8rem, 1.3vw, 1rem); letter-spacing: 0.28em; text-transform: uppercase; color: #fbf6ec;
             text-shadow: 0 1px 8px rgba(0,0,0,0.8); animation: atPulse 2.2s ease-in-out infinite; white-space: nowrap; }
+        #site-label { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; white-space: nowrap;
+            font: 700 1.05rem/1 "Helvetica Neue", Arial, system-ui, sans-serif; letter-spacing: 0.04em; color: #fff4d6;
+            background: rgba(150,38,28,0.88); border: 1.5px solid rgba(255,244,214,0.85); border-radius: 999px;
+            padding: 8px 16px 8px 12px; box-shadow: 0 3px 14px rgba(0,0,0,0.4); backdrop-filter: blur(3px); }
+        #site-label .sl-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ffd27a; margin-right: 8px; }
         #loading { position: fixed; inset: 0; z-index: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
             background: radial-gradient(ellipse at 50% 40%, #1d2a3d 0%, #0b1018 70%); color: #f5efe4; transition: opacity 0.9s ease; font-family: -apple-system, 'Inter', sans-serif; }
         #loading.done { opacity: 0; pointer-events: none; }
@@ -1227,7 +1240,8 @@
                 <label class="check-row"><input type="checkbox" id="param-ghost-apron" checked> Surrounding&nbsp;context&nbsp;(town,&nbsp;valley,&nbsp;villa)</label>
                 <label class="check-row" style="margin-left:22px"><input type="checkbox" id="param-buildings" checked> 3D&nbsp;buildings&nbsp;(ACT&nbsp;2023,&nbsp;textured)</label>
                 <label class="check-row" style="margin-left:44px"><input type="checkbox" id="param-buildings-see" checked> See&nbsp;through&nbsp;buildings&nbsp;in&nbsp;the&nbsp;way</label>
-                <label class="check-row" style="margin-left:44px" title="Town hall, sports complex, castle / IFEN, station and church stay solid; every other building is a translucent grey ghost"><input type="checkbox" id="param-buildings-ghost" checked> Only&nbsp;landmarks&nbsp;solid&nbsp;(others&nbsp;ghosted)</label>
+                <label class="check-row" style="margin-left:44px" title="Town hall, sports complex, castle / IFEN, station and church always stay solid. This is what happens to every other building of the town."><span>Other&nbsp;buildings:</span> <select id="param-other-buildings" style="margin-left:6px"><option value="none" selected>none</option><option value="ghost">ghosts</option><option value="full">full</option></select></label>
+                <label class="check-row" style="margin-left:22px" title="Shows the site name as a label with a background over the plateau, instead of the floating marker."><input type="checkbox" id="param-mountain-name" checked> Site&nbsp;name&nbsp;label&nbsp;(far&nbsp;view)</label>
                 <label class="check-row" style="margin-left:22px"><input type="checkbox" id="param-edge-fade" checked> Soft&nbsp;edge&nbsp;(fade&nbsp;into&nbsp;background)</label>
                 <label class="check-row" style="margin-left:22px" title="Loads ~40 MB more: 4096² building-texture atlases (768 px façades near the key spots) and a finer aerial photo of the town context. Meant for a big display with a capable GPU (~1 GB of video memory)."><input type="checkbox" id="param-hq-assets"> High&#8209;quality&nbsp;textures&nbsp;(big&nbsp;screen)</label>
                 <div class="opt-group" id="grp-hires-inset">
@@ -1432,6 +1446,7 @@
             <div class="at-subsub" id="at-subsub">Still carrying water after nearly 1,900 years</div>
             <div class="at-rule"></div>
         </div>
+        <div class="at-qr hidden" id="at-qr"></div>
         <div class="at-photo hidden" id="at-photo">
             <img id="at-cap-img" class="at-cap-img" alt="" hidden>
             <div class="at-cap-credit" id="at-cap-credit"></div>
@@ -1606,6 +1621,8 @@
             attractMode: true,            // title screen + ~90 s camera tour on load and after 2 min idle (kiosk)
             showBuildings: true,          // 3D buildings (ACT 2023 LOD2 textured; OSM fallback) on the surrounding-context terrain
             buildingsSeeThrough: true,    // buildings between the camera and its target dissolve (dithered)
+            otherBuildings: 'none',        // town buildings that are not landmarks: 'none' | 'ghost' | 'full'
+            mountainName: true,           // write the name into the hillside (and drop the floating far-away marker)
             buildingsGhostTown: true,     // only landmark buildings (data/poi.json buildingRadius) solid; the rest faint ghosts
             hqBuildings: /[?&]hq=0\b/.test(location.search) ? false : (/[?&]hq=1\b/.test(location.search) || Math.max(innerWidth, innerHeight) * (window.devicePixelRatio || 1) >= 1900),   // HQ building atlases (big screens / ?hq=1)
             hqAssets: false,              // high-quality textures (big screen): HQ building atlases + finer context aerial
@@ -4339,6 +4356,9 @@
         // north edge coincides with the context's), and — without the contours — to the buildings.
         const edgeFadeU = { uEdgeBox: { value: new THREE.Vector4() }, uEdgeW: { value: 0 }, uEdgeBg: { value: new THREE.Color() },
                             uEdgeH: { value: new THREE.Vector2(0, 1) } };
+        // The 5 m / 25 m map lines on the melting edge zig-zagged on the coarse (50 m) context terrain and read as
+        // glitches, so they are off; flip to true to get them back.
+        const EDGE_CONTOURS = false;
         function edgeFadeShader(sh, contours) {
             withWorldPos(sh);
             Object.assign(sh.uniforms, edgeFadeU);
@@ -4351,7 +4371,7 @@
                         vec3 eC = gl_FragColor.rgb;
                         eC = mix(eC, eC * 0.92 + 0.03, smoothstep(0.0, 0.55, eT));   // keeps its colours (no grey)
                         eC = mix(eC, uEdgeBg, smoothstep(0.30, 0.97, eT));
-                        ${contours ? `
+                        ${contours && EDGE_CONTOURS ? `
                         float eH = uEdgeH.x + vWPos.y / uEdgeH.y;                       // metres above sea level
                         float eMin = abs(fract(eH / 5.0 - 0.5) - 0.5) / max(fwidth(eH / 5.0), 1e-4);
                         float eMaj = abs(fract(eH / 25.0 - 0.5) - 0.5) / max(fwidth(eH / 25.0), 1e-4);
@@ -4447,7 +4467,7 @@
                 if (g.z < 1) marks.push({ x: (g.x + 1) / 2 * W, y: (1 - g.y) / 2 * H, depth: pg.group.getWorldPosition(_bw).distanceTo(camera.position), pad: 6 });
             }
             const nearM = 25 / metersPerUnitH(), camPos = camera.position;
-            const ghostTown = params.buildingsGhostTown;
+            const ghostTown = params.otherBuildings !== 'full', noOthers = params.otherBuildings === 'none';
             const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom;
             let dirty = false;
             const k = 1 - Math.exp(-dt / 0.2);   // ~0.6 s to settle: nothing pops
@@ -4491,7 +4511,7 @@
                 bldNear[i] = near ? 1 : 0; bldIn[i] = inWay ? 1 : 0;
                 ease(bldFadeVal, i, near || inWay || (ghostTown && !b.sig) ? 1 : 0, 0);
                 ease(bldHiVal, i, inWay ? 1 : 0, 1);
-                ease(bldHideVal, i, near ? 1 : 0, 2);
+                ease(bldHideVal, i, near || (noOthers && !b.sig) ? 1 : 0, 2);
             }
             if (dirty) bldFade.uBldTex.value.needsUpdate = true;
         }
@@ -5329,6 +5349,7 @@
                 // Visibility: kiosk always; the site marker when far; the details when near;
                 // whatever is active/selected stays. Others dim + shrink while one is active.
                 let vis = pg.kiosk ? 1 : (pg.site || pg.landmark) ? siteFar : 1 - siteFar;
+                if (params.mountainName && pg.site) vis = 0;   // the name is written into the hill instead
                 if (isActive || isSel) vis = 1;
                 const dimmed = activeShown && !isActive;
                 const opGoal = vis * (dimmed ? POI_DIM_OPACITY : 1);
@@ -5365,10 +5386,13 @@
             for (const pg of poiGroups) if (pg.kiosk) pg.ring.scale.setScalar(pulse);
             declutterPois();
             updateFarView();
+            updateMountainName();
+            updateWalkway();
         }
         // Far site view (siteFar → 1): the model's small text labels (shaft ids, depths, …) are
         // unreadable specks from the town, so they hide; the qanat gallery gets a bold glowing
         // x-ray line (fixed ~6 m radius ≈ a few px at that distance) that says "it's here".
+        const FAR_LINE = false;   // the thick glowing aqueduct line seen from afar: off (the site label says where it is)
         let farLabelsHidden = false, farLabelsSig = '', farLine = null, farLineSig = '';
         function updateFarView() {
             if (!modelGroup) return;
@@ -5396,7 +5420,7 @@
                 }
             }
             if (farLine) {
-                farLine.material.opacity = 0.9 * Math.max(0, (siteFar - 0.15) / 0.85);
+                farLine.material.opacity = FAR_LINE ? 0.9 * Math.max(0, (siteFar - 0.15) / 0.85) : 0;
                 farLine.visible = farLine.material.opacity > 0.01;
                 // Constant ~3.5 px thickness on screen (between 0.5 m and 6 m real): a fixed world
                 // radius turned the line into a fat bar when the camera started low and close.
@@ -5410,6 +5434,96 @@
                         farLine.geometry = new THREE.TubeGeometry(F.curve, F.segs, want, 8, false);
                     }
                 }
+            }
+        }
+
+        // --- The site's name as a UI label --------------------------------------------------
+        // "Raschpëtzer" on a dark pill (a DOM element projected onto the site, always upright and
+        // readable) replaces the floating far-away marker. It sits over the plateau, thins out as the
+        // camera closes in (the detailed markers take over) and hides behind the camera.
+        let siteLbl = null;
+        function updateMountainName() {
+            const sitePg = poiGroups.find(p => p.site);
+            if (!siteLbl) {
+                siteLbl = document.createElement('div'); siteLbl.id = 'site-label';
+                siteLbl.innerHTML = '<span class="sl-dot"></span>Raschpëtzer';
+                (document.getElementById('canvas-container') || document.body).appendChild(siteLbl);
+            }
+            if (!params.mountainName || !sitePg || !camera || !renderer) { siteLbl.style.opacity = 0; return; }
+            const p = sitePg.group.getWorldPosition(_poiTmp).clone();
+            const dist = camera.position.distanceTo(p), u = 1 / metersPerUnitH();
+            const v = p.project(camera);
+            const R = renderer.domElement.getBoundingClientRect();
+            const op = v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 ? 0 : Math.min(1, Math.max(0, (dist / u - 250) / 250));
+            siteLbl.style.opacity = op * (attract.on && attract.loading ? 0 : 1);
+            siteLbl.style.transform = `translate(${(v.x + 1) / 2 * R.width}px, ${(1 - v.y) / 2 * R.height}px) translate(-50%, -120%)`;
+        }
+
+        // --- The way to the site: from the town along Rue Jean Mercatoris --------------------------
+        // data/tour.json `walkway` (a real foot route, OpenStreetMap, sampled from the town to the
+        // visitor gallery). Drawn on the ground as the title tour glides toward the plateau: it
+        // grows along the route between the camera's departure from `fromKey` and its arrival at
+        // `toKey`. Rebuilt with a screen-constant width (like the far-view line).
+        // Two routes, two colours: the town route (amber, grows during the flight and stays for the
+        // overview) and the car park route (green, drawn in the overview).
+        const WALK_ROUTES = [
+            { id: 'town', key: 'walkway', color: 0xffb938, mesh: null, sig: '', pts: null, w: 0 },
+            { id: 'parking', key: 'walkwayParking', color: 0x4fe3a8, mesh: null, sig: '', pts: null, w: 0 },
+        ];
+        function walkData(R) { const d = SSOT.tour && SSOT.tour[R.key]; return d && d.points && d.points.length > 1 ? d : null; }
+        function buildWalkGeometry(R, wM) {
+            const u = 1 / metersPerUnitH(), half = wM * u / 2, out = [], idx = [];
+            R.pts.forEach((p, i) => {
+                const a = R.pts[Math.max(0, i - 1)], b = R.pts[Math.min(R.pts.length - 1, i + 1)];
+                const tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz) || 1, nx = -tz / l, nz = tx / l;
+                for (const sd of [-1, 1]) { const x = p.x + nx * half * sd, z = p.z + nz * half * sd; out.push(x, getTerrainHeight(x, z) + 3 * u, z); }
+                if (i) { const k = 2 * (i - 1); idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+            });
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+            g.setIndex(idx);
+            return g;
+        }
+        // How far route R is drawn (0..1) at this moment of the tour.
+        function walkProgress(R, shot, t) {
+            if (shot.overview) return Math.min(1, Math.max(0, (t - (R.id === 'town' ? 0.3 : 1.8)) / 3.5));
+            if (R.id !== 'town' || !shot.keyTimes) return 0;
+            const W = walkData(R), kt = shot.keyTimes;
+            const t0 = kt[W.fromKey] ? kt[W.fromKey].leave : 0, t1 = kt[W.toKey] ? kt[W.toKey].arrive : shot.dur;
+            const k = Math.min(1, Math.max(0, (t - t0) / Math.max(1, t1 - t0)));
+            return k * k * (3 - 2 * k);
+        }
+        function updateWalkway() {
+            const shot = attract.on && attract.shots ? attract.shots[attract.idx] : null;
+            const t = shot ? ((attract.manual ? attract.pausedAt : performance.now()) - attract.shotStart) / 1000 : 0;
+            for (const R of WALK_ROUTES) {
+                const W = walkData(R);
+                if (!W || !shot || !geodata.ready || !renderer) { if (R.mesh) R.mesh.visible = false; continue; }
+                const e = walkProgress(R, shot, t);
+                const sig = [params.width, params.depth, params.flipWE, params.vExag, geodata.ready, W.points.length].join(':');
+                if (!R.mesh || sig !== R.sig) {
+                    R.sig = sig;
+                    if (R.mesh) { scene.remove(R.mesh); R.mesh.geometry.dispose(); R.mesh.material.dispose(); }
+                    // resample every ~6 m so it drapes over the coarse terrain
+                    const u = 1 / metersPerUnitH(), raw = W.points.map(p => geoToScene(p[0], p[1])), pts = [];
+                    for (let i = 0; i < raw.length - 1; i++) {
+                        const a = raw[i], b = raw[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (6 * u)));
+                        for (let k = 0; k < n; k++) pts.push({ x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n });
+                    }
+                    pts.push(raw[raw.length - 1]);
+                    R.pts = pts; R.w = 0;
+                    R.mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: R.color, transparent: true, opacity: 0.95,
+                        depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+                    R.mesh.renderOrder = 27; R.mesh.raycast = () => {}; R.mesh.frustumCulled = false;
+                    scene.add(R.mesh);
+                }
+                R.mesh.visible = e > 0.002;
+                if (!R.mesh.visible) continue;
+                // screen-constant width: ~7 px, between 3 m and 24 m on the ground
+                const m = R.pts[R.pts.length >> 1], mid = new THREE.Vector3(m.x, getTerrainHeight(m.x, m.z), m.z);
+                const want = Math.min(24, Math.max(3, worldPerPxAt(mid) * (shot.overview ? 6 : 7) * metersPerUnitH()));
+                if (!R.w || Math.abs(want - R.w) / R.w > 0.2) { R.w = want; R.mesh.geometry.dispose(); R.mesh.geometry = buildWalkGeometry(R, want); }
+                R.mesh.geometry.setDrawRange(0, Math.max(0, Math.floor(e * (R.pts.length - 1))) * 6);
             }
         }
         // Screen-space decluttering (params.poiDeclutter): place markers in priority order —
@@ -6100,9 +6214,11 @@
             document.getElementById('param-buildings-see').addEventListener('change', e => {
                 params.buildingsSeeThrough = e.target.checked;
             });
-            document.getElementById('param-buildings-ghost').addEventListener('change', e => {
-                params.buildingsGhostTown = e.target.checked;
+            document.getElementById('param-other-buildings').addEventListener('change', e => {
+                params.otherBuildings = e.target.value;
+                params.buildingsGhostTown = params.otherBuildings !== 'full';
             });
+            document.getElementById('param-mountain-name').addEventListener('change', e => { params.mountainName = e.target.checked; });
             document.getElementById('param-hq-assets').addEventListener('change', e => {
                 params.hqAssets = e.target.checked;
                 loadContextTextures();
@@ -6311,7 +6427,8 @@
                 'param-attract': () => params.attractMode,
                 'param-buildings': () => params.showBuildings,
                 'param-buildings-see': () => params.buildingsSeeThrough,
-                'param-buildings-ghost': () => params.buildingsGhostTown,
+                'param-other-buildings': () => params.otherBuildings,
+                'param-mountain-name': () => params.mountainName,
                 'param-hq-assets': () => params.hqAssets,
                 'param-attract-reveal': () => params.attractReveal,
                 'param-attract-blur': () => params.attractBlur,
@@ -6812,6 +6929,7 @@
             dom.addEventListener('wheel', ev => {
                 ev.preventDefault();
                 ev.stopPropagation();
+                camAnim = null;
                 // Respect the same OrbitControls.min/maxDistance clamps as native zoom
                 // (item 9) — including the surround-scaled maxDistance.
                 const minD = controls.minDistance, maxD = controls.maxDistance;
@@ -6879,6 +6997,7 @@
             // Re-assert the Normal-mode tilt clamp when the user starts navigating again (the
             // Top preset relaxes it for the top-down framing). No-op in Power mode.
             controls.addEventListener('start', () => {
+                camAnim = null;   // the visitor grabbed the camera: stop any fly-to that would fight them
                 if (params.navMode !== 'power') {
                     controls.minPolarAngle = NORMAL_MIN_POLAR;
                     controls.maxPolarAngle = NORMAL_MAX_POLAR;
@@ -8532,8 +8651,10 @@
             // 5. Finale: overview from above, town and plateau together (then the loop restarts in town).
             // North-up (az ≈ 0) so the town map reads the way locals know it; the aim point sits
             // a little north of the town–qanat midpoint so both land below the title card.
-            const mid = (here ? here.group.position.clone().lerp(qanat, 0.6) : qanat.clone()).add(new THREE.Vector3(0, 0, -16));
-            shots.push({ target: mid, dist: 200, el: 60, az: 8, spin: 1.2, dur: 11,
+            const mid = (here ? here.group.position.clone().lerp(qanat, 0.8) : qanat.clone()).add(new THREE.Vector3(0, 0, -16));
+            shots.push({ target: mid, dist: 250, el: 74, az: 8, spin: 1.2, dur: 14, overview: true,
+                qr: [{ img: 'assets/poi/qr-site.svg', title: 'Raschpëtzer site', sub: 'Walking directions to the visitor gallery', color: '#ffb938' },
+                     { img: 'assets/poi/qr-parking.svg', title: 'Car park', sub: 'Driving directions · then a short walk', color: '#4fe3a8' }],
                 kicker: 'Overview', title: 'Town, valley and plateau',
                 text: 'Walferdange lies in the Alzette valley; the Raschpëtzer runs under the wooded Pëtschend plateau to the north-east.' });
             return shots;
@@ -8575,8 +8696,8 @@
         function setAttractCaption(shot) {
             const cap = document.querySelector('#attract .at-caption');
             if (!cap) return;
-            const ph = document.getElementById('at-photo');
-            cap.classList.add('hidden'); ph.classList.add('hidden');
+            const ph = document.getElementById('at-photo'), qrEl = document.getElementById('at-qr');
+            cap.classList.add('hidden'); ph.classList.add('hidden'); qrEl.classList.add('hidden');
             setTimeout(() => {
                 if (!attract.on) return;
                 document.getElementById('at-cap-kicker').textContent = shot.kicker || '';
@@ -8588,6 +8709,8 @@
                     im.classList.toggle('placeholder', !!shot.imagePlaceholder);
                     cr.textContent = shot.imageCredit ? 'Photo: ' + shot.imageCredit : '';
                 } else { im.hidden = true; im.removeAttribute('src'); cr.textContent = ''; }
+                qrEl.innerHTML = (shot.qr || []).map(q => `<div class="qr" style="--qc:${q.color}"><img src="${q.img}" alt="QR code: ${q.title}"><b>${q.title}</b><span>${q.sub}</span></div>`).join('');
+                if (shot.qr) qrEl.classList.remove('hidden');
                 cap.classList.remove('hidden');
                 if (shot.image) ph.classList.remove('hidden');
             }, 650);
@@ -8680,7 +8803,11 @@
             if (subsurfaceGroup) subsurfaceGroup.visible = true;
             const div = document.getElementById('at-split'); if (div) div.classList.remove('show');
             camera.far = sv.far || 1000; camera.fov = sv.fov || camera.fov; camera.updateProjectionMatrix();
+            // Hand the full set of controls back: a tour stopped halfway (touch, wheel or drag had taken
+            // over, a pinch left half-way …) must not leave zoom/orbit restricted.
             controls.enabled = true;
+            controls.enableZoom = controls.enableRotate = controls.enablePan = true;
+            applyNavMode(); updateZoomClamp();
             buildParametricModel();
             onResize();
             flyTo(DEFAULT_CAM.pos.clone(), DEFAULT_CAM.target.clone(), 1400);
@@ -9042,7 +9169,18 @@
                 return { pos, target };
             };
             // sample(e): e = 0..1 of the whole timeline (editor scrubber / route preview)
-            return { sample: e => sampleT(e * total), sampleT, curve, dur: total, userPath: name, stations };
+            // When the camera arrives at / leaves each key (used to time what grows along the way, e.g. the walkway)
+            const keyTimes = P.keys.map((_, i) => {
+                const h = tl.find(e => e.hold && e.a === i);
+                if (h) return { arrive: h.t0, leave: h.t1 };
+                const sp = tl.find(e => !e.hold && e.a <= i && i <= e.b);   // the travel span containing key i
+                if (!sp) return { arrive: 0, leave: total };
+                const f = knot[sp.b] > knot[sp.a] ? (knot[i] - knot[sp.a]) / (knot[sp.b] - knot[sp.a]) : 0;
+                const x = Math.acos(1 - 2 * Math.min(1, Math.max(0, f))) / Math.PI;   // invert the cosine ease
+                const t = sp.t0 + (sp.t1 - sp.t0) * x;
+                return { arrive: t, leave: t };
+            });
+            return { sample: e => sampleT(e * total), sampleT, curve, dur: total, userPath: name, stations, keyTimes };
         }
 
         // Editor UI: opens the title screen paused, visitor in control, with the panel on top.
