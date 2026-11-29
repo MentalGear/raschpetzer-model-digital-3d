@@ -64,9 +64,13 @@ source; documented facts are visually distinguished from inferred/schematic ones
 - **Title tour extras**: the tour opens with one continuous flight from "You are here" past
   the town hall and over the sports complex up toward the site, always looking at the
   Raschpëtzer (the overview closes the loop); a building that covers a marker (or is right
-  in front of the camera) turns into a translucent ghost, fading in and out, and the rest of
-  the town is ghosted too (grey, x-ray-glass look — no wireframes) except the landmark
-  buildings; the tour has a **sky** (deep blue to haze at the horizon) and opens low and close
+  in front of the camera) turns into a translucent ghost, fading in and out; the other
+  buildings of the town are chosen in the menu (Terrain → *Other buildings*: **none** (default),
+  ghosts or full) — the landmark buildings always stay solid; the site is announced by its
+  **name written into the hillside** (menu: *Name written into the mountain*, on by default,
+  replaces the floating far-away marker) and, while the flight climbs toward the plateau, a
+  **line draws the foot route** from the town along Rue Jean Mercatoris to the visitor
+  gallery (`walkway` in `data/tour.json`, OpenStreetMap foot route); the tour has a **sky** (deep blue to haze at the horizon) and opens low and close
   to the kiosk before rising and pulling back; **station dots** (bottom right) show where you
   are in the tour (progress inside the current one) and any dot can be tapped to jump there
   (the sports complex in the town flight is a station of its own: the camera lingers there
