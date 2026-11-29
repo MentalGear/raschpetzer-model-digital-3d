@@ -873,6 +873,14 @@
         #attract .at-cap-text { font-size: clamp(0.9rem, 1.4vw, 1.1rem); line-height: 1.45; color: #e7e1d6; }
         /* Station photo (data/poi.json tourPhoto): lower right, clear of the caption (lower left)
            and of the POI, which the shots frame left of centre. */
+        #attract .at-qr { position: absolute; right: clamp(20px, 4vw, 64px); bottom: clamp(56px, 9vh, 110px); display: flex; gap: 14px;
+            transition: opacity 0.6s ease, transform 0.6s ease; }
+        #attract .at-qr.hidden { opacity: 0; transform: translateY(8px); }
+        #attract .at-qr .qr { width: clamp(112px, 12vw, 150px); background: rgba(10,14,22,0.72); backdrop-filter: blur(6px); border-radius: 12px;
+            padding: 8px 8px 10px; border: 1px solid rgba(255,255,255,0.18); border-top: 4px solid var(--qc); color: #fff; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
+        #attract .at-qr img { width: 100%; display: block; border-radius: 6px; background: #fff; }
+        #attract .at-qr b { display: block; margin-top: 7px; font-size: 0.8rem; }
+        #attract .at-qr span { display: block; font-size: 0.64rem; opacity: 0.75; line-height: 1.25; margin-top: 2px; }
         #attract .at-photo { position: absolute; right: clamp(20px, 4vw, 64px); bottom: clamp(56px, 9vh, 110px);
             width: min(380px, 30vw); transition: opacity 0.6s ease, transform 0.6s ease; }
         #attract .at-photo.hidden { opacity: 0; transform: translateY(8px); }
@@ -886,6 +894,11 @@
         #attract .at-prompt { position: absolute; left: 50%; bottom: clamp(16px, 3vh, 34px); transform: translateX(-50%);
             font-size: clamp(0.8rem, 1.3vw, 1rem); letter-spacing: 0.28em; text-transform: uppercase; color: #fbf6ec;
             text-shadow: 0 1px 8px rgba(0,0,0,0.8); animation: atPulse 2.2s ease-in-out infinite; white-space: nowrap; }
+        #site-label { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; white-space: nowrap;
+            font: 700 1.05rem/1 "Helvetica Neue", Arial, system-ui, sans-serif; letter-spacing: 0.04em; color: #fff4d6;
+            background: rgba(150,38,28,0.88); border: 1.5px solid rgba(255,244,214,0.85); border-radius: 999px;
+            padding: 8px 16px 8px 12px; box-shadow: 0 3px 14px rgba(0,0,0,0.4); backdrop-filter: blur(3px); }
+        #site-label .sl-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ffd27a; margin-right: 8px; }
         #loading { position: fixed; inset: 0; z-index: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
             background: radial-gradient(ellipse at 50% 40%, #1d2a3d 0%, #0b1018 70%); color: #f5efe4; transition: opacity 0.9s ease; font-family: -apple-system, 'Inter', sans-serif; }
         #loading.done { opacity: 0; pointer-events: none; }
@@ -1228,7 +1241,7 @@
                 <label class="check-row" style="margin-left:22px"><input type="checkbox" id="param-buildings" checked> 3D&nbsp;buildings&nbsp;(ACT&nbsp;2023,&nbsp;textured)</label>
                 <label class="check-row" style="margin-left:44px"><input type="checkbox" id="param-buildings-see" checked> See&nbsp;through&nbsp;buildings&nbsp;in&nbsp;the&nbsp;way</label>
                 <label class="check-row" style="margin-left:44px" title="Town hall, sports complex, castle / IFEN, station and church always stay solid. This is what happens to every other building of the town."><span>Other&nbsp;buildings:</span> <select id="param-other-buildings" style="margin-left:6px"><option value="none" selected>none</option><option value="ghost">ghosts</option><option value="full">full</option></select></label>
-                <label class="check-row" style="margin-left:22px" title="Writes RASCHPËTZER into the hillside above the site, readable from the town, instead of a floating marker."><input type="checkbox" id="param-mountain-name" checked> Name&nbsp;written&nbsp;into&nbsp;the&nbsp;mountain</label>
+                <label class="check-row" style="margin-left:22px" title="Shows the site name as a label with a background over the plateau, instead of the floating marker."><input type="checkbox" id="param-mountain-name" checked> Site&nbsp;name&nbsp;label&nbsp;(far&nbsp;view)</label>
                 <label class="check-row" style="margin-left:22px"><input type="checkbox" id="param-edge-fade" checked> Soft&nbsp;edge&nbsp;(fade&nbsp;into&nbsp;background)</label>
                 <label class="check-row" style="margin-left:22px" title="Loads ~40 MB more: 4096² building-texture atlases (768 px façades near the key spots) and a finer aerial photo of the town context. Meant for a big display with a capable GPU (~1 GB of video memory)."><input type="checkbox" id="param-hq-assets"> High&#8209;quality&nbsp;textures&nbsp;(big&nbsp;screen)</label>
                 <div class="opt-group" id="grp-hires-inset">
@@ -1433,6 +1446,7 @@
             <div class="at-subsub" id="at-subsub">Still carrying water after nearly 1,900 years</div>
             <div class="at-rule"></div>
         </div>
+        <div class="at-qr hidden" id="at-qr"></div>
         <div class="at-photo hidden" id="at-photo">
             <img id="at-cap-img" class="at-cap-img" alt="" hidden>
             <div class="at-cap-credit" id="at-cap-credit"></div>
@@ -5422,81 +5436,44 @@
             }
         }
 
-        // --- The name written into the hillside -----------------------------------------------
-        // "RASCHPËTZER" draped over the terrain above the site, reading left-to-right as seen from
-        // the town (the direction of the tour's approach). A canvas texture on a grid of vertices
-        // that follow the LiDAR surface, so it bends with the slope like paint. Fades with the
-        // whole-site level of detail (siteFar): up close the detailed markers take over.
-        let mtnName = null, mtnNameSig = '';
+        // --- The site's name as a UI label --------------------------------------------------
+        // "Raschpëtzer" on a dark pill (a DOM element projected onto the site, always upright and
+        // readable) replaces the floating far-away marker. It sits over the plateau, thins out as the
+        // camera closes in (the detailed markers take over) and hides behind the camera.
+        let siteLbl = null;
         function updateMountainName() {
-            const sitePg = poiGroups.find(p => p.site), here = poiGroups.find(p => p.kiosk);
-            const want = params.mountainName && sitePg && geodata.ready;
-            if (!want) { if (mtnName) mtnName.visible = false; return; }
-            const sig = [params.width, params.depth, params.flipWE, params.vExag, geodata.ready].join(':');
-            if (!mtnName || sig !== mtnNameSig) {
-                mtnNameSig = sig;
-                if (mtnName) { scene.remove(mtnName); mtnName.geometry.dispose(); mtnName.material.map.dispose(); mtnName.material.dispose(); }
-                const u = 1 / metersPerUnitH();
-                const sp = sitePg.group.position, hp = here ? here.group.position : new THREE.Vector3(sp.x - 1, 0, sp.z + 1);
-                const d = new THREE.Vector3(sp.x - hp.x, 0, sp.z - hp.z).normalize();   // town -> site
-                const W = MTN_NAME.widthM * u, H = W * 0.25;
-                const centre = sp.clone().addScaledVector(d, MTN_NAME.offsetM * u);
-                // Letters run ALONG the slope (baseline on a contour, tops pointing uphill) so they
-                // stay level across the hillside; the uphill direction is the terrain gradient around
-                // the spot, kept within 50° of the town->site direction.
-                const r = 160 * u, gx = getTerrainHeight(centre.x + r, centre.z) - getTerrainHeight(centre.x - r, centre.z),
-                      gz = getTerrainHeight(centre.x, centre.z + r) - getTerrainHeight(centre.x, centre.z - r);
-                const gl = Math.hypot(gx, gz);
-                if (gl > 1e-6) { const g = new THREE.Vector3(gx / gl, 0, gz / gl); if (g.dot(d) > Math.cos(50 * Math.PI / 180)) d.copy(g); }
-                const right = new THREE.Vector3(-d.z, 0, d.x);
-                const NX = 140, NZ = 28, pos = [], uv = [], idx = [];
-                for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
-                    const a = i / NX - 0.5, b = j / NZ - 0.5;   // b: far side (+) = top of the letters
-                    const x = centre.x + right.x * a * W + d.x * b * H, z = centre.z + right.z * a * W + d.z * b * H;
-                    pos.push(x, getTerrainHeight(x, z) + 2.5 * u, z);
-                    uv.push(i / NX, j / NZ);
-                }
-                for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-                    const k = j * (NX + 1) + i;
-                    idx.push(k, k + 1, k + NX + 1, k + 1, k + NX + 2, k + NX + 1);
-                }
-                const g = new THREE.BufferGeometry();
-                g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-                g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-                g.setIndex(idx);
-                const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 512;
-                const c = cv.getContext('2d');
-                c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-                c.font = '800 330px "Helvetica Neue", Arial, system-ui, sans-serif';
-                if ('letterSpacing' in c) c.letterSpacing = '14px';
-                const txt = MTN_NAME.text;
-                c.lineWidth = 34; c.strokeStyle = 'rgba(14,26,18,0.9)'; c.strokeText(txt, 1024, 270);
-                c.fillStyle = '#fff4d6'; c.fillText(txt, 1024, 270);
-                const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8; tex.encoding = THREE.sRGBEncoding;
-                mtnName = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false,
-                    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false }));
-                mtnName.userData.centre = centre.clone(); mtnName.userData.centre.y = getTerrainHeight(centre.x, centre.z);
-                mtnName.renderOrder = 6; mtnName.raycast = () => {}; mtnName.frustumCulled = false;
-                scene.add(mtnName);
+            const sitePg = poiGroups.find(p => p.site);
+            if (!siteLbl) {
+                siteLbl = document.createElement('div'); siteLbl.id = 'site-label';
+                siteLbl.innerHTML = '<span class="sl-dot"></span>Raschpëtzer';
+                (document.getElementById('canvas-container') || document.body).appendChild(siteLbl);
             }
-            // visible from afar, fading out as the camera closes in (the detailed markers take over)
-            const dist = camera.position.distanceTo(mtnName.userData.centre), wU = MTN_NAME.widthM / metersPerUnitH();
-            const op = 0.94 * Math.min(1, Math.max(0, (dist / wU - 0.45) / 0.5));
-            mtnName.material.opacity = op; mtnName.visible = op > 0.01;
+            if (!params.mountainName || !sitePg || !camera || !renderer) { siteLbl.style.opacity = 0; return; }
+            const p = sitePg.group.getWorldPosition(_poiTmp).clone();
+            const dist = camera.position.distanceTo(p), u = 1 / metersPerUnitH();
+            const v = p.project(camera);
+            const R = renderer.domElement.getBoundingClientRect();
+            const op = v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 ? 0 : Math.min(1, Math.max(0, (dist / u - 250) / 250));
+            siteLbl.style.opacity = op * (attract.on && attract.loading ? 0 : 1);
+            siteLbl.style.transform = `translate(${(v.x + 1) / 2 * R.width}px, ${(1 - v.y) / 2 * R.height}px) translate(-50%, -120%)`;
         }
-        const MTN_NAME = { text: 'RASCHPËTZER', widthM: 560, offsetM: -330 };
 
         // --- The way to the site: from the town along Rue Jean Mercatoris --------------------------
         // data/tour.json `walkway` (a real foot route, OpenStreetMap, sampled from the town to the
         // visitor gallery). Drawn on the ground as the title tour glides toward the plateau: it
         // grows along the route between the camera's departure from `fromKey` and its arrival at
         // `toKey`. Rebuilt with a screen-constant width (like the far-view line).
-        let walkMesh = null, walkSig = '', walkPts = null, walkN = 0, walkW = 0;
-        function walkwayData() { return SSOT.tour && SSOT.tour.walkway && SSOT.tour.walkway.points && SSOT.tour.walkway.points.length > 1 ? SSOT.tour.walkway : null; }
-        function buildWalkGeometry(wM) {
+        // Two routes, two colours: the town route (amber, grows during the flight and stays for the
+        // overview) and the car park route (green, drawn in the overview).
+        const WALK_ROUTES = [
+            { id: 'town', key: 'walkway', color: 0xffb938, mesh: null, sig: '', pts: null, w: 0 },
+            { id: 'parking', key: 'walkwayParking', color: 0x4fe3a8, mesh: null, sig: '', pts: null, w: 0 },
+        ];
+        function walkData(R) { const d = SSOT.tour && SSOT.tour[R.key]; return d && d.points && d.points.length > 1 ? d : null; }
+        function buildWalkGeometry(R, wM) {
             const u = 1 / metersPerUnitH(), half = wM * u / 2, out = [], idx = [];
-            walkPts.forEach((p, i) => {
-                const a = walkPts[Math.max(0, i - 1)], b = walkPts[Math.min(walkPts.length - 1, i + 1)];
+            R.pts.forEach((p, i) => {
+                const a = R.pts[Math.max(0, i - 1)], b = R.pts[Math.min(R.pts.length - 1, i + 1)];
                 const tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz) || 1, nx = -tz / l, nz = tx / l;
                 for (const sd of [-1, 1]) { const x = p.x + nx * half * sd, z = p.z + nz * half * sd; out.push(x, getTerrainHeight(x, z) + 3 * u, z); }
                 if (i) { const k = 2 * (i - 1); idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
@@ -5506,41 +5483,47 @@
             g.setIndex(idx);
             return g;
         }
-        function updateWalkway() {
-            const W = walkwayData();
-            const shot = attract.on && attract.shots ? attract.shots[attract.idx] : null;
-            if (!W || !shot || !shot.keyTimes || !geodata.ready || !renderer) { if (walkMesh) walkMesh.visible = false; return; }
-            const sig = [params.width, params.depth, params.flipWE, params.vExag, geodata.ready, W.points.length].join(':');
-            if (!walkMesh || sig !== walkSig) {
-                walkSig = sig;
-                if (walkMesh) { scene.remove(walkMesh); walkMesh.geometry.dispose(); walkMesh.material.dispose(); }
-                // resample the route every ~6 m on the ground (smooth drape over the coarse terrain)
-                const u = 1 / metersPerUnitH(), raw = W.points.map(p => geoToScene(p[0], p[1])), pts = [];
-                for (let i = 0; i < raw.length - 1; i++) {
-                    const a = raw[i], b = raw[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (6 * u)));
-                    for (let k = 0; k < n; k++) pts.push({ x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n });
-                }
-                pts.push(raw[raw.length - 1]);
-                walkPts = pts; walkN = pts.length; walkW = 0;
-                walkMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffb938, transparent: true, opacity: 0.95,
-                    depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-                walkMesh.renderOrder = 27; walkMesh.raycast = () => {}; walkMesh.frustumCulled = false;
-                scene.add(walkMesh);
-            }
-            const now = performance.now();
-            const t = ((attract.manual ? attract.pausedAt : now) - attract.shotStart) / 1000;
-            const kt = shot.keyTimes, t0 = kt[W.fromKey] ? kt[W.fromKey].leave : 0, t1 = kt[W.toKey] ? kt[W.toKey].arrive : shot.dur;
+        // How far route R is drawn (0..1) at this moment of the tour.
+        function walkProgress(R, shot, t) {
+            if (shot.overview) return Math.min(1, Math.max(0, (t - (R.id === 'town' ? 0.3 : 1.8)) / 3.5));
+            if (R.id !== 'town' || !shot.keyTimes) return 0;
+            const W = walkData(R), kt = shot.keyTimes;
+            const t0 = kt[W.fromKey] ? kt[W.fromKey].leave : 0, t1 = kt[W.toKey] ? kt[W.toKey].arrive : shot.dur;
             const k = Math.min(1, Math.max(0, (t - t0) / Math.max(1, t1 - t0)));
-            const e = k * k * (3 - 2 * k);
-            walkMesh.visible = e > 0.002;
-            if (!walkMesh.visible) return;
-            // screen-constant width: ~5 px, between 3 m and 18 m on the ground
-            const mid = new THREE.Vector3(walkPts[walkN >> 1].x, getTerrainHeight(walkPts[walkN >> 1].x, walkPts[walkN >> 1].z), walkPts[walkN >> 1].z);
-            const mpu = metersPerUnitH(), want = Math.min(24, Math.max(3, worldPerPxAt(mid) * 7 * mpu));
-            if (!walkW || Math.abs(want - walkW) / walkW > 0.2) {
-                walkW = want; walkMesh.geometry.dispose(); walkMesh.geometry = buildWalkGeometry(want);
+            return k * k * (3 - 2 * k);
+        }
+        function updateWalkway() {
+            const shot = attract.on && attract.shots ? attract.shots[attract.idx] : null;
+            const t = shot ? ((attract.manual ? attract.pausedAt : performance.now()) - attract.shotStart) / 1000 : 0;
+            for (const R of WALK_ROUTES) {
+                const W = walkData(R);
+                if (!W || !shot || !geodata.ready || !renderer) { if (R.mesh) R.mesh.visible = false; continue; }
+                const e = walkProgress(R, shot, t);
+                const sig = [params.width, params.depth, params.flipWE, params.vExag, geodata.ready, W.points.length].join(':');
+                if (!R.mesh || sig !== R.sig) {
+                    R.sig = sig;
+                    if (R.mesh) { scene.remove(R.mesh); R.mesh.geometry.dispose(); R.mesh.material.dispose(); }
+                    // resample every ~6 m so it drapes over the coarse terrain
+                    const u = 1 / metersPerUnitH(), raw = W.points.map(p => geoToScene(p[0], p[1])), pts = [];
+                    for (let i = 0; i < raw.length - 1; i++) {
+                        const a = raw[i], b = raw[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (6 * u)));
+                        for (let k = 0; k < n; k++) pts.push({ x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n });
+                    }
+                    pts.push(raw[raw.length - 1]);
+                    R.pts = pts; R.w = 0;
+                    R.mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: R.color, transparent: true, opacity: 0.95,
+                        depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+                    R.mesh.renderOrder = 27; R.mesh.raycast = () => {}; R.mesh.frustumCulled = false;
+                    scene.add(R.mesh);
+                }
+                R.mesh.visible = e > 0.002;
+                if (!R.mesh.visible) continue;
+                // screen-constant width: ~7 px, between 3 m and 24 m on the ground
+                const m = R.pts[R.pts.length >> 1], mid = new THREE.Vector3(m.x, getTerrainHeight(m.x, m.z), m.z);
+                const want = Math.min(24, Math.max(3, worldPerPxAt(mid) * (shot.overview ? 6 : 7) * metersPerUnitH()));
+                if (!R.w || Math.abs(want - R.w) / R.w > 0.2) { R.w = want; R.mesh.geometry.dispose(); R.mesh.geometry = buildWalkGeometry(R, want); }
+                R.mesh.geometry.setDrawRange(0, Math.max(0, Math.floor(e * (R.pts.length - 1))) * 6);
             }
-            walkMesh.geometry.setDrawRange(0, Math.max(0, Math.floor(e * (walkN - 1))) * 6);
         }
         // Screen-space decluttering (params.poiDeclutter): place markers in priority order —
         // the selected POI first, then data/poi.json order — and hide any whose circle or label
@@ -8667,8 +8650,10 @@
             // 5. Finale: overview from above, town and plateau together (then the loop restarts in town).
             // North-up (az ≈ 0) so the town map reads the way locals know it; the aim point sits
             // a little north of the town–qanat midpoint so both land below the title card.
-            const mid = (here ? here.group.position.clone().lerp(qanat, 0.6) : qanat.clone()).add(new THREE.Vector3(0, 0, -16));
-            shots.push({ target: mid, dist: 200, el: 60, az: 8, spin: 1.2, dur: 11,
+            const mid = (here ? here.group.position.clone().lerp(qanat, 0.8) : qanat.clone()).add(new THREE.Vector3(0, 0, -16));
+            shots.push({ target: mid, dist: 250, el: 74, az: 8, spin: 1.2, dur: 14, overview: true,
+                qr: [{ img: 'assets/poi/qr-site.svg', title: 'Raschpëtzer site', sub: 'Walking directions to the visitor gallery', color: '#ffb938' },
+                     { img: 'assets/poi/qr-parking.svg', title: 'Car park', sub: 'Driving directions · then a short walk', color: '#4fe3a8' }],
                 kicker: 'Overview', title: 'Town, valley and plateau',
                 text: 'Walferdange lies in the Alzette valley; the Raschpëtzer runs under the wooded Pëtschend plateau to the north-east.' });
             return shots;
@@ -8710,8 +8695,8 @@
         function setAttractCaption(shot) {
             const cap = document.querySelector('#attract .at-caption');
             if (!cap) return;
-            const ph = document.getElementById('at-photo');
-            cap.classList.add('hidden'); ph.classList.add('hidden');
+            const ph = document.getElementById('at-photo'), qrEl = document.getElementById('at-qr');
+            cap.classList.add('hidden'); ph.classList.add('hidden'); qrEl.classList.add('hidden');
             setTimeout(() => {
                 if (!attract.on) return;
                 document.getElementById('at-cap-kicker').textContent = shot.kicker || '';
@@ -8723,6 +8708,8 @@
                     im.classList.toggle('placeholder', !!shot.imagePlaceholder);
                     cr.textContent = shot.imageCredit ? 'Photo: ' + shot.imageCredit : '';
                 } else { im.hidden = true; im.removeAttribute('src'); cr.textContent = ''; }
+                qrEl.innerHTML = (shot.qr || []).map(q => `<div class="qr" style="--qc:${q.color}"><img src="${q.img}" alt="QR code: ${q.title}"><b>${q.title}</b><span>${q.sub}</span></div>`).join('');
+                if (shot.qr) qrEl.classList.remove('hidden');
                 cap.classList.remove('hidden');
                 if (shot.image) ph.classList.remove('hidden');
             }, 650);

@@ -352,13 +352,16 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   The descent toward the station starts at the sports complex (46 m there, 34 m after it).
   Idea: make it a setting (once / every loop).
 - **Seventh round (2026-11-29).** (1) Menu *Other buildings: none / ghosts / full* (default **none**)
-  replaces the "only landmarks solid" checkbox; landmarks stay solid. (2) *Name written into the
-  mountain* (default on): "RASCHPËTZER" draped over the slope above the site (letters along the
-  contour, tops uphill), fading out when the camera is close; it replaces the floating far-away
-  marker. Idea: a second, subtler name for the plateau. (3) The opening flight draws the foot
+  replaces the "only landmarks solid" checkbox; landmarks stay solid. (2) *Site name label (far view)*
+  (default on): "Raschpëtzer" as a projected UI label on a dark-red pill over the site (a first
+  attempt painted the letters onto the hillside texture — dropped: hard to read at the low
+  tour angles); it replaces the floating far-away marker and fades out when the camera is close. (3) The opening flight draws the foot
   route to the site (Rue Jean Mercatoris) as it climbs toward the plateau — data in
   `data/tour.json` → `walkway` (OSM foot route, simplified to 3 m; `fromKey`/`toKey` time the
-  drawing). Idea: label the street on the line; also draw it in the Explore view on request.
+  drawing). The final overview (steeper, framed on the plateau) shows **both** routes in their own
+  colours — town route amber, car park → visitor gallery green (`walkwayParking`) — and two **QR
+  cards** (site, car park; `assets/poi/qr-*.svg`, Google Maps directions links, made with `segno`;
+  to change a target, regenerate the SVG). Idea: label the street on the line; also draw it in the Explore view on request.
   (4) Bug: stopping the tour part-way could leave zoom/orbit restricted — not reproduced in
   automated runs, so the stop now hard-resets the controls (zoom/rotate/pan enabled, navigation
   mode and zoom limits re-applied) and any user grab cancels the fly-back animation that used to
