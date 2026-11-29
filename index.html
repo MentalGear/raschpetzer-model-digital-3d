@@ -5392,6 +5392,7 @@
         // Far site view (siteFar → 1): the model's small text labels (shaft ids, depths, …) are
         // unreadable specks from the town, so they hide; the qanat gallery gets a bold glowing
         // x-ray line (fixed ~6 m radius ≈ a few px at that distance) that says "it's here".
+        const FAR_LINE = false;   // the thick glowing aqueduct line seen from afar: off (the site label says where it is)
         let farLabelsHidden = false, farLabelsSig = '', farLine = null, farLineSig = '';
         function updateFarView() {
             if (!modelGroup) return;
@@ -5419,7 +5420,7 @@
                 }
             }
             if (farLine) {
-                farLine.material.opacity = 0.9 * Math.max(0, (siteFar - 0.15) / 0.85);
+                farLine.material.opacity = FAR_LINE ? 0.9 * Math.max(0, (siteFar - 0.15) / 0.85) : 0;
                 farLine.visible = farLine.material.opacity > 0.01;
                 // Constant ~3.5 px thickness on screen (between 0.5 m and 6 m real): a fixed world
                 // radius turned the line into a fat bar when the camera started low and close.

@@ -366,6 +366,7 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   automated runs, so the stop now hard-resets the controls (zoom/rotate/pan enabled, navigation
   mode and zoom limits re-applied) and any user grab cancels the fly-back animation that used to
   fight the drag. If it still happens: note the device (touch / trackpad / mouse) and the shot.
+  (4b) The thick blue aqueduct line in the far view is off (`FAR_LINE` in `index.html`).
   (5) The 5 m / 25 m map lines on the melting terrain edge zig-zagged on the coarse context
   terrain and looked like glitches: off (`EDGE_CONTOURS` in `index.html` brings them back).
 - **Loading screen, lower station fly-over, clearer dots — done 2026-11-24 (fifth round).**
