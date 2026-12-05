@@ -351,6 +351,12 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   — the first reveal shot; later loops and the other reveal shots skip it (`attract.revealDone`).
   The descent toward the station starts at the sports complex (46 m there, 34 m after it).
   Idea: make it a setting (once / every loop).
+- **Eighth round (2026-12-05).** The tour now opens like an aerial photo of the town: camera south-west
+  of the stadium, ~105 m up, looking across the sports hall, castle and church to the hill (first
+  key of `paths.town` in `data/tour.json`). During this opening leg (until the camera reaches the
+  second key) **all buildings are shown solid** whatever the *Other buildings* setting, and the
+  marker UI is hidden; both ease back to the normal look as the flight moves on
+  (`tourOpening()` in `index.html`). Idea: a setting to keep the markers off for the whole tour.
 - **Seventh round (2026-11-29).** (1) Menu *Other buildings: none / ghosts / full* (default **none**)
   replaces the "only landmarks solid" checkbox; landmarks stay solid. (2) *Site name label (far view)*
   (default on): "Raschpëtzer" as a projected UI label on a dark-red pill over the site (a first
