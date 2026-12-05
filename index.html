@@ -8829,6 +8829,15 @@
         const ATTRACT_TRANSITION_S = 3.0;
         // Per frame (from animate): drive the camera while the title screen runs, or start it
         // after the idle timeout. Returns true when it owns the camera this frame.
+        // Haze of the tour. It scales with the camera's distance from what it looks at, so the visitor
+        // zooming OUT (manual mode) pushes it away instead of washing the map out; never closer than
+        // 500 m / 2.2 km (a low, close start used to fog the far landmarks away, then reveal them as
+        // the camera pulled back: they "popped in").
+        function updateTourFog(d) {
+            if (!scene.fog) return;
+            const u = 1 / metersPerUnitH();
+            scene.fog.near = Math.max(d * 3, 500 * u); scene.fog.far = Math.max(d * 9, 2200 * u);
+        }
         function updateAttract(now) {
             if (!attract.on) {
                 if (params.attractMode && now - lastInteraction > ATTRACT_IDLE_MS && !annotateMode) startAttract();
@@ -8836,7 +8845,7 @@
             }
             if (attract.manual) {   // the visitor is looking around; resume after a quiet spell
                 if (now - lastInteraction > ATTRACT_MANUAL_IDLE_MS && !attract.editing) attractResume();
-                else return false;
+                else { updateTourFog(camera.position.distanceTo(controls.target)); return false; }
             }
             const shots = attract.shots;
             if (!shots.length) return true;
@@ -8878,13 +8887,7 @@
             camera.position.copy(attract.pose.pos);
             controls.target.copy(attract.pose.target);
             camera.lookAt(attract.pose.target);
-            if (scene.fog) {
-                const d = attract.pose.pos.distanceTo(attract.pose.target);
-                // Never closer than 500 m / 2.2 km: a low, close start used to fog the far landmarks (station) away,
-                // then reveal them as the camera pulled back (they "popped in").
-                const u = 1 / metersPerUnitH();
-                scene.fog.near = Math.max(d * 1.5, 500 * u); scene.fog.far = Math.max(d * 4.5, 2200 * u);
-            }
+            updateTourFog(attract.pose.pos.distanceTo(attract.pose.target));
             return true;
         }
         // How far the current shot's reveal is open (0 = closed, 1 = fully revealed).
