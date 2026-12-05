@@ -4467,7 +4467,8 @@
                 if (g.z < 1) marks.push({ x: (g.x + 1) / 2 * W, y: (1 - g.y) / 2 * H, depth: pg.group.getWorldPosition(_bw).distanceTo(camera.position), pad: 6 });
             }
             const nearM = 25 / metersPerUnitH(), camPos = camera.position;
-            const ghostTown = params.otherBuildings !== 'full', noOthers = params.otherBuildings === 'none';
+            const opening = tourOpening();   // the first seconds of the tour show the whole town, like an aerial photo
+            const ghostTown = params.otherBuildings !== 'full' && !opening, noOthers = params.otherBuildings === 'none' && !opening;
             const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom;
             let dirty = false;
             const k = 1 - Math.exp(-dt / 0.2);   // ~0.6 s to settle: nothing pops
@@ -4514,6 +4515,15 @@
                 ease(bldHideVal, i, near || (noOthers && !b.sig) ? 1 : 0, 2);
             }
             if (dirty) bldFade.uBldTex.value.needsUpdate = true;
+        }
+        // True during the tour's opening leg (from the start until the camera reaches the second key),
+        // i.e. while the aerial establishing view of the town is on.
+        function tourOpening() {
+            if (!attract.on || attract.idx !== 0 || !attract.shots) return false;
+            const sh = attract.shots[0], kt = sh && sh.keyTimes;
+            if (!kt || !kt[1]) return false;
+            const t = ((attract.manual ? attract.pausedAt : performance.now()) - attract.shotStart) / 1000;
+            return t < kt[1].arrive;
         }
         function updateBuildings(halfW, halfD) {
             const OSM = window.RASCH_BUILDINGS, A = act3d();
@@ -5349,6 +5359,7 @@
                 // Visibility: kiosk always; the site marker when far; the details when near;
                 // whatever is active/selected stays. Others dim + shrink while one is active.
                 let vis = pg.kiosk ? 1 : (pg.site || pg.landmark) ? siteFar : 1 - siteFar;
+                if (tourOpening()) vis = 0;   // no marker UI in the opening view
                 if (params.mountainName && pg.site) vis = 0;   // the name is written into the hill instead
                 if (isActive || isSel) vis = 1;
                 const dimmed = activeShown && !isActive;
