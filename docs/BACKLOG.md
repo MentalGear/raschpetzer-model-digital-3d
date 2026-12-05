@@ -351,6 +351,9 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   — the first reveal shot; later loops and the other reveal shots skip it (`attract.revealDone`).
   The descent toward the station starts at the sports complex (46 m there, 34 m after it).
   Idea: make it a setting (once / every loop).
+- **No pause at the sports complex (2026-12-05).** The 5 s hold (and its station dot) at the sports
+  complex is gone from `paths.town`; the flight passes it without stopping. Idea: bring it back as
+  a setting if a longer tour is wanted.
 - **Eighth round (2026-12-05).** The tour now opens like an aerial photo of the town: camera south-west
   of the stadium, ~105 m up, looking across the sports hall, castle and church to the hill (first
   key of `paths.town` in `data/tour.json`). During this opening leg (until the camera reaches the

@@ -25,10 +25,7 @@
         {
           "lat": 49.660138,
           "lon": 6.127959,
-          "agl": 46.0,
-          "hold": 5,
-          "station": "Sports complex",
-          "poiId": "sports-hall"
+          "agl": 46.0
         },
         {
           "lat": 49.6612,
