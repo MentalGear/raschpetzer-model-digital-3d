@@ -351,6 +351,16 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   — the first reveal shot; later loops and the other reveal shots skip it (`attract.revealDone`).
   The descent toward the station starts at the sports complex (46 m there, 34 m after it).
   Idea: make it a setting (once / every loop).
+- **Start pose, climb, no far outline (2026-12-06).** The tour starts from the pasted camera
+  (`191.57,13.07,89.33,-3.25,1.73,41.91`; its x was mirrored — it came from a W↔E-flipped model —
+  so, mirrored, it is 49.6569 N / 6.1120 E, 163 m up, looking at the site). The camera now climbs
+  on the way to the site (keys 4–5: 150 m → 240 m) and the route starts drawing from key 2, so
+  the whole line is in view while it is drawn; the town stays solid until then. From afar the
+  qanat outline (gallery line, shafts, stalks) is no longer shown — only the red site label; the
+  outline appears with the cut-through reveals. Asked: are there high-res town images? Yes — see
+  `assets/ortho-context-hq.jpg` (8192 px, ~0.4 m/px, loaded with *High-quality textures*; only the
+  building atlases switch on automatically on big screens). Idea: auto-load the HQ aerial too on big
+  screens, or bake a finer (0.2 m/px, tiled) set for the town centre.
 - **Opening view, buildings until the route (2026-12-06).** Start camera moved closer to the reference
   photo (south-west across the river, 95 m up, looking at the stadium/castle: `openLook` in
   `paths.town` aims the first leg at its own point, then turns toward the site by key 1.3). The
