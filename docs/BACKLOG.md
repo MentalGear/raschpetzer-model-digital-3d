@@ -351,6 +351,11 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   — the first reveal shot; later loops and the other reveal shots skip it (`attract.revealDone`).
   The descent toward the station starts at the sports complex (46 m there, 34 m after it).
   Idea: make it a setting (once / every loop).
+- **Tidy-up round (2026-12-06).** Parking (east) dropped from the tour (`TOUR_OMIT`); route ends are
+  round (half-disc caps in `buildWalkGeometry`); own icons for the station (train) and the sports hall
+  (ball) in `data/poi.json` + `paintPoiIcon`; the melt-away/fog colour is bluer, less grey
+  (`ATTRACT_BG`). Bug fixed: the 3D scale bar was drawn without depth test, so it showed through the
+  terrain; it is now depth-tested and hidden on the title screen.
 - **Route facts, bus stop, hidden tab (2026-12-06).** (1) The final overview labels both routes
   (colour-matched cards): length, minutes on foot (5 km/h) and net climb from the terrain model
   (`walkStats` in `index.html`; labels from `walkway.label` / `walkwayParking.label`). Ideas: use the

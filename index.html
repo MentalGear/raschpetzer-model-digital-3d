@@ -4743,8 +4743,8 @@
             const mk = (a, b) => {
                 const ln = new THREE.Line(
                     new THREE.BufferGeometry().setFromPoints([a, b]),
-                    new THREE.LineBasicMaterial({ color: 0x333333, depthTest: false }));
-                ln.userData.vecMode = 'line'; ln.userData.vecLayer = 'dimension';
+                    new THREE.LineBasicMaterial({ color: 0x333333 }));   // depth-tested: it must not show through the terrain
+                ln.userData.vecMode = 'line'; ln.userData.vecLayer = 'dimension'; ln.userData.scaleBar = true;
                 modelGroup.add(ln);
             };
             const yb = y;
@@ -4754,6 +4754,7 @@
             const barLbl = createTextSprite(isGeo ? '100 m' : '100 m (approx.)', '#333333', 22);
             barLbl.scale.set(isGeo ? 3.2 : 5.0, 0.9, 1);
             barLbl.position.set(x0 + barLenUnits / 2, yb - 1.0, z);
+            barLbl.material.depthTest = true; barLbl.userData.scaleBar = true;
             modelGroup.add(barLbl);
             // (North arrow removed; W/E corner labels convey orientation.)
         }
@@ -5125,6 +5126,29 @@
                 ctx.beginPath(); ctx.moveTo(S / 2, top); ctx.lineTo(x1 + S * 0.03, eave); ctx.lineTo(x0 - S * 0.03, eave); ctx.closePath(); ctx.fill();
                 for (const f of [0.08, 0.36, 0.64, 0.92]) ctx.fillRect(x0 + (x1 - x0) * f - S * 0.025, eave + S * 0.03, S * 0.05, base - eave - S * 0.06);
                 ctx.fillRect(x0 - S * 0.03, base - S * 0.03, x1 - x0 + S * 0.06, S * 0.05);
+            } else if (icon === 'train') {
+                // Train, front view: rounded body, windscreen, two lamps, rails.
+                const w = S * 0.40, h = S * 0.46, x0 = S / 2 - w / 2, y0 = S * 0.22, r = S * 0.09;
+                ctx.beginPath();
+                ctx.moveTo(x0 + r, y0); ctx.arcTo(x0 + w, y0, x0 + w, y0 + h, r);
+                ctx.arcTo(x0 + w, y0 + h, x0, y0 + h, r * 0.4); ctx.arcTo(x0, y0 + h, x0, y0, r * 0.4);
+                ctx.arcTo(x0, y0, x0 + w, y0, r); ctx.closePath(); ctx.fill();
+                ctx.fillRect(x0 - S * 0.02, y0 + h + S * 0.035, w * 0.3, S * 0.03);      // rails
+                ctx.fillRect(x0 + w * 0.7 + S * 0.02, y0 + h + S * 0.035, w * 0.3, S * 0.03);
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.fillRect(x0 + w * 0.12, y0 + h * 0.13, w * 0.76, h * 0.38);            // windscreen
+                ctx.beginPath(); ctx.arc(x0 + w * 0.26, y0 + h * 0.78, S * 0.032, 0, Math.PI * 2); ctx.fill();   // lamps
+                ctx.beginPath(); ctx.arc(x0 + w * 0.74, y0 + h * 0.78, S * 0.032, 0, Math.PI * 2); ctx.fill();
+                ctx.globalCompositeOperation = 'source-over';
+            } else if (icon === 'sports') {
+                // A ball: ring with the classic centre patch and seams.
+                const cx = S / 2, cy = S / 2, R0 = S * 0.25;
+                ctx.lineWidth = S * 0.04; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.arc(cx, cy, R0, 0, Math.PI * 2); ctx.stroke();
+                const pent = (rr, a0) => { ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = a0 + i * Math.PI * 2 / 5; i ? ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } ctx.closePath(); };
+                pent(R0 * 0.36, -Math.PI / 2); ctx.fill();
+                ctx.lineWidth = S * 0.028;
+                for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * R0 * 0.36, cy + Math.sin(a) * R0 * 0.36); ctx.lineTo(cx + Math.cos(a) * R0 * 0.98, cy + Math.sin(a) * R0 * 0.98); ctx.stroke(); }
             } else if (icon === 'bus') {
                 // Bus front: body, windscreen, wheels.
                 const w = S * 0.40, h = S * 0.40, x0 = S / 2 - w / 2, y0 = S * 0.28, r = S * 0.05;
@@ -5419,6 +5443,7 @@
         let farLabelsHidden = false, farLabelsSig = '', farLine = null, farLineSig = '';
         function updateFarView() {
             if (!modelGroup) return;
+            modelGroup.children.forEach(o => { if (o.userData && o.userData.scaleBar) o.visible = !attract.on; });   // no scale bar on the title screen
             // From far away (the site label is on) neither the shafts nor their labels show.
             const hide = siteFar > 0.15;
             const sig = modelGroup.children.length + ':' + (modelGroup.children[0] ? modelGroup.children[0].uuid : '');
@@ -5502,17 +5527,35 @@
             { id: 'parking', key: 'walkwayParking', color: 0x4fe3a8, mesh: null, sig: '', pts: null, w: 0 },
         ];
         function walkData(R) { const d = SSOT.tour && SSOT.tour[R.key]; return d && d.points && d.points.length > 1 ? d : null; }
+        // Ribbon along the route with ROUND ends: a half-disc fan at each end. Index layout: [start cap]
+        // [ribbon segments][end cap], so the draw range (start cap + a growing part of the ribbon, + the
+        // end cap once it is complete) grows the line from its start with a rounded tip.
         function buildWalkGeometry(R, wM) {
-            const u = 1 / metersPerUnitH(), half = wM * u / 2, out = [], idx = [];
+            const u = 1 / metersPerUnitH(), half = wM * u / 2, out = [], ribbon = [], capS = [], capE = [], N = 10;
             R.pts.forEach((p, i) => {
                 const a = R.pts[Math.max(0, i - 1)], b = R.pts[Math.min(R.pts.length - 1, i + 1)];
                 const tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz) || 1, nx = -tz / l, nz = tx / l;
                 for (const sd of [-1, 1]) { const x = p.x + nx * half * sd, z = p.z + nz * half * sd; out.push(x, getTerrainHeight(x, z) + 3 * u, z); }
-                if (i) { const k = 2 * (i - 1); idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+                if (i) { const k = 2 * (i - 1); ribbon.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
             });
+            const cap = (idx, p, a, b, sign) => {   // fan around p, facing away from the segment a -> b
+                const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, fx = sign * dx / l, fz = sign * dz / l, nx = -fz, nz = fx;
+                const c = out.length / 3;
+                out.push(p.x, getTerrainHeight(p.x, p.z) + 3 * u, p.z);
+                for (let k = 0; k <= N; k++) {
+                    const t = -Math.PI / 2 + Math.PI * k / N;
+                    const px = p.x + (fx * Math.cos(t) + nx * Math.sin(t)) * half, pz = p.z + (fz * Math.cos(t) + nz * Math.sin(t)) * half;
+                    out.push(px, getTerrainHeight(px, pz) + 3 * u, pz);
+                }
+                for (let k = 0; k < N; k++) idx.push(c, c + 1 + k, c + 2 + k);
+            };
+            const P = R.pts, n = P.length;
+            cap(capS, P[0], P[1], P[0], 1);          // faces backwards (away from the route)
+            cap(capE, P[n - 1], P[n - 2], P[n - 1], 1);
             const g = new THREE.BufferGeometry();
             g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
-            g.setIndex(idx);
+            g.setIndex([...capS, ...ribbon, ...capE]);
+            R.capIdx = capS.length; R.endIdx = capE.length;
             return g;
         }
         // How far route R is drawn (0..1) at this moment of the tour.
@@ -5584,7 +5627,8 @@
                 const m = R.pts[R.pts.length >> 1], mid = new THREE.Vector3(m.x, getTerrainHeight(m.x, m.z), m.z);
                 const want = Math.min(24, Math.max(3, worldPerPxAt(mid) * (shot.overview ? 6 : 7) * metersPerUnitH()));
                 if (!R.w || Math.abs(want - R.w) / R.w > 0.2) { R.w = want; R.mesh.geometry.dispose(); R.mesh.geometry = buildWalkGeometry(R, want); }
-                R.mesh.geometry.setDrawRange(0, Math.max(0, Math.floor(e * (R.pts.length - 1))) * 6);
+                const seg = Math.max(0, Math.floor(e * (R.pts.length - 1))) * 6;
+                R.mesh.geometry.setDrawRange(0, R.capIdx + seg + (e >= 0.999 ? R.endIdx : 0));
             }
             updateRouteLabels(shot, t);
         }
@@ -8598,7 +8642,7 @@
         // gallery). Objects tagged at build time go in only one of the two passes.
         const surfaceOnly = [], blueprintOnly = [];
         const BLUEPRINT = { bg: 0x0b1622, ground: 0x10202e, contour: 0x2d6f86, contourIndex: 0x69b7d1, gallery: 0x4cc3ff };
-        const ATTRACT_BG = 0x8fa2b6;   // the sky's horizon haze: the fog and the context terrain's soft edge fade into it
+        const ATTRACT_BG = 0x8aa8c8;   // the sky's horizon haze: the fog and the context terrain's soft edge fade into it
         // Sky dome for the tour: deep blue overhead, pale haze at the horizon (flat below it).
         // Follows the camera, drawn first, ignores depth and fog; hidden in the split view's
         // blueprint pass and outside the tour.
@@ -9492,7 +9536,7 @@
         // the whole-site marker) and fly to it.
         // Stations in tour order: the car park last ("how to get there"), then the rest.
         const TOUR_POI_ORDER = ['p5', 'visitor-gallery', 'spring', 'p-4', 'parking', 'bus-stop'];
-        const TOUR_OMIT = ['dauvebur'];   // not part of the title tour (no stop, no marker while it runs)
+        const TOUR_OMIT = ['dauvebur', 'parking-east'];   // not part of the title tour (no stop, no marker while it runs)
         function poiStations() {
             const rank = pg => { const id = pg.disc.userData.id, i = TOUR_POI_ORDER.indexOf(id);
                 return pg.kiosk ? -1 : i >= 0 ? i : 100 + poiGroups.indexOf(pg); };
