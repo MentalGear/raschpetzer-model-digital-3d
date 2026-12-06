@@ -351,6 +351,12 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   — the first reveal shot; later loops and the other reveal shots skip it (`attract.revealDone`).
   The descent toward the station starts at the sports complex (46 m there, 34 m after it).
   Idea: make it a setting (once / every loop).
+- **First station = the start, no far-view shafts, no Dauvebur (2026-12-06).** The tour's first frame
+  is the starting pose itself (no swoop in from the explore view when it starts after loading) with
+  its overlay (caption, photo card, dots) already up when the loading screen lifts; a restart after an
+  idle spell still glides in. While the red site label shows (far view, `siteFar` > 0.15) the shafts,
+  their collars/stalks and their labels are hidden. Dauvebur spring is dropped from the title tour
+  (`TOUR_POI_ORDER` / `TOUR_OMIT`; still a normal marker in Explore).
 - **HQ aerial automatic on big screens (2026-12-06).** `params.hqAssets` now defaults on when the longer
   screen side × devicePixelRatio ≥ 1900 px (same rule as the HQ building atlases; `?hq=0` / `?hq=1`
   override, the menu checkbox still toggles). The 8192 px aerial is only used if the GPU's max texture

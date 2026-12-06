@@ -5366,6 +5366,7 @@
                 // whatever is active/selected stays. Others dim + shrink while one is active.
                 let vis = pg.kiosk ? 1 : (pg.site || pg.landmark) ? siteFar : 1 - siteFar;
                 if (tourOpening()) vis = 0;   // no marker UI in the opening view
+                if (attract.on && TOUR_OMIT.includes(id)) vis = 0;
                 if (params.mountainName && pg.site) vis = 0;   // the name is written into the hill instead
                 if (isActive || isSel) vis = 1;
                 const dimmed = activeShown && !isActive;
@@ -5413,12 +5414,20 @@
         let farLabelsHidden = false, farLabelsSig = '', farLine = null, farLineSig = '';
         function updateFarView() {
             if (!modelGroup) return;
-            const hide = siteFar > 0.5;
+            // From far away (the site label is on) neither the shafts nor their labels show.
+            const hide = siteFar > 0.15;
             const sig = modelGroup.children.length + ':' + (modelGroup.children[0] ? modelGroup.children[0].uuid : '');
             if (hide !== farLabelsHidden || sig !== farLabelsSig) {
                 farLabelsHidden = hide; farLabelsSig = sig;
                 modelGroup.traverse(o => {
                     if (o.__textLabel && !(o.userData && o.userData.kind === 'poi')) o.material.visible = !hide;
+                });
+                // shaft collars / stalks and their outlines (modelGroup children; the shafts proper are in subsurfaceGroup)
+                modelGroup.children.forEach(o => {
+                    const isShaftPart = (o.userData && o.userData.depthM !== undefined) || (o.type === 'LineSegments' && Object.keys(o.userData || {}).every(k => k === '_farPrev'));
+                    if (!isShaftPart) return;
+                    if (hide) { if (o.userData._farPrev === undefined) o.userData._farPrev = o.visible; o.visible = false; }
+                    else if (o.userData._farPrev !== undefined) { o.visible = o.userData._farPrev; delete o.userData._farPrev; }
                 });
             }
             const pts = lastBasePts;
@@ -8730,7 +8739,7 @@
                 if (shot.qr) qrEl.classList.remove('hidden');
                 cap.classList.remove('hidden');
                 if (shot.image) ph.classList.remove('hidden');
-            }, 650);
+            }, attract.loading ? 0 : 650);   // the first overlay is already up when the loading screen lifts
         }
 
         // Loading screen (#loading): covers the page until the terrain, aerial photos and building
@@ -8802,7 +8811,9 @@
             attract.shots = buildAttractShots();
             buildAttractDots();
             attract.idx = -1;
-            attract.from = { pos: camera.position.clone(), target: controls.target.clone() };
+            // The first shot is the starting position itself: no swoop in from the explore view (only a
+            // restart after an idle spell glides in).
+            attract.from = attract.loading ? null : { pos: camera.position.clone(), target: controls.target.clone() };
         }
         function stopAttract() {
             if (!attract.on) return;
@@ -9435,7 +9446,8 @@
         // Explore: select the previous/next point of interest (data/poi.json order, without
         // the whole-site marker) and fly to it.
         // Stations in tour order: the car park last ("how to get there"), then the rest.
-        const TOUR_POI_ORDER = ['p5', 'visitor-gallery', 'spring', 'p-4', 'dauvebur', 'parking'];
+        const TOUR_POI_ORDER = ['p5', 'visitor-gallery', 'spring', 'p-4', 'parking'];
+        const TOUR_OMIT = ['dauvebur'];   // not part of the title tour (no stop, no marker while it runs)
         function poiStations() {
             const rank = pg => { const id = pg.disc.userData.id, i = TOUR_POI_ORDER.indexOf(id);
                 return pg.kiosk ? -1 : i >= 0 ? i : 100 + poiGroups.indexOf(pg); };
