@@ -3,15 +3,14 @@
   "paths": {
     "town": {
       "lookAt": "site",
-      "openLook": { "lat": 49.6606, "lon": 6.1318, "agl": 10, "untilKey": 1.3 },
       "style": "smooth",
       "duration": 52,
       "timing": "segments",
       "keys": [
         {
-          "lat": 49.6568,
-          "lon": 6.1268,
-          "agl": 95.0
+          "lat": 49.656905,
+          "lon": 6.112017,
+          "agl": 163.4
         },
         {
           "lat": 49.658144,
@@ -31,12 +30,12 @@
         {
           "lat": 49.6612,
           "lon": 6.1352,
-          "agl": 34.0
+          "agl": 150.0
         },
         {
           "lat": 49.6632,
           "lon": 6.1402,
-          "agl": 62.0
+          "agl": 240.0
         },
         {
           "lat": 49.664544,
@@ -48,9 +47,9 @@
   },
   "walkway": {
     "name": "Rue Jean Mercatoris — on foot from the town centre to the visitor gallery",
-    "fromKey": 3,
+    "fromKey": 2,
     "toKey": 5,
-    "note": "Foot route from the 'You are here' kiosk to the visitor's gallery entrance along Rue Jean Mercatoris (Helmsange), computed on OpenStreetMap data (routing.openstreetmap.de, foot profile; street geometry: OSM way 26991592 / 26982935), simplified to 3 m. Drawn on the ground while the tour flies from the sports complex (key `fromKey`) to the end of the opening flight (key `toKey`). Replace `points` ([lat, lon]) to change the route.",
+    "note": "Foot route from the 'You are here' kiosk to the visitor's gallery entrance along Rue Jean Mercatoris (Helmsange), computed on OpenStreetMap data (routing.openstreetmap.de, foot profile; street geometry: OSM way 26991592 / 26982935), simplified to 3 m. Drawn on the ground while the tour flies on from key `fromKey` (the camera is climbing by then) to the end of the opening flight (key `toKey`). Replace `points` ([lat, lon]) to change the route.",
     "points": [
       [
         49.659168,

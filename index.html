@@ -8933,8 +8933,7 @@
                 const mode = params.attractReveal === 'mixed' ? (shot.wide ? 'slice' : 'cut') : params.attractReveal;
                 updateTourCut(r, mode);
                 setAttractPass('surface');
-                // …and from far away (site LOD) the whole qanat shows in x-ray under the one marker.
-                if (subsurfaceGroup) subsurfaceGroup.visible = r > 0.02 || siteFar > 0.5;
+                if (subsurfaceGroup) subsurfaceGroup.visible = r > 0.02;   // from afar only the site label marks the place (no outline)
                 renderer.render(scene, camera);
                 return;
             }
