@@ -3,19 +3,22 @@
   "paths": {
     "town": {
       "lookAt": "site",
+      "openLook": { "lat": 49.65925, "lon": 6.1322, "agl": 14, "untilKey": 1.1 },
       "style": "smooth",
       "duration": 52,
       "timing": "segments",
       "keys": [
         {
-          "lat": 49.656905,
-          "lon": 6.112017,
-          "agl": 163.4
+          "lat": 49.6579,
+          "lon": 6.1300,
+          "agl": 40.0
         },
         {
           "lat": 49.658144,
           "lon": 6.129916,
-          "agl": 47.3
+          "agl": 47.3,
+          "station": "Town hall",
+          "poiId": "townhall"
         },
         {
           "lat": 49.657628,
@@ -25,12 +28,16 @@
         {
           "lat": 49.660138,
           "lon": 6.127959,
-          "agl": 46.0
+          "agl": 46.0,
+          "station": "Sports hall",
+          "poiId": "sports-hall"
         },
         {
           "lat": 49.6612,
           "lon": 6.1352,
-          "agl": 150.0
+          "agl": 150.0,
+          "station": "Station & château",
+          "poiId": "station"
         },
         {
           "lat": 49.6632,
