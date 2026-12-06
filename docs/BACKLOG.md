@@ -351,6 +351,35 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   — the first reveal shot; later loops and the other reveal shots skip it (`attract.revealDone`).
   The descent toward the station starts at the sports complex (46 m there, 34 m after it).
   Idea: make it a setting (once / every loop).
+- **Independent review round (2026-12-06).** A separate reviewer walked the live build as a visitor
+  (12-point checklist; no console errors; QR codes decode to the right Google Maps links; controls after
+  stopping fine; HQ aerial auto-loads at 2000 px; hidden tab does not advance the tour). Fixed from its
+  findings: dots for passing spots land when the spot is in view (`lead` per key in `paths.town`) and
+  each gets its own caption; non-active markers dim to 72 % instead of 50 %; route cards in a fixed
+  gutter top-left (no overlap with routes); a **P pin** at the car park end of the green route; the
+  red site label hides while it would sit on the big title. **Still open:** POI-shot labels can collide
+  with the title letters at 1000 px and 'Visitor's gallery' clips at the top edge; the 'Photo coming
+  soon' card shows for the whole town flight (placeholder until real photos arrive); hard terrain edge
+  in the overview (fade it into the sky); dots are small touch targets and Resume/Explore cover the
+  first dots at 1000 px; beta banner + drawer in Explore after exiting; dither look of dissolving
+  buildings; sharp zigzag corners of the routes (smooth them); bus-stop pin ~150 px from the road;
+  station icon resembles the bus icon.
+- **Research: existing libraries for map tours (2026-12-06, three parallel searches; only registry/doc
+  pages checked).** Nothing off the shelf replaces the hand-written tour (r128, single file, no bundler);
+  borrow ideas. *Engines:* CesiumJS (KmlTour/gx:Tour; engine swap), deck.gl (FlyToInterpolator, van Wijk
+  smooth-flight maths, TripsLayer trail idea), MapLibre/Mapbox GL, iTowns, 3d-tiles-renderer,
+  three-geospatial (need newer three) — skip. Theatre.js (stale 2024, studio AGPL: maybe a one-off
+  authoring tool), camera-controls (MIT, r128-compatible on paper), GSAP (free 'no charge' licence, CDN)
+  — optional. *Storytelling:* Mapbox storytelling (chapters-as-JSON), three-story-controls (NYT 2022,
+  CameraRig/StoryPoints), ArcGIS Slides (viewpoint per slide), Scrollama/Shepherd/Intro/Driver (not
+  suited). Kiosk patterns to copy: idle warning ('still here?') then reset, visible pause control,
+  `prefers-reduced-motion` → cut-based jumps, large touch targets. *Routes/geo:* nothing to adopt for line
+  drawing (Line2 cannot setDrawRange; our draped ribbon is better); idea: per-vertex progress attribute +
+  reveal uniform for a smooth head. Best accuracy win: **Tobler's hiking function over the smoothed LiDAR
+  profile** for minutes and ascent/descent (instead of flat 5 km/h + net climb). Keep baked OSRM routes
+  (public endpoint ≤ 1 req/s, never live). QR: pre-baked SVG (now) or qrcode-generator if dynamic.
+  *Ranked next steps:* (1) Tobler time + ascent; (2) declarative gx:Tour-style station JSON + idle warning
+  + reduced-motion path; (3) smooth progress shader on routes; (4) arc-length CatmullRom with smooth/bounce legs.
 - **City-centre dots, closer start, jumps show the action (2026-12-06).** Progress dots for the spots
   the town flight passes (Town hall, Sports hall, Station & château: keys with `station` in `paths.town`
   need no hold now; the marker of the spot is enlarged while the camera passes). The start is ~150 m
