@@ -30,6 +30,7 @@
           "lon": 6.127959,
           "agl": 46.0,
           "station": "Sports hall",
+          "lead": 7,
           "poiId": "sports-hall"
         },
         {
@@ -37,6 +38,7 @@
           "lon": 6.1352,
           "agl": 150.0,
           "station": "Station & château",
+          "lead": 10,
           "poiId": "station"
         },
         {
