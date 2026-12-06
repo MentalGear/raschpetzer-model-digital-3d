@@ -47,6 +47,7 @@
   },
   "walkway": {
     "name": "Rue Jean Mercatoris — on foot from the town centre to the visitor gallery",
+    "label": "Town centre → visitor gallery",
     "fromKey": 2,
     "toKey": 5,
     "note": "Foot route from the 'You are here' kiosk to the visitor's gallery entrance along Rue Jean Mercatoris (Helmsange), computed on OpenStreetMap data (routing.openstreetmap.de, foot profile; street geometry: OSM way 26991592 / 26982935), simplified to 3 m. Drawn on the ground while the tour flies on from key `fromKey` (the camera is climbing by then) to the end of the opening flight (key `toKey`). Replace `points` ([lat, lon]) to change the route.",
@@ -255,6 +256,7 @@
   },
   "walkwayParking": {
     "name": "From the Raschpëtzer car park to the visitor gallery, on foot",
+    "label": "Car park → visitor gallery",
     "note": "Foot route from the car park (OSM amenity=parking, data/poi.json `parking`) to the visitor's gallery entrance, OpenStreetMap foot profile (routing.openstreetmap.de), simplified to 3 m. Shown, in its own colour, together with the town route and the two QR codes in the tour's final overview.",
     "points": [
       [

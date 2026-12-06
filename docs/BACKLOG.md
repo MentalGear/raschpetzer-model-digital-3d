@@ -351,6 +351,13 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   — the first reveal shot; later loops and the other reveal shots skip it (`attract.revealDone`).
   The descent toward the station starts at the sports complex (46 m there, 34 m after it).
   Idea: make it a setting (once / every loop).
+- **Route facts, bus stop, hidden tab (2026-12-06).** (1) The final overview labels both routes
+  (colour-matched cards): length, minutes on foot (5 km/h) and net climb from the terrain model
+  (`walkStats` in `index.html`; labels from `walkway.label` / `walkwayParking.label`). Ideas: use the
+  routing service's own duration, show total ascent as well as net, an "accessible / steep" hint.
+  (2) After the car park the tour stops at the bus stop (enlarged marker like the other stops:
+  `TOUR_POI_ORDER`). (3) A hidden browser tab no longer runs the tour on: the tour clock is shifted
+  by the hidden time on return (`visibilitychange`), so it resumes exactly where it left off.
 - **First station = the start, no far-view shafts, no Dauvebur (2026-12-06).** The tour's first frame
   is the starting pose itself (no swoop in from the explore view when it starts after loading) with
   its overlay (caption, photo card, dots) already up when the loading screen lifts; a restart after an
