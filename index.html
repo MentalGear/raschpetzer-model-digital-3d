@@ -894,6 +894,11 @@
         #attract .at-prompt { position: absolute; left: 50%; bottom: clamp(16px, 3vh, 34px); transform: translateX(-50%);
             font-size: clamp(0.8rem, 1.3vw, 1rem); letter-spacing: 0.28em; text-transform: uppercase; color: #fbf6ec;
             text-shadow: 0 1px 8px rgba(0,0,0,0.8); animation: atPulse 2.2s ease-in-out infinite; white-space: nowrap; }
+        .route-lbl { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; white-space: nowrap; transition: opacity 0.4s ease;
+            background: rgba(10,14,22,0.78); color: #fff; border-radius: 10px; padding: 6px 11px 7px; border-left: 4px solid var(--rc);
+            font: 600 0.78rem/1.25 "Helvetica Neue", Arial, system-ui, sans-serif; box-shadow: 0 3px 14px rgba(0,0,0,0.4); backdrop-filter: blur(3px); }
+        .route-lbl b { display: block; font-size: 0.8rem; }
+        .route-lbl span { font-weight: 500; opacity: 0.9; }
         #site-label { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; white-space: nowrap;
             font: 700 1.05rem/1 "Helvetica Neue", Arial, system-ui, sans-serif; letter-spacing: 0.04em; color: #fff4d6;
             background: rgba(150,38,28,0.88); border: 1.5px solid rgba(255,244,214,0.85); border-radius: 999px;
@@ -5519,6 +5524,36 @@
             const k = Math.min(1, Math.max(0, (t - t0) / Math.max(1, t1 - t0)));
             return k * k * (3 - 2 * k);
         }
+        // Route facts for the overview labels: length, time on foot (5 km/h), net climb from the terrain.
+        function walkStats(R) {
+            if (R.stats || !R.pts) return R.stats;
+            let m = 0; const k = 1 / (1 / metersPerUnitH());
+            for (let i = 1; i < R.pts.length; i++) m += Math.hypot(R.pts[i].x - R.pts[i - 1].x, R.pts[i].z - R.pts[i - 1].z) * metersPerUnitH();
+            const a = R.pts[0], b = R.pts[R.pts.length - 1];
+            const dz = (getTerrainHeight(b.x, b.z) - getTerrainHeight(a.x, a.z)) / metersToYDepth(1);
+            return (R.stats = { km: m / 1000, min: Math.max(1, Math.round(m / 83.3)), climb: Math.round(dz) });
+        }
+        function updateRouteLabels(shot, t) {
+            for (const R of WALK_ROUTES) {
+                if (!R.lbl) {
+                    R.lbl = document.createElement('div'); R.lbl.className = 'route-lbl';
+                    R.lbl.style.setProperty('--rc', '#' + R.color.toString(16).padStart(6, '0'));
+                    (document.getElementById('canvas-container') || document.body).appendChild(R.lbl);
+                }
+                const W = walkData(R), on = shot && shot.overview && W && R.pts && R.mesh && R.mesh.visible && camera;
+                const op = on ? Math.min(1, Math.max(0, (walkProgress(R, shot, t) - 0.85) / 0.15)) : 0;
+                if (!on || op <= 0) { R.lbl.style.opacity = 0; continue; }
+                const st = walkStats(R);
+                if (R.lblKey !== st.km + ':' + st.climb) {
+                    R.lblKey = st.km + ':' + st.climb;
+                    R.lbl.innerHTML = `<b>${W.label || ''}</b><span>${st.km.toFixed(1)} km · ${st.min} min on foot · ${st.climb >= 0 ? '↑' : '↓'} ${Math.abs(st.climb)} m</span>`;
+                }
+                const p = R.pts[Math.floor(R.pts.length * (R.id === 'town' ? 0.55 : 0.3))];
+                const v = new THREE.Vector3(p.x, getTerrainHeight(p.x, p.z), p.z).project(camera), r = renderer.domElement.getBoundingClientRect();
+                R.lbl.style.opacity = v.z > 1 ? 0 : op;
+                R.lbl.style.transform = `translate(${(v.x + 1) / 2 * r.width}px, ${(1 - v.y) / 2 * r.height}px) translate(-50%, -135%)`;
+            }
+        }
         function updateWalkway() {
             const shot = attract.on && attract.shots ? attract.shots[attract.idx] : null;
             const t = shot ? ((attract.manual ? attract.pausedAt : performance.now()) - attract.shotStart) / 1000 : 0;
@@ -5551,6 +5586,7 @@
                 if (!R.w || Math.abs(want - R.w) / R.w > 0.2) { R.w = want; R.mesh.geometry.dispose(); R.mesh.geometry = buildWalkGeometry(R, want); }
                 R.mesh.geometry.setDrawRange(0, Math.max(0, Math.floor(e * (R.pts.length - 1))) * 6);
             }
+            updateRouteLabels(shot, t);
         }
         // Screen-space decluttering (params.poiDeclutter): place markers in priority order —
         // the selected POI first, then data/poi.json order — and hide any whose circle or label
@@ -8855,6 +8891,15 @@
             const u = 1 / metersPerUnitH();
             scene.fog.near = Math.max(d * 3, 500 * u); scene.fog.far = Math.max(d * 9, 2200 * u);
         }
+        // A hidden tab must not run the tour on: the clock stops while it is hidden, and resumes where it left off.
+        let _hiddenAt = 0;
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) { _hiddenAt = performance.now(); return; }
+            if (!_hiddenAt) return;
+            const gap = performance.now() - _hiddenAt; _hiddenAt = 0;
+            attract.shotStart += gap; attract.blendStart += gap; if (attract.pausedAt) attract.pausedAt += gap;
+            lastInteraction += gap;
+        });
         function updateAttract(now) {
             if (!attract.on) {
                 if (params.attractMode && now - lastInteraction > ATTRACT_IDLE_MS && !annotateMode) startAttract();
@@ -9446,7 +9491,7 @@
         // Explore: select the previous/next point of interest (data/poi.json order, without
         // the whole-site marker) and fly to it.
         // Stations in tour order: the car park last ("how to get there"), then the rest.
-        const TOUR_POI_ORDER = ['p5', 'visitor-gallery', 'spring', 'p-4', 'parking'];
+        const TOUR_POI_ORDER = ['p5', 'visitor-gallery', 'spring', 'p-4', 'parking', 'bus-stop'];
         const TOUR_OMIT = ['dauvebur'];   // not part of the title tour (no stop, no marker while it runs)
         function poiStations() {
             const rank = pg => { const id = pg.disc.userData.id, i = TOUR_POI_ORDER.indexOf(id);
