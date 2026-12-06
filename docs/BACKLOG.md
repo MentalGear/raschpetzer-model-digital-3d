@@ -351,6 +351,11 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   — the first reveal shot; later loops and the other reveal shots skip it (`attract.revealDone`).
   The descent toward the station starts at the sports complex (46 m there, 34 m after it).
   Idea: make it a setting (once / every loop).
+- **HQ aerial automatic on big screens (2026-12-06).** `params.hqAssets` now defaults on when the longer
+  screen side × devicePixelRatio ≥ 1900 px (same rule as the HQ building atlases; `?hq=0` / `?hq=1`
+  override, the menu checkbox still toggles). The 8192 px aerial is only used if the GPU's max texture
+  size is ≥ 8192, otherwise the 2048 px photo stays. Cost: ~11 MB more on first load (the loading
+  screen waits for it). Idea: finer 0.2 m/px tiles for the town centre only.
 - **Start pose, climb, no far outline (2026-12-06).** The tour starts from the pasted camera
   (`191.57,13.07,89.33,-3.25,1.73,41.91`; its x was mirrored — it came from a W↔E-flipped model —
   so, mirrored, it is 49.6569 N / 6.1120 E, 163 m up, looking at the site). The camera now climbs
