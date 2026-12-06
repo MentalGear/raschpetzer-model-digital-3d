@@ -895,10 +895,13 @@
             font-size: clamp(0.8rem, 1.3vw, 1rem); letter-spacing: 0.28em; text-transform: uppercase; color: #fbf6ec;
             text-shadow: 0 1px 8px rgba(0,0,0,0.8); animation: atPulse 2.2s ease-in-out infinite; white-space: nowrap; }
         .route-lbl { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; white-space: nowrap; transition: opacity 0.4s ease;
-            background: rgba(10,14,22,0.78); color: #fff; border-radius: 10px; padding: 6px 11px 7px; border-left: 4px solid var(--rc);
-            font: 600 0.78rem/1.25 "Helvetica Neue", Arial, system-ui, sans-serif; box-shadow: 0 3px 14px rgba(0,0,0,0.4); backdrop-filter: blur(3px); }
-        .route-lbl b { display: block; font-size: 0.8rem; }
-        .route-lbl span { font-weight: 500; opacity: 0.9; }
+            background: rgba(10,14,22,0.82); color: #fff; border-radius: 14px; padding: 14px 20px 16px; border-left: 6px solid var(--rc);
+            font: 600 clamp(0.8rem, 1.15vw, 1.1rem)/1.2 "Helvetica Neue", Arial, system-ui, sans-serif; box-shadow: 0 6px 24px rgba(0,0,0,0.45); backdrop-filter: blur(4px); }
+        .route-lbl b { display: block; font-size: 1.05rem; letter-spacing: 0.02em; margin-bottom: 10px; }
+        .route-lbl .rl-row { display: flex; gap: 26px; }
+        .route-lbl .rl-row div { display: flex; flex-direction: column; gap: 3px; }
+        .route-lbl .rl-row em { font-style: normal; font-size: 1.65em; font-weight: 700; line-height: 1; }
+        .route-lbl .rl-row small { font-size: 0.72rem; font-weight: 500; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.08em; }
         #site-label { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; white-space: nowrap;
             font: 700 1.05rem/1 "Helvetica Neue", Arial, system-ui, sans-serif; letter-spacing: 0.04em; color: #fff4d6;
             background: rgba(150,38,28,0.88); border: 1.5px solid rgba(255,244,214,0.85); border-radius: 999px;
@@ -5589,12 +5592,12 @@
                 const st = walkStats(R);
                 if (R.lblKey !== st.km + ':' + st.climb) {
                     R.lblKey = st.km + ':' + st.climb;
-                    R.lbl.innerHTML = `<b>${W.label || ''}</b><span>${st.km.toFixed(1)} km · ${st.min} min on foot · ${st.climb >= 0 ? '↑' : '↓'} ${Math.abs(st.climb)} m</span>`;
+                    R.lbl.innerHTML = `<b>${W.label || ''}</b><div class="rl-row"><div><em>${st.km.toFixed(1)}</em><small>km</small></div><div><em>${st.min}</em><small>min on foot</small></div><div><em>${st.climb >= 0 ? '↑' : '↓'} ${Math.abs(st.climb)}</em><small>m height</small></div></div>`;
                 }
                 const p = R.pts[Math.floor(R.pts.length * (R.id === 'town' ? 0.55 : 0.3))];
                 const v = new THREE.Vector3(p.x, getTerrainHeight(p.x, p.z), p.z).project(camera), r = renderer.domElement.getBoundingClientRect();
                 R.lbl.style.opacity = v.z > 1 ? 0 : op;
-                R.lbl.style.transform = `translate(${(v.x + 1) / 2 * r.width}px, ${(1 - v.y) / 2 * r.height}px) translate(-50%, -135%)`;
+                R.lbl.style.transform = `translate(${(v.x + 1) / 2 * r.width}px, ${(1 - v.y) / 2 * r.height}px) translate(${R.id === 'town' ? '-104%, -115%' : '-106%, -40%'})`;
             }
         }
         function updateWalkway() {
