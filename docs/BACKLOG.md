@@ -351,6 +351,13 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   — the first reveal shot; later loops and the other reveal shots skip it (`attract.revealDone`).
   The descent toward the station starts at the sports complex (46 m there, 34 m after it).
   Idea: make it a setting (once / every loop).
+- **Opening view, buildings until the route (2026-12-06).** Start camera moved closer to the reference
+  photo (south-west across the river, 95 m up, looking at the stadium/castle: `openLook` in
+  `paths.town` aims the first leg at its own point, then turns toward the site by key 1.3). The
+  whole town now stays solid until the walkway starts to draw (the flight leaves `walkway.fromKey`),
+  then the *Other buildings* setting applies, so the route is drawn over bare ground. The route is
+  also drawn on top of buildings (no depth test), so it would stay readable with houses on.
+  Ideas: keep houses as ghosts under the route; ribbons that wrap over roofs.
 - **No pause at the sports complex (2026-12-05).** The 5 s hold (and its station dot) at the sports
   complex is gone from `paths.town`; the flight passes it without stopping. Idea: bring it back as
   a setting if a longer tour is wanted.

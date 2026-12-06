@@ -4467,7 +4467,7 @@
                 if (g.z < 1) marks.push({ x: (g.x + 1) / 2 * W, y: (1 - g.y) / 2 * H, depth: pg.group.getWorldPosition(_bw).distanceTo(camera.position), pad: 6 });
             }
             const nearM = 25 / metersPerUnitH(), camPos = camera.position;
-            const opening = tourOpening();   // the first seconds of the tour show the whole town, like an aerial photo
+            const opening = tourOpening('buildings');   // the town stays solid until the walkway starts to draw
             const ghostTown = params.otherBuildings !== 'full' && !opening, noOthers = params.otherBuildings === 'none' && !opening;
             const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom;
             let dirty = false;
@@ -4518,11 +4518,17 @@
         }
         // True during the tour's opening leg (from the start until the camera reaches the second key),
         // i.e. while the aerial establishing view of the town is on.
-        function tourOpening() {
+        // 'markers' (default): until the camera reaches the second key; 'buildings': until the walkway starts
+        // to draw (the flight leaves `walkway.fromKey`), so the whole town stays solid until the route appears.
+        function tourOpening(kind) {
             if (!attract.on || attract.idx !== 0 || !attract.shots) return false;
             const sh = attract.shots[0], kt = sh && sh.keyTimes;
             if (!kt || !kt[1]) return false;
             const t = ((attract.manual ? attract.pausedAt : performance.now()) - attract.shotStart) / 1000;
+            if (kind === 'buildings') {
+                const W = SSOT.tour && SSOT.tour.walkway, k = W && kt[W.fromKey];
+                return t < (k ? k.leave : kt[1].arrive);
+            }
             return t < kt[1].arrive;
         }
         function updateBuildings(halfW, halfD) {
@@ -9153,6 +9159,7 @@
                 for (let i = 0; i < n; i++) if (p <= knot[i + 1] + 1e-9) return i + (knot[i + 1] > knot[i] ? (p - knot[i]) / (knot[i + 1] - knot[i]) : 0);
                 return n;
             };
+            const openLookPt = P.openLook && P.lookAt !== 'keys' ? geoKeyToScene(P.openLook) : null;
             const holdOf = i => Math.max(0, +P.keys[i].hold || 0);
             const breaks = [0]; for (let i = 1; i < n; i++) if (holdOf(i) > 0) breaks.push(i); breaks.push(n);
             const tl = []; let tcur = 0;
@@ -9179,7 +9186,15 @@
                 pos.y = Math.max(pos.y, getTerrainHeight(pos.x, pos.z) + TOUR_MIN_AGL_M * ym);
                 let target;
                 if (looks) target = looks.getPoint(Math.min(1, keySpace(p) / n));
-                else { target = siteAim.clone(); target.y -= pos.distanceTo(target) * 0.1; }
+                else {
+                    target = siteAim.clone(); target.y -= pos.distanceTo(target) * 0.1;
+                    // Opening composition: until key `openLook.untilKey` the camera looks at its own point
+                    // (the aerial view over the town) and turns toward the site as the flight goes on.
+                    if (openLookPt) {
+                        const x = Math.min(1, keySpace(p) / Math.max(0.01, +P.openLook.untilKey || 1)), f = 1 - x * x * (3 - 2 * x);
+                        if (f > 0) target.lerp(openLookPt, f);
+                    }
+                }
                 return { pos, target };
             };
             // sample(e): e = 0..1 of the whole timeline (editor scrubber / route preview)
