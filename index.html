@@ -1625,7 +1625,7 @@
             mountainName: true,           // write the name into the hillside (and drop the floating far-away marker)
             buildingsGhostTown: true,     // only landmark buildings (data/poi.json buildingRadius) solid; the rest faint ghosts
             hqBuildings: /[?&]hq=0\b/.test(location.search) ? false : (/[?&]hq=1\b/.test(location.search) || Math.max(innerWidth, innerHeight) * (window.devicePixelRatio || 1) >= 1900),   // HQ building atlases (big screens / ?hq=1)
-            hqAssets: false,              // high-quality textures (big screen): HQ building atlases + finer context aerial
+            hqAssets: /[?&]hq=0\b/.test(location.search) ? false : (/[?&]hq=1\b/.test(location.search) || Math.max(innerWidth, innerHeight) * (window.devicePixelRatio || 1) >= 1900),   // high-quality textures: HQ building atlases + finer context aerial; on by itself on big screens (?hq=0 / ?hq=1 override)
             attractReveal: 'mixed',       // how the tour reveals the qanat: 'mixed' (slice for the wide shot, trench for close-ups) | 'cut' (terrain trench) | 'slice' (whole landscape cut along the qanat) | 'split' (split screen)
             attractBlur: false,           // blur the scene behind the tour's title and caption text
             contextEdgeFade: true,        // the town context fades into the background at its border
@@ -2499,7 +2499,7 @@
         // 2048 px and 8192 px (~0.4 m/px, mipmapped) versions; the old texture is freed once
         // the new one has arrived.
         function loadContextTextures() {
-            const hq = !!params.hqAssets;
+            const hq = !!params.hqAssets && renderer.capabilities.maxTextureSize >= 8192;   // small GPUs keep the 2048 px photo
             [['topo', 'assets/topomap-context.jpg', false],
              ['ortho', hq ? 'assets/ortho-context-hq.jpg' : 'assets/ortho-context.jpg', hq]].forEach(([key, file, mip]) => {
                 const cur = contextTextures[key];
