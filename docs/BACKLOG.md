@@ -351,6 +351,7 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   — the first reveal shot; later loops and the other reveal shots skip it (`attract.revealDone`).
   The descent toward the station starts at the sports complex (46 m there, 34 m after it).
   Idea: make it a setting (once / every loop).
+- **Opaque icons (2026-12-06).** POI icons are now drawn by construction without cut-outs: details that used to be punched out (train/bus windscreens, lamps, wheels) are painted in the disc colour (`drawPoiIcon(…, bg)`), so the marker never shows what is behind it. Sports hall icon is now a basketball (ring, cross, two seams) instead of the football.
 - **Bigger route cards (2026-12-06).** The overview route labels are larger and airier: title line, then three big figures (km / min on foot / m height) with small captions, font scaling with the screen width; they sit beside their route (town card above-left, car park card left) so they cover neither the lines nor the site label. Idea: connector lines from card to route.
 - **Tidy-up round (2026-12-06).** Parking (east) dropped from the tour (`TOUR_OMIT`); route ends are
   round (half-disc caps in `buildWalkGeometry`); own icons for the station (train) and the sports hall
