@@ -5052,7 +5052,7 @@
         // so a photo loads once and later rebuilds reuse it.
         const POI_TEX = {};
         const POI_TEX_SIZE = 256;
-        function drawPoiIcon(ctx, icon, S) {
+        function drawPoiIcon(ctx, icon, S, bg) {   // bg = the disc colour: details are PAINTED in it, never cut out (the circle stays opaque)
             ctx.save();
             ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#ffffff';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -5093,9 +5093,8 @@
                 ctx.beginPath();
                 ctx.arc(cx, cy, r, Math.PI * 0.82, Math.PI * 0.18);
                 ctx.lineTo(cx, S * 0.78); ctx.closePath(); ctx.fill();
-                ctx.globalCompositeOperation = 'destination-out';
+                ctx.fillStyle = bg;
                 ctx.beginPath(); ctx.arc(cx, cy, r * 0.42, 0, Math.PI * 2); ctx.fill();
-                ctx.globalCompositeOperation = 'source-over';
             } else if (icon === 'site') {
                 // The whole qanat in section, like the title art: a hill rising to the east,
                 // shafts of growing depth dropping from it, the near-level gallery at their feet.
@@ -5138,20 +5137,19 @@
                 ctx.arcTo(x0, y0, x0 + w, y0, r); ctx.closePath(); ctx.fill();
                 ctx.fillRect(x0 - S * 0.02, y0 + h + S * 0.035, w * 0.3, S * 0.03);      // rails
                 ctx.fillRect(x0 + w * 0.7 + S * 0.02, y0 + h + S * 0.035, w * 0.3, S * 0.03);
-                ctx.globalCompositeOperation = 'destination-out';
+                ctx.fillStyle = bg;
                 ctx.fillRect(x0 + w * 0.12, y0 + h * 0.13, w * 0.76, h * 0.38);            // windscreen
                 ctx.beginPath(); ctx.arc(x0 + w * 0.26, y0 + h * 0.78, S * 0.032, 0, Math.PI * 2); ctx.fill();   // lamps
                 ctx.beginPath(); ctx.arc(x0 + w * 0.74, y0 + h * 0.78, S * 0.032, 0, Math.PI * 2); ctx.fill();
-                ctx.globalCompositeOperation = 'source-over';
             } else if (icon === 'sports') {
-                // A ball: ring with the classic centre patch and seams.
-                const cx = S / 2, cy = S / 2, R0 = S * 0.25;
-                ctx.lineWidth = S * 0.04; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+                // A basketball: ring, centre cross and the two curved seams (all strokes, no cut-outs).
+                const cx = S / 2, cy = S / 2, R0 = S * 0.27;
+                ctx.lineWidth = S * 0.045; ctx.lineCap = 'round';
                 ctx.beginPath(); ctx.arc(cx, cy, R0, 0, Math.PI * 2); ctx.stroke();
-                const pent = (rr, a0) => { ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = a0 + i * Math.PI * 2 / 5; i ? ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } ctx.closePath(); };
-                pent(R0 * 0.36, -Math.PI / 2); ctx.fill();
-                ctx.lineWidth = S * 0.028;
-                for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * R0 * 0.36, cy + Math.sin(a) * R0 * 0.36); ctx.lineTo(cx + Math.cos(a) * R0 * 0.98, cy + Math.sin(a) * R0 * 0.98); ctx.stroke(); }
+                ctx.lineWidth = S * 0.032;
+                ctx.beginPath(); ctx.moveTo(cx, cy - R0); ctx.lineTo(cx, cy + R0); ctx.moveTo(cx - R0, cy); ctx.lineTo(cx + R0, cy); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx - R0 * 1.25, cy, R0 * 0.82, -0.9, 0.9); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx + R0 * 1.25, cy, R0 * 0.82, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke();
             } else if (icon === 'bus') {
                 // Bus front: body, windscreen, wheels.
                 const w = S * 0.40, h = S * 0.40, x0 = S / 2 - w / 2, y0 = S * 0.28, r = S * 0.05;
@@ -5161,11 +5159,10 @@
                 ctx.arcTo(x0, y0, x0 + w, y0, r); ctx.closePath(); ctx.fill();
                 ctx.fillRect(x0 + w * 0.08, y0 + h, w * 0.18, S * 0.06);
                 ctx.fillRect(x0 + w * 0.74, y0 + h, w * 0.18, S * 0.06);
-                ctx.globalCompositeOperation = 'destination-out';
+                ctx.fillStyle = bg;
                 ctx.fillRect(x0 + w * 0.12, y0 + h * 0.14, w * 0.76, h * 0.42);   // windscreen
                 ctx.beginPath(); ctx.arc(x0 + w * 0.22, y0 + h * 0.78, S * 0.028, 0, Math.PI * 2); ctx.fill();
                 ctx.beginPath(); ctx.arc(x0 + w * 0.78, y0 + h * 0.78, S * 0.028, 0, Math.PI * 2); ctx.fill();
-                ctx.globalCompositeOperation = 'source-over';
             } else {
                 ctx.font = `700 italic ${Math.round(S * 0.46)}px Georgia, serif`;
                 ctx.fillText('i', S / 2, S / 2 + S * 0.02);
@@ -5192,7 +5189,7 @@
                 ctx.drawImage(img, R - w / 2, R - h / 2, w, h);
                 ctx.restore();
             } else {
-                drawPoiIcon(ctx, poi.icon, S);
+                drawPoiIcon(ctx, poi.icon, S, poi.color || '#444');
             }
         }
         function poiTexture(poi) {
