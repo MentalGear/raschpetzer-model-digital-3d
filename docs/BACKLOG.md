@@ -302,6 +302,33 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   - *Repo growth:* `.git` is ~74 MB; each re-bake of the building atlases / HQ aerial adds
     ~20–35 MB of history. If re-bakes become frequent, move `assets/buildings3d/*.webp`
     and `assets/ortho-context-hq.jpg` to Git LFS or to release assets.
+- **Tour editor — DONE 2026-12-07** (Tools → 🎥 Tour editor; replaces the camera path editor
+  below). A left sidebar next to the 3D view; the right panel stays the normal panel and,
+  while editing, is the selected spot's scene (a bar on top names the spot; options changed
+  at that spot get a blue dot; "Reset to previous spot", "Copy to following…").
+  - *Several tours* saved in this browser (localStorage `rasch-tours-v1`; added photos in
+    IndexedDB, scaled to 1600 px). New / Copy / Rename / Delete (undoable). The built-in tour
+    is read-only and can be copied (its slow orbits become still lingers).
+  - *Spots:* "Tour stop" (dot, small heading, title, text, photo + credit, highlighted point,
+    directions/QR, how the qanat is revealed during the stop) or "Fly-over only". Each has a
+    camera ("Set to current view"), a linger time and a flight time from the previous spot.
+    "+ Spot after this" adds one at the current view; "+" between two spots inserts a
+    fly-over half-way. A spot's scene is stored as its changes; everything else carries over,
+    so new and inserted spots start with the previous spot's scene.
+  - *Safety:* undo / redo (Ctrl+Z / Ctrl+Shift+Z, ↶ ↷), a toast with Undo after deletes etc.;
+    a bar over the 3D view when the camera moved ("Use this view for the spot" / "Back to
+    saved view"); confirm dialogs for deleting a tour and copying a scene to following spots.
+  - *Play* runs the tour as the title screen does, from the selected spot; Esc returns to
+    the editor. ★ makes a tour the one this browser's title screen plays.
+  - *Files:* Export (one / all) as `.json` with photos packed in; Import takes those, a bare
+    tour, an old camera path (`{keys}`) or `data/tour.json` (its `paths.town`).
+  - *Kiosk order:* starred tour in this browser > `data/tour.json` `defaultTour` (same format
+    as one exported tour; not set yet) > the built-in tour.
+  - New right-panel options (also outside the editor, also in `?ui=`): Visitor routes
+    (foot path from the town centre, walk from the car park), "Show the qanat", and the
+    Raschpëtzer name label moved to Views; other buildings read hidden / see-through / solid.
+  - *Open:* per-spot caption position; dragging spots in the 3D view; reordering by drag;
+    a shared server-side library (today: files); `defaultTour` for the public site.
 - **Camera path editor — first version DONE 2026-09-28** (Tools → 🎥 Camera path): opens
   the title screen paused with the visitor controls; "+ Keyframe" / "+ Via point" capture
   the current camera; keys can be reordered, re-set, toggled key↔via, deleted and flown to;
