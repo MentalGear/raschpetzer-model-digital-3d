@@ -1002,6 +1002,29 @@
             font: 700 11px/1 sans-serif; color: transparent; cursor: pointer; }
         #te-list .te-ins span { flex: 1; height: 1px; }
         #te-list .te-ins:hover, #te-list .te-ins:focus-visible { color: #e3b25c; }
+        /* drag to reorder: the dragged spot dims, a gold line marks where it lands */
+        #te-list { position: relative; }
+        #te-list .te-spot.dragging { opacity: 0.35; }
+        #te-list .te-drop { position: absolute; left: 8px; right: 8px; height: 3px; margin-top: -1px; border-radius: 2px; background: #e3b25c;
+            box-shadow: 0 0 6px rgba(227,178,92,0.8); pointer-events: none; }
+        body.te-dragging, body.te-dragging * { cursor: grabbing !important; }
+        /* timeline scrubber: flies the camera along the tour */
+        .te-scrub { display: flex; align-items: center; gap: 8px; padding: 2px 14px 8px; }
+        .te-scrub input { flex: 1; accent-color: #e3b25c; }
+        .te-scrub output { font: 11px ui-monospace, monospace; color: #9aa1ad; min-width: 70px; text-align: right; }
+        /* camera height buttons beside the nav pad (tour editor only) */
+        /* in the editor the pad sits mid-right, clear of the caption preview (photo bottom-right) */
+        body.tour-editing #nav-pad { display: flex; right: 16px; bottom: auto; top: 50%; transform: translateY(-50%); }
+        body.tour-editing #nav-lift { bottom: auto; top: 50%; transform: translateY(-50%); }
+        body.tour-editing #nav-pad button, #nav-lift button { width: 56px; height: 56px; font-size: 1.4rem; border-radius: 11px; }
+        #nav-lift { display: none; position: absolute; right: 206px; bottom: 16px; z-index: 6; flex-direction: column; align-items: center; gap: 4px; }
+        body.tour-editing #nav-lift { display: flex; }
+        #nav-lift button { cursor: pointer; background: rgba(15,20,30,0.62); color: #e5e7eb; font-weight: 700;
+            border: 1px solid rgba(255,255,255,0.20); display: flex; align-items: center; justify-content: center; }
+        #nav-lift button:hover { background: rgba(40,48,64,0.85); }
+        #nav-lift span { font: 600 10px/1 -apple-system, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.9); }
+        body.te-spot-hover #canvas-container canvas { cursor: grab; }
         #te-list .te-ins:hover span, #te-list .te-ins:focus-visible span { background: #e3b25c; }
         #te-list:hover .te-ins { color: #4b5563; }
         #te-insp { flex: 1 1 auto; overflow-y: auto; border-top: 1px solid #2c313c; background: #1b1f27; padding: 10px 14px 14px; }
@@ -1199,7 +1222,11 @@
             <span id="te-count" class="te-lbl"></span>
             <button id="te-add" type="button" class="te-accent" title="Add a spot after the selected one, at the current view, with its scene">+ Spot after this</button>
         </div>
-        <div id="te-list" role="listbox" aria-label="Spots"></div>
+        <div id="te-list" role="listbox" aria-label="Spots (drag to reorder, Alt+↑/↓ moves the selected spot)"></div>
+        <div class="te-scrub" title="Drag to fly the camera along the tour (a preview — nothing is changed)">
+            <input type="range" id="te-scrub" min="0" max="1000" step="1" value="0" aria-label="Preview the flight">
+            <output id="te-scrub-t">0:00 / 0:00</output>
+        </div>
         <section id="te-insp" aria-label="Selected spot"></section>
         <div class="te-foot">
             <button id="te-export" type="button" title="Download this tour as a file">⬇ Export</button>
@@ -1653,6 +1680,11 @@
                 <button id="nav-tilt-down" type="button" title="Look up (lower camera)" aria-label="Look up">▼</button>
                 <button id="nav-rot-right" type="button" title="Rotate view right" aria-label="Rotate view right">↻</button>
             </div>
+        </div>
+        <div id="nav-lift" role="group" aria-label="Camera height">
+            <button id="nav-up" type="button" title="Raise the camera (hold)" aria-label="Raise the camera">⤒</button>
+            <span>Height</span>
+            <button id="nav-down" type="button" title="Lower the camera (hold)" aria-label="Lower the camera">⤓</button>
         </div>
 
         <div id="scale-bar" style="display:none;">
@@ -6582,6 +6614,13 @@
                         }
                     });
                 });
+            [['nav-up', 1], ['nav-down', -1]].forEach(([id, k]) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('pointerdown', ev => { ev.preventDefault(); try { el.setPointerCapture(ev.pointerId); } catch (e) {} startLiftHold(k); });
+                ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => el.addEventListener(t, stopNavHold));
+                el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); for (let i = 0; i < KEY_STEP; i++) liftBy(k); } });
+            });
             document.getElementById('btn-reset').addEventListener('click', resetView);
             document.getElementById('btn-top-view').addEventListener('click', topView);
             document.getElementById('btn-iso').addEventListener('click', () => presetView('iso'));
@@ -7127,11 +7166,21 @@
         let _navHold = null, _navRAF = null;
         function navTick() {
             if (!_navHold) { _navRAF = null; return; }
-            orbitBy(_navHold.dTheta, _navHold.dPhi);
+            if (_navHold.lift) liftBy(_navHold.lift); else orbitBy(_navHold.dTheta, _navHold.dPhi);
             _navRAF = requestAnimationFrame(navTick);
         }
         function startNavHold(dTheta, dPhi) { _navHold = { dTheta, dPhi }; if (!_navRAF) _navRAF = requestAnimationFrame(navTick); }
         function stopNavHold() { _navHold = null; }
+        function startLiftHold(k) { _navHold = { lift: k }; if (!_navRAF) _navRAF = requestAnimationFrame(navTick); }
+        // Raise / lower the camera and its target together (tour editor height buttons). The step grows
+        // with the height above the ground (~1.2 % a frame), never below 2 m above the ground.
+        function liftBy(k) {
+            const ym = metersToYDepth(1), P = camera.position, g = getTerrainHeight(P.x, P.z);
+            let dy = k * Math.max(0.25, Math.abs((P.y - g) / ym) * 0.012) * ym;
+            if (P.y + dy < g + 2 * ym) dy = Math.min(0, g + 2 * ym - P.y);
+            if (!dy) return;
+            camAnim = null; P.y += dy; controls.target.y += dy; controls.update();
+        }
 
         // --- Zoom-to-pointer: dolly toward the mouse cursor instead of the orbit target ---
         // three r128's vendored OrbitControls has no `zoomToCursor` option, so when it's
@@ -9893,7 +9942,7 @@
             camera.position.copy(p.pos); controls.target.copy(p.look); camera.lookAt(p.look);
             const damp = controls.enableDamping;   // one undamped update drops leftover drag inertia, which would drift the view
             controls.enableDamping = false; controls.update(); controls.enableDamping = damp;
-            tourEd.camMoved = false; teCamUI();
+            tourEd.camMoved = false; tourEd.scrubView = false; teCamUI();
             lastInteraction = performance.now();
         }
         function teCheckMoved() {
@@ -9989,6 +10038,7 @@
             teRenderPanelBar(T, ed);
             tePreviewCaption();
             teCamUI();
+            teScrubUpdate();
             teRoutePreviewSoon();
         }
         let _teRenderT = 0;
@@ -10220,15 +10270,40 @@
             if (!teEditable()) return;
             if (a === 'setcam') teSaveCam();
             else if (a === 'stop' || a === 'fly') { if ((s.type === 'fly') !== (a === 'fly')) teEdit('', a === 'fly' ? 'Make fly-over' : 'Make tour stop', T2 => { T2.spots[i].type = a; if (a === 'stop' && !T2.spots[i].linger) T2.spots[i].linger = 4; }); }
-            else if (a === 'up' && i > 0) { teEdit('', 'Move up', T2 => { [T2.spots[i - 1], T2.spots[i]] = [T2.spots[i], T2.spots[i - 1]]; tourEd.sel = i - 1; }); teSelect(i - 1, { go: false }); }
-            else if (a === 'down' && i < T.spots.length - 1) { teEdit('', 'Move down', T2 => { [T2.spots[i + 1], T2.spots[i]] = [T2.spots[i], T2.spots[i + 1]]; tourEd.sel = i + 1; }); teSelect(i + 1, { go: false }); }
-            else if (a === 'del' && T.spots.length > 1) { teEdit('', `Delete “${teSpotName(s)}”`, T2 => { T2.spots.splice(i, 1); }, `“${teSpotName(s)}” deleted`); teSelect(Math.min(i, T.spots.length - 1)); }
+            else if (a === 'up' && i > 0) teMoveSpot(i, i - 1);
+            else if (a === 'down' && i < T.spots.length - 1) teMoveSpot(i, i + 1);
+            else if (a === 'del' && T.spots.length > 1) {
+                teEdit('', `Delete “${teSpotName(s)}”`, T2 => teReorder(T2, sc => { sc.splice(i, 1); }), `“${teSpotName(s)}” deleted`);
+                teSelect(Math.min(i, T.spots.length - 1));
+            }
             else if (a === 'photo') { const f = document.getElementById('ti-file'); if (f) f.click(); }
             else if (a === 'nophoto') teEdit('', 'Remove photo', T2 => { T2.spots[i].photo = null; }, 'Photo removed');
             else if (a === 'poiphoto') {
                 const pg = poiGroups.find(p => p.disc.userData.id === s.poiId), d = pg && pg.disc.userData;
                 if (d && d.tourPhoto) teEdit('', 'Photo', T2 => { T2.spots[i].photo = { src: d.tourPhoto, credit: d.tourPhotoCredit || '', placeholder: !!d.tourPhotoPlaceholder }; });
             }
+        }
+        // Reorder / remove spots so every remaining spot keeps the scene it showed: the full scenes
+        // are taken first, the list changed (fn gets [{spot, scene}]), then each spot's changes are
+        // worked out again against its new predecessor.
+        function teReorder(T, fn) {
+            const items = T.spots.map((sp, i) => ({ spot: sp, scene: tourSpotScene(T, i) }));
+            fn(items);
+            let cur = tourBaseScene();
+            T.spots = items.map(it => {
+                const ov = {};
+                for (const k of [...TOUR_SCENE_KEYS, 'reveal']) if (k in it.scene && !sceneEq(it.scene[k], cur[k])) ov[k] = sceneClone(it.scene[k]);
+                it.spot.ov = ov; cur = it.scene;
+                return it.spot;
+            });
+        }
+        function teMoveSpot(from, to) {
+            const T = teTour();
+            if (!T || !teEditable() || from === to || to < 0 || to >= T.spots.length) return;
+            const name = teSpotName(T.spots[from]);
+            teEdit('', 'Move spot', T2 => teReorder(T2, it => { it.splice(to, 0, it.splice(from, 1)[0]); }),
+                to < from || to > from + 1 ? `“${name}” moved to place ${to + 1} — its scene stays as it was` : null);
+            teSelect(to, { go: from === tourEd.sel ? false : true });
         }
         function teField(f, el, live) {
             const i = tourEd.sel, s = teSpot();
@@ -10361,6 +10436,145 @@
             teToast(`${ok} tour${ok > 1 ? 's' : ''} imported${skipped ? `, ${skipped} skipped (no spots with a camera)` : ''}`);
         }
 
+        // --- Preview scrubber: flies the camera along the tour; nothing is changed ---------------
+        function teScrubUpdate() {
+            const T = teTour(), el = document.getElementById('te-scrub'), out = document.getElementById('te-scrub-t');
+            const tm = T && T.spots.length ? userTourTimes(T) : null;
+            if (!tm) { out.textContent = '0:00 / 0:00'; return; }
+            if (!tourEd.scrubbing) el.value = Math.round(1000 * (tm.arrive[tourEd.sel] || 0) / tm.total);
+            out.textContent = `${teFmt(tm.total * el.value / 1000)} / ${teFmt(tm.total)}`;
+        }
+        function teScrub(v) {
+            const T = teTour();
+            if (!T || T.spots.length < 2) return;
+            if (!tourEd.scrubbing) { tourEd.scrubbing = true; tourEd.scrubShot = userTourShot(T); tourEd.scrubSpot = -1; }
+            const shot = tourEd.scrubShot;
+            if (!shot) return;
+            const secs = shot.dur * v / 1000, i = userTourSpotIndex(shot, secs);
+            if (i !== tourEd.scrubSpot) { tourEd.scrubSpot = i; applyScene(tourSpotScene(T, i)); }
+            const q = shot.sampleT(secs);
+            camAnim = null; camera.position.copy(q.pos); controls.target.copy(q.target); camera.lookAt(q.target);
+            const damp = controls.enableDamping; controls.enableDamping = false; controls.update(); controls.enableDamping = damp;
+            tourEd.scrubView = true; tourEd.camMoved = false; teCamUI();
+            teScrubUpdate();
+        }
+        function teScrubEnd() {   // keep the view; select the spot being flown to (its scene is on)
+            if (!tourEd.scrubbing) return;
+            tourEd.scrubbing = false;
+            const i = Math.max(0, tourEd.scrubSpot);
+            if (i !== tourEd.sel) { tourEd.sel = i; tourEd.noScroll = false; teRender(); }
+            teScrubUpdate();
+        }
+
+        // --- Drag the spots' dots in the 3D view (moves where the camera is; height and view direction stay)
+        function teDotAt(x, y) {
+            const T = teTour();
+            if (!T || !teEditable() || !tourEd.preview) return -1;
+            const r = renderer.domElement.getBoundingClientRect();
+            let best = -1, bd = 14;
+            T.spots.forEach((sp, i) => {
+                const p = spotCamScene(sp).pos;
+                if (p.distanceTo(camera.position) < 1e-3) return;   // the camera sits on it
+                const v = p.clone().project(camera);
+                if (v.z > 1 || v.z < -1) return;
+                const d = Math.hypot(r.left + (v.x + 1) / 2 * r.width - x, r.top + (1 - v.y) / 2 * r.height - y);
+                if (d < bd) { bd = d; best = i; }
+            });
+            return best;
+        }
+        function teInit3dDrag() {
+            const box = document.getElementById('canvas-container'), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+            let drag = null, justDragged = false;
+            const groundAt = (e, y) => {
+                const r = renderer.domElement.getBoundingClientRect();
+                ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+                ray.setFromCamera(ndc, camera);
+                const hit = new THREE.Vector3();
+                return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), hit) ? hit : null;
+            };
+            box.addEventListener('pointerdown', e => {
+                if (!tourEd.open || e.button !== 0 || e.target !== renderer.domElement) return;
+                const i = teDotAt(e.clientX, e.clientY);
+                if (i < 0) return;
+                e.stopPropagation(); e.preventDefault();
+                const sp = teTour().spots[i];
+                drag = { i, orig: sceneClone(sp.cam), y: spotCamScene(sp).pos.y, id: e.pointerId, moved: false };
+                document.body.classList.add('te-dragging');
+                try { box.setPointerCapture(e.pointerId); } catch (er) {}
+            }, true);
+            box.addEventListener('pointermove', e => {
+                if (!tourEd.open) return;
+                if (!drag) { if (e.buttons === 0) document.body.classList.toggle('te-spot-hover', teDotAt(e.clientX, e.clientY) >= 0); return; }
+                e.stopPropagation();
+                const h = groundAt(e, drag.y);
+                if (!h) return;
+                const sp = teTour().spots[drag.i], g = sceneToGeoKey(h);
+                sp.cam.pos = { lat: g.lat, lon: g.lon, agl: drag.orig.pos.agl };
+                drag.moved = true; teRoutePreview();
+            }, true);
+            const end = e => {
+                if (!drag) return;
+                e.stopPropagation();
+                const d = drag; drag = null;
+                document.body.classList.remove('te-dragging');
+                const T = teTour(), sp = T.spots[d.i], cam = sceneClone(sp.cam);
+                sp.cam = d.orig;
+                if (d.moved) {
+                    justDragged = true; setTimeout(() => { justDragged = false; }, 0);
+                    teEdit('', 'Move spot in 3D', T2 => { T2.spots[d.i].cam = cam; }, `“${teSpotName(sp)}” moved — the camera keeps its height and direction`);
+                } else if (d.i !== tourEd.sel) teSelect(d.i);   // a click on a dot selects that spot
+                else teRoutePreview();
+            };
+            box.addEventListener('pointerup', end, true);
+            box.addEventListener('pointercancel', end, true);
+            box.addEventListener('click', e => { if (justDragged) { e.stopPropagation(); e.preventDefault(); } }, true);
+        }
+
+        // --- Drag to reorder in the list ------------------------------------------------------------
+        function teInitListDrag() {
+            const list = document.getElementById('te-list');
+            let d = null;
+            const gapAt = y => {   // index of the gap nearest to y (0..n)
+                const rows = [...list.querySelectorAll('.te-spot')];
+                for (let k = 0; k < rows.length; k++) { const r = rows[k].getBoundingClientRect(); if (y < r.top + r.height / 2) return k; }
+                return rows.length;
+            };
+            list.addEventListener('pointerdown', e => {
+                const b = e.target.closest('.te-spot');
+                if (!b || e.button !== 0 || !teEditable()) return;
+                d = { from: +b.dataset.i, y0: e.clientY, on: false, el: b, id: e.pointerId };
+            });
+            list.addEventListener('pointermove', e => {
+                if (!d) return;
+                if (!d.on) {
+                    if (Math.abs(e.clientY - d.y0) < 6) return;
+                    d.on = true; d.el.classList.add('dragging'); document.body.classList.add('te-dragging');
+                    try { list.setPointerCapture(d.id); } catch (er) {}
+                    d.line = document.createElement('div'); d.line.className = 'te-drop'; list.appendChild(d.line);
+                }
+                e.preventDefault();
+                const lr = list.getBoundingClientRect();
+                if (e.clientY < lr.top + 24) list.scrollTop -= 8; else if (e.clientY > lr.bottom - 24) list.scrollTop += 8;
+                const rows = [...list.querySelectorAll('.te-spot')], g = gapAt(e.clientY);
+                const ref = rows[Math.min(g, rows.length - 1)].getBoundingClientRect();
+                d.gap = g;
+                d.line.style.top = ((g < rows.length ? ref.top : ref.bottom) - lr.top + list.scrollTop) + 'px';
+            });
+            const end = () => {
+                if (!d) return;
+                const x = d; d = null;
+                if (!x.on) return;
+                document.body.classList.remove('te-dragging');
+                if (x.line) x.line.remove();
+                x.el.classList.remove('dragging');
+                tourEd.dragClick = true; setTimeout(() => { tourEd.dragClick = false; }, 0);
+                const to = x.gap > x.from ? x.gap - 1 : x.gap;
+                if (x.gap != null && to !== x.from) teMoveSpot(x.from, to);
+            };
+            list.addEventListener('pointerup', end);
+            list.addEventListener('pointercancel', end);
+        }
+
         function initTourEditor() {
             const $ = id => document.getElementById(id);
             $('btn-path-editor').addEventListener('click', () => setTimeout(() => tourEd.open ? tourEdClose() : tourEdOpen(), 0));
@@ -10381,6 +10595,7 @@
             $('te-file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) teImport(f); });
             $('te-ro').addEventListener('click', e => { if (e.target.closest('[data-a=copy]')) teCopyTour(); });
             $('te-list').addEventListener('click', e => {
+                if (tourEd.dragClick) return;
                 const ins = e.target.closest('.te-ins');
                 if (ins) { teInsertBetween(+ins.dataset.ins); return; }
                 const b = e.target.closest('.te-spot');
@@ -10389,7 +10604,8 @@
             $('te-list').addEventListener('keydown', e => {   // ↑ / ↓ move through the spots
                 if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
                 e.preventDefault(); e.stopPropagation();
-                teSelect(tourEd.sel + (e.key === 'ArrowDown' ? 1 : -1));
+                const dir = e.key === 'ArrowDown' ? 1 : -1;
+                if (e.altKey) teMoveSpot(tourEd.sel, tourEd.sel + dir); else teSelect(tourEd.sel + dir);
                 const b = $('te-list').querySelector('.te-spot.sel'); if (b) b.focus();
             });
             const insp = $('te-insp');
@@ -10446,7 +10662,12 @@
             document.addEventListener('input', onPanel);
             const grid = $('preset-grid');
             if (grid) grid.addEventListener('click', () => { if (tourEd.open) setTimeout(() => teCaptureScene('preset'), 80); });
-            controls.addEventListener('change', () => { if (tourEd.open) teCheckMoved(); });
+            controls.addEventListener('change', () => { if (tourEd.open && !tourEd.scrubView) teCheckMoved(); });
+            controls.addEventListener('start', () => { if (tourEd.scrubView) { tourEd.scrubView = false; teCheckMoved(); } });
+            $('te-scrub').addEventListener('input', e => teScrub(+e.target.value));
+            $('te-scrub').addEventListener('change', teScrubEnd);
+            $('te-scrub').addEventListener('pointerup', teScrubEnd);
+            teInitListDrag(); teInit3dDrag();
             document.addEventListener('keydown', e => {
                 if (!tourEd.open) return;
                 if (e.key === 'Escape' && tourEd.confirm) { e.preventDefault(); teConfirmClose(false); return; }

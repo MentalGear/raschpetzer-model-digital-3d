@@ -327,8 +327,17 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
   - New right-panel options (also outside the editor, also in `?ui=`): Visitor routes
     (foot path from the town centre, walk from the car park), "Show the qanat", and the
     Raschpëtzer name label moved to Views; other buildings read hidden / see-through / solid.
-  - *Open:* per-spot caption position; dragging spots in the 3D view; reordering by drag;
-    a shared server-side library (today: files); `defaultTour` for the public site.
+  - *Added 2026-12-07 (second round):* drag spots in the list to reorder (Alt+↑/↓ too) —
+    moves and deletes keep every spot's scene as it was; drag a spot's dot in the 3D view to
+    move where its camera is (height and view direction stay; a click on a dot selects it); a
+    preview scrubber under the list flies the camera along the tour (nothing is changed);
+    "Height" ⤒ / ⤓ buttons beside the camera pad (hold), the pad sits mid-right while editing.
+  - Data, same day: the "You are here" marker moved ~6 m onto the street in front of the
+    corner building (the foot path starts there); the town hall is no longer a tour stop.
+  - *Proposed, not built:* a stop's caption stays on screen through the fly-overs after it
+    (e.g. a text describing the foot path while it is drawn after the sports hall).
+  - *Open:* per-spot caption position; a shared server-side library (today: files);
+    `defaultTour` for the public site.
 - **Camera path editor — first version DONE 2026-09-28** (Tools → 🎥 Camera path): opens
   the title screen paused with the visitor controls; "+ Keyframe" / "+ Via point" capture
   the current camera; keys can be reordered, re-set, toggled key↔via, deleted and flown to;
