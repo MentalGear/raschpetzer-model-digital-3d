@@ -3,14 +3,19 @@
   "paths": {
     "town": {
       "lookAt": "site",
-      "openLook": { "lat": 49.65925, "lon": 6.1322, "agl": 14, "untilKey": 1.1 },
+      "openLook": {
+        "lat": 49.65925,
+        "lon": 6.1322,
+        "agl": 14,
+        "untilKey": 1.1
+      },
       "style": "smooth",
       "duration": 52,
       "timing": "segments",
       "keys": [
         {
           "lat": 49.6579,
-          "lon": 6.1300,
+          "lon": 6.13,
           "agl": 40.0
         },
         {
@@ -55,6 +60,11 @@
   "walkway": {
     "name": "Rue Jean Mercatoris — on foot from the town centre to the visitor gallery",
     "label": "Town centre → visitor gallery",
+    "caption": {
+      "kicker": "On foot",
+      "title": "From the town centre to the Raschpëtzer",
+      "text": "From the square, Rue Jean Mercatoris leads up through Helmsange to the visitor gallery of the Raschpëtzer, about two kilometres and 25 minutes on foot, climbing gently all the way. Follow the line drawn on the ground."
+    },
     "fromKey": 2,
     "toKey": 5,
     "note": "Foot route from the 'You are here' kiosk to the visitor's gallery entrance along Rue Jean Mercatoris (Helmsange), computed on OpenStreetMap data (routing.openstreetmap.de, foot profile; street geometry: OSM way 26991592 / 26982935), simplified to 3 m. Drawn on the ground while the tour flies on from key `fromKey` (the camera is climbing by then) to the end of the opening flight (key `toKey`). Replace `points` ([lat, lon]) to change the route.",

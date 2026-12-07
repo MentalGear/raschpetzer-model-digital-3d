@@ -350,8 +350,18 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
     opaque sheet) — fixes a hole in front of the model's cut face and washed-out terrain.
     The explore view keeps its translucent, cut-out surroundings (by design, so the cut face
     and geology stay clear) — they look paler than the buildings there; open question.
+  - *Fifth round, same day:* fixed "only blue sky after switching tabs mid-tour" (Firefox):
+    Firefox can run the first frame after a tab switch BEFORE `visibilitychange`, so the shot
+    advanced and its clock was then shifted into the future (negative tour time, camera ~25 km
+    off). The pause is now measured between frames (`shiftClocks`, any gap > 1 s), tour time is
+    clamped at 0, and a non-finite camera falls back to the last good pose; zero-size layouts no
+    longer produce a NaN aspect. Reproduced and verified in Firefox 155 (Playwright, Xvfb).
+    The town hall marker is gone (data/poi.json). The foot path has a description
+    (data/tour.json `walkway.caption`), shown while it is drawn after the sports hall / station
+    stops; copies of the built-in tour carry it as a tour stop with no linger.
+    A/B shown for the explore view's surroundings (translucent vs opaque, both cut out).
   - *Open:* per-spot caption position; a shared server-side library (today: files);
-    `defaultTour` for the public site.
+    `defaultTour` for the public site; explore-view surroundings opaque or translucent.
 - **Camera path editor — first version DONE 2026-09-28** (Tools → 🎥 Camera path): opens
   the title screen paused with the visitor controls; "+ Keyframe" / "+ Via point" capture
   the current camera; keys can be reordered, re-set, toggled key↔via, deleted and flown to;
