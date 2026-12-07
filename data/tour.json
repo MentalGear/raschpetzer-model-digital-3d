@@ -16,9 +16,7 @@
         {
           "lat": 49.658144,
           "lon": 6.129916,
-          "agl": 47.3,
-          "station": "Town hall",
-          "poiId": "townhall"
+          "agl": 47.3
         },
         {
           "lat": 49.657628,
@@ -62,8 +60,8 @@
     "note": "Foot route from the 'You are here' kiosk to the visitor's gallery entrance along Rue Jean Mercatoris (Helmsange), computed on OpenStreetMap data (routing.openstreetmap.de, foot profile; street geometry: OSM way 26991592 / 26982935), simplified to 3 m. Drawn on the ground while the tour flies on from key `fromKey` (the camera is climbing by then) to the end of the opening flight (key `toKey`). Replace `points` ([lat, lon]) to change the route.",
     "points": [
       [
-        49.659168,
-        6.131976
+        49.65921,
+        6.131959
       ],
       [
         49.659203,
