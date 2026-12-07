@@ -9213,13 +9213,16 @@
             scene.fog.near = Math.max(d * 3, 500 * u); scene.fog.far = Math.max(d * 9, 2200 * u);
         }
         // A hidden tab must not run the tour on: the clock stops while it is hidden, and resumes where it left off.
-        let _hiddenAt = 0;
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden) { _hiddenAt = performance.now(); return; }
-            if (!_hiddenAt) return;
-            const gap = performance.now() - _hiddenAt; _hiddenAt = 0;
-            attract.shotStart += gap; attract.blendStart += gap; if (attract.pausedAt) attract.pausedAt += gap;
+        // The gap is measured between frames, not from visibilitychange: Firefox may run the first
+        // frame after a tab switch before that event, which advanced the shot and then shifted its
+        // clock into the future (negative tour time → no valid camera → only the sky colour).
+        function shiftClocks(gap) {
+            attract.shotStart += gap; if (attract.blendStart) attract.blendStart += gap; if (attract.pausedAt) attract.pausedAt += gap;
+            if (camAnim) camAnim.t0 += gap;
             lastInteraction += gap;
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && typeof onResize === 'function') onResize();   // the window may have changed while hidden
         });
         function updateAttract(now) {
             if (!attract.on) {
@@ -9243,7 +9246,7 @@
                 attract.capIdx = 0; attract.stCap = undefined;
                 setAttractCaption(shot);
             }
-            const secs = (now - attract.shotStart) / 1000;
+            const secs = Math.max(0, (now - attract.shotStart) / 1000);
             if (shot.caps) {   // captions that change during the shot (the town flight)
                 const k = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, secs / shot.dur));
                 let ci = 0;
@@ -9586,6 +9589,13 @@
                     stations.push({ label: k.station, at, until: at + 7, poiId: k.poiId || null });
                 }
             });
+            // The foot path (data/tour.json walkway.caption): described while it is drawn on the ground.
+            const W = name === 'town' && SSOT.tour && SSOT.tour.walkway;
+            if (W && W.caption && keyTimes[W.fromKey]) {
+                const end = keyTimes[W.toKey] ? keyTimes[W.toKey].arrive : total;
+                const at = Math.max(keyTimes[W.fromKey].leave, ...stations.filter(x => x.at < end).map(x => x.until));
+                if (end - at > 2) stations.push({ label: W.caption.title || W.label || 'On foot', at, until: end, poiId: null, cap: Object.assign({ kicker: 'On foot' }, W.caption) });
+            }
             const sampleT = secs => {
                 const sec = Math.min(total, Math.max(0, secs));
                 const e = tl.find(x => sec <= x.t1) || tl[tl.length - 1];
@@ -9889,9 +9899,11 @@
                         const kt = sh.keyTimes[i], pose = sh.sampleT(kt.arrive), first = i === 0, stop = first || !!k.station;
                         const pg = k.poiId && poiGroups.find(p => p.disc.userData.id === k.poiId), d = pg ? pg.disc.userData : {};
                         const c0 = (sh.caps && sh.caps[0]) || {}, walk = !!(W && i > W.fromKey);
-                        spots.push({ type: stop ? 'stop' : 'fly',
-                            kicker: first ? c0.kicker || '' : stop ? 'Walferdange' : '', title: first ? c0.title || '' : k.station || '',
-                            text: first ? c0.text || '' : stop ? d.caption || '' : '',
+                        const wi = W && W.caption ? P.keys.findIndex((q, j) => j > W.fromKey && j <= W.toKey && !q.station && !P.keys.slice(j + 1, W.toKey + 1).some(r => r.station)) : -1;
+                        const wc = i === wi ? W.caption : null;   // the foot path's description rides on its first fly-over after the stops
+                        spots.push({ type: stop || wc ? 'stop' : 'fly',
+                            kicker: wc ? wc.kicker || 'On foot' : first ? c0.kicker || '' : stop ? 'Walferdange' : '', title: wc ? wc.title || '' : first ? c0.title || '' : k.station || '',
+                            text: wc ? wc.text || '' : first ? c0.text || '' : stop ? d.caption || '' : '',
                             photo: first ? photoOf(c0.image, c0.imageCredit, c0.imagePlaceholder) : stop ? photoOf(d.tourPhoto, d.tourPhotoCredit, d.tourPhotoPlaceholder) : null,
                             poiId: k.poiId || '', qr: false, cam: { pos: { lat: k.lat, lon: k.lon, agl: k.agl }, look: geo(pose.target) },
                             linger: Math.max(0, +k.hold || 0) || (first ? 3 : 0),
@@ -10962,16 +10974,31 @@
             document.getElementById('at-exit').addEventListener('click', () => stopAttract());
         }
 
+        // A view of 0 × 0 (a background tab, a minimised window, a collapsing layout) is ignored: it
+        // would make the camera's aspect NaN and leave only the background colour on screen until the
+        // next resize. animate() re-syncs whenever the canvas and its container disagree.
         function onResize() {
-            const c = document.getElementById('canvas-container');
-            camera.aspect = c.clientWidth / c.clientHeight;
+            const c = document.getElementById('canvas-container'), w = c.clientWidth, h = c.clientHeight;
+            if (w < 2 || h < 2) return;
+            camera.aspect = w / h;
             camera.updateProjectionMatrix();
-            renderer.setSize(c.clientWidth, c.clientHeight);
+            renderer.setSize(w, h);
+        }
+        const _rsSize = new THREE.Vector2();
+        function keepCanvasSized() {
+            const c = document.getElementById('canvas-container');
+            renderer.getSize(_rsSize);
+            if ((c.clientWidth !== _rsSize.x || c.clientHeight !== _rsSize.y || !isFinite(camera.aspect)) && c.clientWidth >= 2 && c.clientHeight >= 2) onResize();
         }
 
+        let _lastFrameAt = 0;
+        const _goodPos = new THREE.Vector3(), _goodTgt = new THREE.Vector3();
         function animate() {
             requestAnimationFrame(animate);
             const now = performance.now();
+            if (_lastFrameAt && now - _lastFrameAt > 1000) shiftClocks(now - _lastFrameAt - 16);   // tab hidden / stalled: resume where it left off
+            _lastFrameAt = now;
+            keepCanvasSized();
             if (camAnim) {
                 const k = Math.min(1, (now - camAnim.t0) / camAnim.dur);
                 const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; // easeInOutQuad
@@ -10991,6 +11018,9 @@
             updateXsecCutawayPlane();   // keep the qanat cross-section cut on the correct side (and following, if enabled)
             updateSelectionDismiss();
             if (!updateAttract(now)) controls.update();   // the title-screen tour owns the camera while it runs
+            const cp = camera.position, ct = controls.target;   // never let one bad frame leave the camera at NaN
+            if (isFinite(cp.x + cp.y + cp.z + ct.x + ct.y + ct.z)) { _goodPos.copy(cp); _goodTgt.copy(ct); }
+            else if (_goodPos.lengthSq()) { cp.copy(_goodPos); ct.copy(_goodTgt); camera.lookAt(ct); }
             camera.updateMatrixWorld();
             updatePoiScales();         // POI markers: constant screen size or model size × slider
             if (geodata.ready) updateWalkway();   // visitor routes (title tour, or the panel's "Visitor routes")
