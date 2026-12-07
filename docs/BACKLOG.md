@@ -342,6 +342,14 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
     spot's Camera section. Title screen: the "You are here" marker now shows in the opening
     view (all other markers stay hidden there); it stands on the sidewalk in front of the
     arcades (north facade of the corner building).
+  - *Fourth round, same day:* layout — the selected spot's details on top (grouped: Caption,
+    At this stop, Camera, Timing), the spot list below, the toggles and files at the bottom; the
+    timeline moved into the 3D view as in the sketch (Play from here, time, a dot per spot,
+    linger bars, a playhead: drag to fly along the tour, click a dot to select, ← / → keys).
+    The editor builds the surroundings as the title screen does (`tourLook()`: one continuous,
+    opaque sheet) — fixes a hole in front of the model's cut face and washed-out terrain.
+    The explore view keeps its translucent, cut-out surroundings (by design, so the cut face
+    and geology stay clear) — they look paler than the buildings there; open question.
   - *Open:* per-spot caption position; a shared server-side library (today: files);
     `defaultTour` for the public site.
 - **Camera path editor — first version DONE 2026-09-28** (Tools → 🎥 Camera path): opens

@@ -970,7 +970,9 @@
         #tour-editor .te-head { display: flex; align-items: center; gap: 6px; padding: 12px 14px 10px; border-bottom: 1px solid #2c313c; }
         #tour-editor .te-head b { flex: 1; font-size: 15px; }
         #tour-editor .te-ibtn { padding: 5px 8px; font-size: 14px; }
-        #tour-editor .te-lib { padding: 10px 14px 10px; border-bottom: 1px solid #2c313c; display: flex; flex-direction: column; gap: 6px; }
+        #tour-editor .te-lib { padding: 12px 14px; border-bottom: 1px solid #2c313c; display: flex; flex-direction: column; gap: 8px; }
+        #tour-editor .te-lib select { font-weight: 600; font-size: 14px; padding: 7px 8px; }
+        #tour-editor .te-libbtns button { flex: 1; padding: 6px 4px; }
         #tour-editor .te-row { display: flex; gap: 6px; flex-wrap: wrap; }
         .te-lbl { font: 600 10.5px/1.2 -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa1ad; }
         .te-status { font-size: 11.5px; color: #9aa1ad; }
@@ -981,9 +983,12 @@
             border: 1px solid rgba(227,178,92,0.45); font-size: 12px; line-height: 1.45; }
         #tour-editor .te-ro.show { display: block; }
         #tour-editor .te-ro button { margin-top: 6px; }
-        #tour-editor .te-spots-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px 4px; }
+        /* the spot list sits below the selected spot's details, at most ~38% of the height */
+        #tour-editor .te-spots { flex: 0 0 38%; min-height: 150px; display: flex; flex-direction: column; border-top: 1px solid #2c313c; background: #14171d; }
+        #tour-editor .te-spots-head { display: flex; align-items: center; gap: 6px; padding: 10px 14px 6px; }
         #tour-editor .te-spots-head .te-lbl { flex: 1; }
-        #te-list { flex: 0 1 34%; min-height: 90px; overflow-y: auto; padding: 2px 8px 8px; }
+        #tour-editor .te-spots-head button { padding: 5px 9px; }
+        #te-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 8px 8px; }
         #te-list .te-spot { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 9px; padding: 5px 8px;
             border-radius: 8px; cursor: pointer; }
         #te-list .te-spot:hover { background: rgba(255,255,255,0.05); }
@@ -1008,10 +1013,33 @@
         #te-list .te-drop { position: absolute; left: 8px; right: 8px; height: 3px; margin-top: -1px; border-radius: 2px; background: #e3b25c;
             box-shadow: 0 0 6px rgba(227,178,92,0.8); pointer-events: none; }
         body.te-dragging, body.te-dragging * { cursor: grabbing !important; }
-        /* timeline scrubber: flies the camera along the tour */
-        .te-scrub { display: flex; align-items: center; gap: 8px; padding: 2px 14px 8px; }
-        .te-scrub input { flex: 1; accent-color: #e3b25c; }
-        .te-scrub output { font: 11px ui-monospace, monospace; color: #9aa1ad; min-width: 70px; text-align: right; }
+        /* Timeline over the bottom of the 3D view: drag to fly the camera along the tour, click a dot to select a spot */
+        #te-timeline { display: none; position: absolute; left: 16px; right: 16px; bottom: 14px; z-index: 7; box-sizing: border-box;
+            background: rgba(15,18,24,0.92); border: 1px solid #3a3f4b; border-radius: 12px; padding: 9px 14px 6px; color: #e5e7eb;
+            font: 12px/1.2 -apple-system, "Segoe UI", sans-serif; -webkit-user-select: none; user-select: none; }
+        body.tour-editing #te-timeline { display: block; }
+        #te-timeline .tt-top { display: flex; align-items: center; gap: 12px; }
+        #te-timeline #te-play { font: 600 12px/1 -apple-system, sans-serif; border-radius: 7px; padding: 6px 10px; cursor: pointer; }
+        #te-timeline output { font-variant-numeric: tabular-nums; color: #cfd3da; }
+        #te-timeline .tt-legend { flex: 1; text-align: right; font-size: 11px; color: #9aa1ad; white-space: nowrap; overflow: hidden; }
+        #te-timeline .tt-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 4px 0 10px; vertical-align: -1px; }
+        .tt-l-stop { background: #d62828; } .tt-l-fly { background: #4fb6e8; }
+        #te-timeline .tt-legend i.tt-l-ling { width: 14px; height: 4px; border-radius: 2px; background: #e3b25c; vertical-align: 1px; }
+        #te-track { position: relative; height: 26px; margin-top: 4px; cursor: pointer; touch-action: none; outline: none; }
+        #te-track:focus-visible { box-shadow: 0 0 0 2px #e3b25c; border-radius: 6px; }
+        #te-track .tt-line { position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: #3a3f4b; border-radius: 1px; }
+        #te-marks .tt-ling { position: absolute; top: 11px; height: 4px; background: #e3b25c; border-radius: 2px; opacity: 0.85; }
+        #te-marks .tt-dot { all: unset; position: absolute; top: 13px; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%;
+            background: #d62828; box-shadow: 0 0 0 2px rgba(15,18,24,0.92); cursor: pointer; }
+        #te-marks .tt-dot.fly { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; background: #4fb6e8; }
+        #te-marks .tt-dot.sel { box-shadow: 0 0 0 2px rgba(15,18,24,0.92), 0 0 0 4px #e3b25c; }
+        #te-marks .tt-dot:hover { transform: scale(1.35); }
+        #te-head { position: absolute; top: 2px; bottom: 2px; width: 2px; margin-left: -1px; background: #fff; border-radius: 1px; pointer-events: none;
+            box-shadow: 0 0 4px rgba(0,0,0,0.8); }
+        /* the timeline takes the bottom of the view: the caption preview and toasts sit above it */
+        body.tour-editing #te-preview { bottom: 84px; }
+        body.tour-editing #te-toast { bottom: 96px; }
+        body.tour-editing #ortho-attrib { bottom: 88px !important; }
         /* camera height buttons beside the nav pad (tour editor only) */
         /* in the editor the pad sits mid-right, clear of the caption preview (photo bottom-right) */
         body.tour-editing #nav-pad { display: flex; right: 16px; bottom: auto; top: 50%; transform: translateY(-50%); }
@@ -1027,9 +1055,15 @@
         body.te-spot-hover #canvas-container canvas { cursor: grab; }
         #te-list .te-ins:hover span, #te-list .te-ins:focus-visible span { background: #e3b25c; }
         #te-list:hover .te-ins { color: #4b5563; }
-        #te-insp { flex: 1 1 auto; overflow-y: auto; border-top: 1px solid #2c313c; background: #1b1f27; padding: 10px 14px 14px; }
-        #te-insp .ti-head { display: flex; gap: 5px; align-items: center; margin-bottom: 8px; }
-        #te-insp .ti-head b { flex: 1; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #te-insp { flex: 1 1 0; min-height: 120px; overflow-y: auto; background: #1b1f27; padding: 12px 14px 16px; }
+        #te-insp .ti-head { display: flex; gap: 5px; align-items: center; margin-bottom: 10px; }
+        #te-insp .ti-head div { flex: 1; min-width: 0; }
+        #te-insp .ti-head small { display: block; font: 600 10.5px/1.2 -apple-system, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #e3b25c; }
+        #te-insp .ti-head b { display: block; font-size: 15px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        /* the details come in a few titled groups */
+        #te-insp .ti-sec { margin-top: 14px; padding-top: 12px; border-top: 1px solid #2c313c; }
+        #te-insp .ti-sec > h4 { margin: 0 0 2px; font: 600 12px/1.2 -apple-system, sans-serif; color: #f3f4f6; }
+        #te-insp .ti-sec .te-check { margin-top: 8px; }
         #te-insp .ti-head button { padding: 4px 7px; }
         #te-insp .te-seg { display: flex; background: #0f1218; border: 1px solid #3a3f4b; border-radius: 8px; padding: 2px; gap: 2px; margin-bottom: 4px; }
         #te-insp .te-seg button { flex: 1; border: 0; background: transparent; color: #b7bcc6; padding: 7px 4px; border-radius: 6px; }
@@ -1043,7 +1077,9 @@
         #te-insp .ti-num { display: flex; align-items: center; gap: 8px; }
         #te-insp .ti-num input[type=range] { flex: 1; accent-color: #e3b25c; }
         #te-insp .te-chgnote { color: #93c5fd; }
-        #tour-editor .te-foot { display: flex; gap: 6px; padding: 9px 14px; border-top: 1px solid #2c313c; flex-wrap: wrap; }
+        #tour-editor .te-foot { display: flex; flex-direction: column; gap: 7px; padding: 10px 14px 12px; border-top: 1px solid #2c313c; }
+        #tour-editor .te-foot .te-row { margin-top: 3px; }
+        #tour-editor .te-foot .te-row button { flex: 1; }
         /* Over the 3D view */
         #te-cam-bar { display: none; position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 30; width: min(460px, calc(100% - 32px));
             box-sizing: border-box; background: rgba(15,18,24,0.96); color: #e5e7eb; border: 1px solid #e3b25c; border-radius: 12px; padding: 11px 13px;
@@ -1206,37 +1242,34 @@
             <button id="te-close" class="te-ibtn" type="button" title="Close the tour editor" aria-label="Close the tour editor">✕</button>
         </div>
         <div class="te-lib">
-            <label class="te-lbl" for="te-tour">Tour</label>
-            <select id="te-tour"></select>
-            <div id="te-status" class="te-status"></div>
-            <div class="te-row">
+            <select id="te-tour" aria-label="Tour"></select>
+            <div class="te-row te-libbtns">
                 <button id="te-new" type="button" title="A new tour starting at the current view">+ New</button>
                 <button id="te-dup" type="button" title="Copy this tour (the built-in one too)">Copy</button>
                 <button id="te-rename" type="button">Rename</button>
                 <button id="te-del" type="button">Delete</button>
             </div>
-            <label class="te-check"><input type="checkbox" id="te-star"> ★ Play this tour on the title screen <span class="te-dim">(this browser)</span></label>
-            <label class="te-check"><input type="checkbox" id="te-route"> Show the camera route in the 3D view <span class="te-dim">(drag its dots to move spots)</span></label>
+            <div id="te-status" class="te-status"></div>
         </div>
         <div id="te-ro" class="te-ro"></div>
-        <div class="te-spots-head">
-            <span id="te-count" class="te-lbl"></span>
-            <button id="te-jump" class="te-ibtn" type="button" aria-pressed="false"></button>
-            <button id="te-add" type="button" class="te-accent" title="Add a spot after the selected one, at the current view, with its scene">+ Spot after this</button>
-        </div>
-        <div id="te-list" role="listbox" aria-label="Spots (drag to reorder, Alt+↑/↓ moves the selected spot)"></div>
-        <div class="te-scrub" title="Drag to fly the camera along the tour (a preview — nothing is changed)">
-            <input type="range" id="te-scrub" min="0" max="1000" step="1" value="0" aria-label="Preview the flight">
-            <output id="te-scrub-t">0:00 / 0:00</output>
-        </div>
         <section id="te-insp" aria-label="Selected spot"></section>
+        <div class="te-spots">
+            <div class="te-spots-head">
+                <span id="te-count" class="te-lbl"></span>
+                <button id="te-jump" class="te-ibtn" type="button" aria-pressed="false"></button>
+                <button id="te-add" type="button" class="te-accent" title="Add a spot after the selected one, at the current view, with its scene">+ Spot</button>
+            </div>
+            <div id="te-list" role="listbox" aria-label="Spots (drag to reorder, Alt+↑/↓ moves the selected spot)"></div>
+        </div>
         <div class="te-foot">
-            <button id="te-export" type="button" title="Download this tour as a file">⬇ Export</button>
-            <button id="te-export-all" type="button" title="Download all your tours as one file">⬇ All</button>
-            <button id="te-import" type="button" title="Load tours from a file">⬆ Import</button>
-            <input type="file" id="te-file" accept=".json,application/json" hidden>
-            <span style="flex:1"></span>
-            <button id="te-play" type="button" class="te-gold" title="Play the tour from the selected spot, as on the title screen (Esc returns here)">▶ Play</button>
+            <label class="te-check"><input type="checkbox" id="te-star"> ★ Play on this browser’s title screen</label>
+            <label class="te-check"><input type="checkbox" id="te-route"> Show the camera route in 3D <span class="te-dim">(drag its dots)</span></label>
+            <div class="te-row">
+                <button id="te-export" type="button" title="Download this tour as a file">⬇ Export</button>
+                <button id="te-export-all" type="button" title="Download all your tours as one file">⬇ All</button>
+                <button id="te-import" type="button" title="Load tours from a file">⬆ Import</button>
+                <input type="file" id="te-file" accept=".json,application/json" hidden>
+            </div>
         </div>
     </aside>
     <div id="ui-panel">
@@ -1726,6 +1759,16 @@
             <div><b>Camera moved — not saved yet</b><span id="te-cam-sub"></span></div>
             <button id="te-cam-save" type="button" class="te-gold">✓ Use this view for the spot</button>
             <button id="te-cam-back" type="button">↺ Back to saved view</button>
+        </div>
+        <div id="te-timeline" role="group" aria-label="Tour timeline">
+            <div class="tt-top">
+                <button id="te-play" type="button" class="te-gold" title="Play the tour from the selected spot, as on the title screen (Esc returns here)">▶ Play from here</button>
+                <output id="te-scrub-t">0:00 / 0:00</output>
+                <span class="tt-legend"><i class="tt-l-stop"></i>stop <i class="tt-l-fly"></i>fly-over <i class="tt-l-ling"></i>linger</span>
+            </div>
+            <div id="te-track" role="slider" tabindex="0" aria-label="Preview the flight: drag to fly the camera along the tour" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="0">
+                <div class="tt-line"></div><div id="te-marks"></div><div id="te-head"></div>
+            </div>
         </div>
         <div id="te-preview" aria-hidden="true"><div class="tp-cap"><div class="tp-kicker"></div><div class="tp-title"></div><div class="tp-text"></div></div><img class="tp-photo" alt=""></div>
         <div id="te-toast" role="status" aria-live="polite"><span></span><button type="button" data-a="undo">Undo</button><button type="button" data-a="x" aria-label="Dismiss">✕</button></div>
@@ -4421,7 +4464,7 @@
             // Explore view: leave out the modelled window AND the ground in front of its cut
             // face, so the translucent context never veils the terrain or the geology section
             // (the town and valley around it stay). The tour shows the full, opaque sheet.
-            if (!attract.on) {
+            if (!tourLook()) {
                 const idx = geo.index.array, keep = [];
                 const W2 = params.width / 2;
                 for (let t = 0; t < idx.length; t += 3) {
@@ -4435,7 +4478,7 @@
             }
             const aerial = ['satellite', 'winter', 'ortho1967'].includes(params.baseLayer);
             const t = contextTextures[aerial ? 'ortho' : 'topo'];
-            const full = attract.on;
+            const full = tourLook();
             const mat = edgeFadeMaterial(new THREE.MeshBasicMaterial({
                 color: (t && t.ready) ? 0xffffff : 0xe4dccb, map: (t && t.ready) ? t.tex : null,
                 transparent: !full, opacity: full ? 1 : 0.5, side: THREE.DoubleSide, depthWrite: full }));
@@ -4444,7 +4487,7 @@
             apron.raycast = () => {};   // backdrop only: never a pick / zoom target
             apron.userData.tourClip = true;
             modelGroup.add(apron);
-            if (full) {
+            if (full && attract.on) {   // its blueprint twin: only the title screen's split view uses it
                 surfaceOnly.push(apron);
                 const bp = new THREE.Mesh(geo, edgeFadeMaterial(new THREE.MeshBasicMaterial({ color: BLUEPRINT.ground, side: THREE.DoubleSide })));
                 bp.position.copy(apron.position); bp.renderOrder = -1; bp.raycast = () => {}; bp.userData.tourClip = true;
@@ -4699,6 +4742,9 @@
         // i.e. while the aerial establishing view of the town is on.
         // 'markers' (default): until the camera reaches the second key; 'buildings': until the walkway starts
         // to draw (the flight leaves `walkway.fromKey`), so the whole town stays solid until the route appears.
+        // The title screen's look of the surroundings (one continuous, opaque sheet, buildings in front
+        // of the cut kept): on the title screen and in the tour editor, so a spot looks as it will play.
+        function tourLook() { return attract.on || tourEd.open; }
         function tourOpening(kind) {
             if (!attract.on || attract.idx !== 0 || !attract.shots) return false;
             const sh = attract.shots[0], kt = sh && sh.keyTimes;
@@ -4722,7 +4768,7 @@
             if (A && wantHq && window.RASCH_BUILDINGS3D_HQ && !A.sets.hq) A.sets.hq = act3dSet(window.RASCH_BUILDINGS3D_HQ);
             const set = A ? ((wantHq && A.sets.hq) || A.sets.std) : null;
             const key = [geoView.west, geoView.east, geoView.south, geoView.north, params.width, params.depth,
-                params.vExag, params.flipWE, attract.on, set === (A && A.sets.hq)].join('|');
+                params.vExag, params.flipWE, tourLook(), set === (A && A.sets.hq)].join('|');
             if (key === buildingsKey) return;
             buildingsKey = key;
             buildingsGroup.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); });
@@ -4731,7 +4777,7 @@
             // Drop the other texture set from the GPU (the HQ atlases are big).
             if (A) for (const k in A.sets) if (A.sets[k] !== set && A.sets[k].tex.length) { A.sets[k].tex.forEach(t => t.dispose()); A.sets[k].tex = []; }
             const W2 = params.width / 2;
-            const hidden = (cx, cz) => !attract.on && Math.abs(cx) <= W2 && cz >= -halfD;   // explore: keep the modelled window clear
+            const hidden = (cx, cz) => !tourLook() && Math.abs(cx) <= W2 && cz >= -halfD;   // explore: keep the modelled window clear
             const SIZE = { uv: 2, bid: 1 };
             const addMesh = (pos, attrs, mat) => {
                 if (!pos.length) return;
@@ -9993,6 +10039,7 @@
             if (!T) return;
             tourEd.sel = Math.max(0, Math.min(i, T.spots.length - 1));
             tourEd.lastTag = '';
+            if (opts.go !== false) tourEd.scrubView = false;   // the playhead goes back to the spot
             if (T.spots.length) {
                 applyScene(tourSpotScene(T, tourEd.sel));
                 if (opts.go === false) teCheckMoved();
@@ -10028,7 +10075,7 @@
             $('te-tour').value = tourEd.tourId;
             $('te-status').textContent = !T ? '' : (ed ? (tourEd.saveFailed ? '⚠ Not saved — export it' : 'Saved in this browser') : 'The app’s own tour') +
                 ` · ${S.length} spot${S.length === 1 ? '' : 's'} · ${tm ? teFmt(tm.total) : '0:00'}` +
-                (tourEd.past.length ? ` · Ctrl+Z undoes` : '');
+                '';
             ['te-rename', 'te-del', 'te-star', 'te-add'].forEach(id => { $(id).disabled = !ed; });
             $('te-star').checked = !!(ed && lib.activeId === T.id);
             $('te-undo').disabled = !tourEd.past.length; $('te-redo').disabled = !tourEd.future.length;
@@ -10037,7 +10084,7 @@
             ro.classList.toggle('show', !ed);
             ro.innerHTML = ed ? '' : 'The built-in tour can’t be changed here. Its slow orbits play as still lingers in a copy.<br><button type="button" data-a="copy" class="te-gold">Edit a copy</button>';
             const stops = S.filter(s => s.type !== 'fly').length;
-            $('te-count').textContent = `Spots · ${stops} stop${stops === 1 ? '' : 's'} · ${S.length - stops} fly-over${S.length - stops === 1 ? '' : 's'}`;
+            $('te-count').textContent = `Spots · ${stops} stop${stops === 1 ? '' : 's'}, ${S.length - stops} fly-over${S.length - stops === 1 ? '' : 's'}`;
             // spot list
             let n = 0;
             $('te-list').innerHTML = S.map((s, i) => {
@@ -10060,7 +10107,7 @@
             teRenderPanelBar(T, ed);
             tePreviewCaption();
             teCamUI();
-            teScrubUpdate();
+            teTimelineRender();
             teRoutePreviewSoon();
         }
         let _teRenderT = 0;
@@ -10068,49 +10115,52 @@
         function teRenderInspector(T, ed, tm) {
             const box = document.getElementById('te-insp'), s = T && T.spots[tourEd.sel];
             if (!s) { box.innerHTML = ''; return; }
+            const keepScroll = box.dataset.spot === s.id ? box.scrollTop : 0;
             const i = tourEd.sel, stop = s.type !== 'fly', dis = ed ? '' : ' disabled';
             const inh = i ? tourSpotScene(T, i - 1).reveal : 'none', revName = v => (TOUR_REVEALS.find(r => r[0] === v) || TOUR_REVEALS[0])[1];
             const own = s.ov && 'reveal' in s.ov ? s.ov.reveal : '';
             const img = s.photo ? tourPhotoURL(s.photo.src, () => teRenderSoon()) : '';
             const pg = s.poiId && poiGroups.find(p => p.disc.userData.id === s.poiId), poiPhoto = pg && pg.disc.userData.tourPhoto;
             const pois = poiGroups.map(p => p.disc.userData).filter(d => d && d.id);
-            const c = s.cam.pos;
+            const c = s.cam.pos, stopNo = T.spots.slice(0, i + 1).filter(x => x.type !== 'fly').length;
+            const sec = (title, body) => `<div class="ti-sec"><h4>${title}</h4>${body}</div>`;
+            const f = (label, id, ctrl, hint) => `<div class="ti-f">${label ? `<label class="te-lbl" for="${id}">${label}</label>` : ''}${ctrl}${hint ? `<p class="ti-hint">${hint}</p>` : ''}</div>`;
+            box.dataset.spot = s.id;
             box.innerHTML =
-                `<div class="ti-head"><b>${teEsc(teSpotName(s))}</b>` +
-                `<button type="button" data-a="up" aria-label="Move up" title="Move up"${ed && i > 0 ? '' : ' disabled'}>↑</button>` +
-                `<button type="button" data-a="down" aria-label="Move down" title="Move down"${ed && i < T.spots.length - 1 ? '' : ' disabled'}>↓</button>` +
+                `<div class="ti-head"><div><small>${stop ? `Stop ${stopNo}` : 'Fly-over'} · spot ${i + 1} of ${T.spots.length}</small><b>${teEsc(teSpotName(s))}</b></div>` +
+                `<button type="button" data-a="up" aria-label="Move up" title="Move up (Alt+↑)"${ed && i > 0 ? '' : ' disabled'}>↑</button>` +
+                `<button type="button" data-a="down" aria-label="Move down" title="Move down (Alt+↓)"${ed && i < T.spots.length - 1 ? '' : ' disabled'}>↓</button>` +
                 `<button type="button" data-a="del" aria-label="Delete this spot" title="Delete this spot"${ed && T.spots.length > 1 ? '' : ' disabled'}>✕</button></div>` +
-                `<div class="te-seg" role="group" aria-label="Spot type"><button type="button" data-a="stop" class="${stop ? 'on' : ''}" aria-pressed="${stop}"${dis}>Tour stop</button>` +
-                `<button type="button" data-a="fly" class="${stop ? '' : 'on'}" aria-pressed="${!stop}"${dis}>Fly-over only</button></div>` +
-                `<p class="ti-hint">${stop ? 'Gets a dot, a caption and a photo on the title screen.' : 'The camera only passes over this point: no dot, caption or photo.'}</p>` +
-                (stop ?
-                    `<div class="ti-f"><label class="te-lbl" for="ti-kicker">Small heading</label><input type="text" id="ti-kicker" data-f="kicker" value="${teEsc(s.kicker)}" placeholder="e.g. Walferdange"${dis}></div>` +
-                    `<div class="ti-f"><label class="te-lbl" for="ti-title">Title</label><input type="text" id="ti-title" data-f="title" value="${teEsc(s.title)}" placeholder="Title on the title screen"${dis}></div>` +
-                    `<div class="ti-f"><label class="te-lbl" for="ti-text">Text</label><textarea id="ti-text" data-f="text" rows="3"${dis}>${teEsc(s.text)}</textarea></div>` +
-                    `<div class="ti-f"><span class="te-lbl">Photo</span><div class="ti-photo">${img ? `<img src="${teEsc(img)}" alt="Photo of this stop">` : '<img alt="">'}<div style="flex:1;display:flex;flex-direction:column;gap:5px">` +
-                    `<div class="te-row"><button type="button" data-a="photo"${dis}>Choose…</button>${poiPhoto ? `<button type="button" data-a="poiphoto"${dis} title="The highlighted point's own photo">Point’s photo</button>` : ''}<button type="button" data-a="nophoto"${ed && s.photo ? '' : ' disabled'}>Remove</button></div>` +
-                    `<input type="text" data-f="credit" aria-label="Photo credit" placeholder="Credit, e.g. GilPe, CC BY-SA 4.0" value="${teEsc(s.photo ? s.photo.credit : '')}"${ed && s.photo ? '' : ' disabled'}></div></div>` +
+                `<div class="te-seg" role="group" aria-label="Spot type"><button type="button" data-a="stop" class="${stop ? 'on' : ''}" aria-pressed="${stop}"${dis} title="Gets a dot, a caption and a photo on the title screen">Tour stop</button>` +
+                `<button type="button" data-a="fly" class="${stop ? '' : 'on'}" aria-pressed="${!stop}"${dis} title="The camera only passes over this point">Fly-over only</button></div>` +
+                (stop ? sec('Caption',
+                    f('Small heading', 'ti-kicker', `<input type="text" id="ti-kicker" data-f="kicker" value="${teEsc(s.kicker)}" placeholder="e.g. Walferdange"${dis}>`) +
+                    f('Title', 'ti-title', `<input type="text" id="ti-title" data-f="title" value="${teEsc(s.title)}" placeholder="Title on the title screen"${dis}>`) +
+                    f('Text', 'ti-text', `<textarea id="ti-text" data-f="text" rows="3"${dis}>${teEsc(s.text)}</textarea>`) +
+                    `<div class="ti-f"><span class="te-lbl">Photo</span><div class="ti-photo" style="margin-top:4px">${img ? `<img src="${teEsc(img)}" alt="Photo of this stop">` : '<img alt="">'}<div style="flex:1;display:flex;flex-direction:column;gap:5px">` +
+                    `<div class="te-row"><button type="button" data-a="photo"${dis}>Choose…</button>${poiPhoto ? `<button type="button" data-a="poiphoto"${dis} title="The highlighted point's own photo">Point’s</button>` : ''}<button type="button" data-a="nophoto"${ed && s.photo ? '' : ' disabled'}>Remove</button></div>` +
+                    `<input type="text" data-f="credit" aria-label="Photo credit" placeholder="Credit" value="${teEsc(s.photo ? s.photo.credit : '')}"${ed && s.photo ? '' : ' disabled'}></div></div>` +
                     `<input type="file" id="ti-file" accept="image/*" hidden></div>` +
-                    `<div class="ti-f"><label class="te-lbl" for="ti-poi">Highlighted point</label><select id="ti-poi" data-f="poiId"${dis}><option value="">None</option>` +
-                    pois.map(d => `<option value="${teEsc(d.id)}"${d.id === s.poiId ? ' selected' : ''}>${teEsc(d.name || d.id)}</option>`).join('') + `</select>` +
-                    `<p class="ti-hint">Its marker is enlarged during the stop. Picking one fills an empty title, text and photo from it.</p></div>` +
-                    `<label class="te-check" style="margin-top:10px"><input type="checkbox" data-f="keepCap"${s.keepCap !== false ? ' checked' : ''}${dis}> Keep the caption until the next stop</label>` +
-                    `<p class="ti-hint">On: the text stays on screen while the camera flies on over fly-overs — e.g. to describe a route as it is drawn.</p>` +
-                    `<label class="te-check" style="margin-top:6px"><input type="checkbox" data-f="qr"${s.qr ? ' checked' : ''}${dis}> Show the directions (QR codes, route facts)</label>` +
-                    `<div class="ti-f"><label class="te-lbl" for="ti-reveal">The qanat during the stop</label><select id="ti-reveal" data-f="reveal"${dis}>` +
-                    `<option value="">Same as the previous spot (${teEsc(revName(inh))})</option>` +
-                    TOUR_REVEALS.map(r => `<option value="${r[0]}"${own === r[0] ? ' selected' : ''}>${teEsc(r[1])}</option>`).join('') + `</select>` +
-                    `<p class="ti-hint">How the ground opens to show the qanat while the camera lingers (≥ 3 s).${own ? ' <span class="te-chgnote">● Set at this spot.</span>' : ''}</p></div>`
+                    `<label class="te-check"><input type="checkbox" data-f="keepCap"${s.keepCap !== false ? ' checked' : ''}${dis}> Keep the caption until the next stop</label>`) +
+                  sec('At this stop',
+                    f('Highlighted point', 'ti-poi', `<select id="ti-poi" data-f="poiId"${dis} title="Its marker is enlarged during the stop. Picking one fills an empty title, text and photo from it."><option value="">None</option>` +
+                        pois.map(d => `<option value="${teEsc(d.id)}"${d.id === s.poiId ? ' selected' : ''}>${teEsc(d.name || d.id)}</option>`).join('') + `</select>`) +
+                    f('The qanat', 'ti-reveal', `<select id="ti-reveal" data-f="reveal"${dis} title="How the ground opens to show the qanat while the camera lingers (3 s or more)">` +
+                        `<option value="">As before (${teEsc(revName(inh))})</option>` +
+                        TOUR_REVEALS.map(r => `<option value="${r[0]}"${own === r[0] ? ' selected' : ''}>${teEsc(r[1])}</option>`).join('') + `</select>`,
+                        own ? '<span class="te-chgnote">● Set at this stop.</span>' : '') +
+                    `<label class="te-check"><input type="checkbox" data-f="qr"${s.qr ? ' checked' : ''}${dis}> Show directions (QR codes, route facts)</label>`)
                 : '') +
-                `<div class="ti-f"><span class="te-lbl">Camera</span><div class="te-row" style="margin-top:4px"><button type="button" data-a="setcam" class="te-blue"${ed && tourEd.camMoved ? '' : ' disabled'}>◎ Set to current view</button>` +
-                `<button type="button" data-a="go" title="Fly the camera to this spot's saved view">✈ Fly to</button>` +
-                `<button type="button" data-a="jump" title="Jump straight to this spot's saved view">⚡ Jump</button></div>` +
-                `<p class="ti-hint">${c.lat.toFixed(5)}, ${c.lon.toFixed(5)} · ${Math.round(c.agl)} m up. Drag / scroll the 3D view to frame it.</p>` +
-                `<label class="te-check" style="margin-top:4px"><input type="checkbox" data-a="safe"${document.body.classList.contains('safe-area') ? ' checked' : ''}> Show where the title and caption sit</label></div>` +
-                `<div class="ti-f"><label class="te-lbl" for="ti-linger">Linger</label><div class="ti-num"><input type="range" min="0" max="30" step="0.5" value="${+s.linger || 0}" data-f="linger" aria-label="Linger, seconds"${dis}>` +
-                `<input type="number" id="ti-linger" min="0" max="600" step="0.5" value="${+s.linger || 0}" data-f="linger"${dis}> s</div>` +
-                `<p class="ti-hint">The camera eases to a stop here, waits, then moves on.</p></div>` +
-                (i ? `<div class="ti-f"><label class="te-lbl" for="ti-travel">Flight from the previous spot</label><div class="ti-num"><input type="number" id="ti-travel" min="0.5" max="600" step="0.5" value="${+s.travel || 5}" data-f="travel"${dis}> s</div></div>` : '');
+                sec('Camera',
+                    `<div class="te-row" style="margin-top:6px"><button type="button" data-a="setcam" class="te-blue"${ed && tourEd.camMoved ? '' : ' disabled'} title="Save the 3D view as this spot's camera">◎ Set to current view</button>` +
+                    `<button type="button" data-a="go" title="Fly to this spot's saved view">✈ Fly to</button><button type="button" data-a="jump" title="Jump to this spot's saved view">⚡</button></div>` +
+                    `<p class="ti-hint">${Math.round(c.agl)} m above the ground · ${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}</p>` +
+                    `<label class="te-check"><input type="checkbox" data-a="safe"${document.body.classList.contains('safe-area') ? ' checked' : ''}> Show where the title and caption sit</label>`) +
+                sec('Timing',
+                    `<div class="ti-f"><label class="te-lbl" for="ti-linger">Linger</label><div class="ti-num"><input type="range" min="0" max="30" step="0.5" value="${+s.linger || 0}" data-f="linger" aria-label="Linger, seconds"${dis}>` +
+                    `<input type="number" id="ti-linger" min="0" max="600" step="0.5" value="${+s.linger || 0}" data-f="linger"${dis}> s</div></div>` +
+                    (i ? `<div class="ti-f"><label class="te-lbl" for="ti-travel">Flight from the previous spot</label><div class="ti-num"><input type="number" id="ti-travel" min="0.5" max="600" step="0.5" value="${+s.travel || 5}" data-f="travel"${dis}> s</div></div>` : ''));
+            box.scrollTop = keepScroll;
         }
         function teRenderPanelBar(T, ed) {
             const s = T && T.spots[tourEd.sel];
@@ -10227,6 +10277,7 @@
             camera.fov = ATTRACT_FOV; camera.far = 5000; camera.updateProjectionMatrix();   // the title screen's lens, so framing matches
             scene.background = new THREE.Color(ATTRACT_BG); ensureSky().visible = true;
             document.body.classList.add('tour-editing'); document.body.classList.remove('drawer-open');
+            buildParametricModel();   // the surroundings as the title screen draws them (tourLook)
             updateZoomClamp();
             try { tourEd.builtin = tourFromBuiltIn(); } catch (e) { console.warn('built-in tour', e); tourEd.builtin = { id: 'builtin', name: 'Built-in tour', spots: [] }; }
             const want = (resume && resume.tourId) || tourEd.tourId || tourEd.lib.activeId || (tourEd.lib.tours[0] && tourEd.lib.tours[0].id) || 'builtin';
@@ -10246,7 +10297,8 @@
             tourEd.camMoved = false;
             teRoutePreview();   // (removes it)
             const sv = tourEd.saved || {};
-            if (sv.scene) applyScene(sv.scene);
+            if (sv.scene) applyScene(sv.scene, { build: false });
+            buildParametricModel();   // back to the explore view's surroundings
             camera.fov = sv.fov || camera.fov; camera.far = sv.far || 1000; camera.updateProjectionMatrix();
             scene.background = sv.bg || new THREE.Color(sceneBackgroundColor());
             if (skyDome) skyDome.visible = false;
@@ -10469,12 +10521,27 @@
         }
 
         // --- Preview scrubber: flies the camera along the tour; nothing is changed ---------------
-        function teScrubUpdate() {
-            const T = teTour(), el = document.getElementById('te-scrub'), out = document.getElementById('te-scrub-t');
+        // The timeline: a dot per spot at its arrival (stops red, fly-overs blue), its linger as a gold bar,
+        // a white playhead. Rebuilt with the sidebar; the playhead follows scrubbing.
+        function teTimelineRender() {
+            const T = teTour(), marks = document.getElementById('te-marks');
             const tm = T && T.spots.length ? userTourTimes(T) : null;
-            if (!tm) { out.textContent = '0:00 / 0:00'; return; }
-            if (!tourEd.scrubbing) el.value = Math.round(1000 * (tm.arrive[tourEd.sel] || 0) / tm.total);
-            out.textContent = `${teFmt(tm.total * el.value / 1000)} / ${teFmt(tm.total)}`;
+            if (!tm) { marks.innerHTML = ''; teScrubUpdate(); return; }
+            const pc = t => (100 * t / tm.total).toFixed(3) + '%';
+            marks.innerHTML = T.spots.map((sp, i) => (sp.linger ? `<div class="tt-ling" style="left:${pc(tm.arrive[i])};width:${pc(tm.leave[i] - tm.arrive[i])}"></div>` : '') +
+                `<button type="button" class="tt-dot${sp.type === 'fly' ? ' fly' : ''}${i === tourEd.sel ? ' sel' : ''}" data-i="${i}" style="left:${pc(tm.arrive[i])}" ` +
+                `title="${teEsc(`${i + 1} · ${teSpotName(sp)} · ${teFmt(tm.arrive[i])}`)}" aria-label="${teEsc(`Spot ${i + 1}: ${teSpotName(sp)}`)}"></button>`).join('');
+            teScrubUpdate();
+        }
+        function teScrubUpdate() {
+            const T = teTour(), out = document.getElementById('te-scrub-t'), head = document.getElementById('te-head');
+            const tm = T && T.spots.length ? userTourTimes(T) : null;
+            if (!tm) { out.textContent = '0:00 / 0:00'; head.style.left = '0'; return; }
+            if (!tourEd.scrubbing && !tourEd.scrubView) tourEd.scrubV = Math.round(1000 * (tm.arrive[tourEd.sel] || 0) / tm.total);
+            const v = tourEd.scrubV || 0;
+            head.style.left = (v / 10) + '%';
+            document.getElementById('te-track').setAttribute('aria-valuenow', String(v));
+            out.textContent = `${teFmt(tm.total * v / 1000)} / ${teFmt(tm.total)}`;
         }
         function teScrub(v) {
             const T = teTour();
@@ -10482,6 +10549,7 @@
             if (!tourEd.scrubbing) { tourEd.scrubbing = true; tourEd.scrubShot = userTourShot(T); tourEd.scrubSpot = -1; }
             const shot = tourEd.scrubShot;
             if (!shot) return;
+            tourEd.scrubV = v = Math.max(0, Math.min(1000, v));
             const secs = shot.dur * v / 1000, i = userTourSpotIndex(shot, secs);
             if (i !== tourEd.scrubSpot) { tourEd.scrubSpot = i; applyScene(tourSpotScene(T, i)); }
             const q = shot.sampleT(secs);
@@ -10712,9 +10780,36 @@
             $('te-jump').addEventListener('click', () => { tourEd.jump = !tourEd.jump; try { localStorage.setItem('rasch-tour-ed-jump', tourEd.jump ? '1' : '0'); } catch (e) {} jumpUI(); });
             $('te-route').checked = !!tourEd.showRoute;
             $('te-route').addEventListener('change', e => { tourEd.showRoute = e.target.checked; try { localStorage.setItem('rasch-tour-ed-route', tourEd.showRoute ? '1' : '0'); } catch (er) {} teRoutePreview(); });
-            $('te-scrub').addEventListener('input', e => teScrub(+e.target.value));
-            $('te-scrub').addEventListener('change', teScrubEnd);
-            $('te-scrub').addEventListener('pointerup', teScrubEnd);
+            // Timeline: drag along it to fly the camera; a click on a dot selects that spot.
+            const track = $('te-track');
+            let tdrag = null;
+            const trackV = e => { const r = track.getBoundingClientRect(); return Math.round(1000 * (e.clientX - r.left) / Math.max(1, r.width)); };
+            track.addEventListener('pointerdown', e => {
+                if (e.button !== 0) return;
+                const dot = e.target.closest('.tt-dot');
+                tdrag = { x0: e.clientX, dot: dot ? +dot.dataset.i : -1, on: !dot };
+                try { track.setPointerCapture(e.pointerId); } catch (er) {}
+                if (tdrag.on) teScrub(trackV(e));
+                e.preventDefault();
+            });
+            track.addEventListener('pointermove', e => {
+                if (!tdrag) return;
+                if (!tdrag.on && Math.abs(e.clientX - tdrag.x0) > 4) tdrag.on = true;
+                if (tdrag.on) teScrub(trackV(e));
+            });
+            const tEnd = () => {
+                if (!tdrag) return;
+                const d = tdrag; tdrag = null;
+                if (d.on) teScrubEnd(); else if (d.dot >= 0) teSelect(d.dot);
+            };
+            track.addEventListener('pointerup', tEnd);
+            track.addEventListener('pointercancel', tEnd);
+            track.addEventListener('keydown', e => {   // ← / → step 1 %, Shift 10 %
+                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                e.preventDefault(); e.stopPropagation();
+                teScrub((tourEd.scrubV || 0) + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 100 : 10));
+                clearTimeout(tourEd.keyScrubT); tourEd.keyScrubT = setTimeout(teScrubEnd, 600);
+            });
             teInitListDrag(); teInit3dDrag();
             document.addEventListener('keydown', e => {
                 if (!tourEd.open) return;
