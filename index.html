@@ -1040,6 +1040,9 @@
             padding: 16px 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); font: 13px/1.45 -apple-system, sans-serif; }
         #te-confirm b { font-size: 15px; }
         #te-confirm p { color: #b7bcc6; margin: 6px 0 14px; }
+        #te-confirm input { display: none; width: 100%; box-sizing: border-box; margin: 0 0 14px; padding: 8px 10px; border-radius: 8px;
+            border: 1px solid #3a3f4b; background: #0f1217; color: #e5e7eb; font: 14px -apple-system, "Segoe UI", sans-serif; }
+        #te-confirm.ask input { display: block; }
         #te-confirm > div > div { display: flex; justify-content: flex-end; gap: 8px; }
         /* Caption preview of the selected stop, where the title screen puts it */
         #te-preview { display: none; position: absolute; inset: 0; z-index: 4; pointer-events: none; }
@@ -1692,7 +1695,7 @@
         </div>
         <div id="te-preview" aria-hidden="true"><div class="tp-cap"><div class="tp-kicker"></div><div class="tp-title"></div><div class="tp-text"></div></div><img class="tp-photo" alt=""></div>
         <div id="te-toast" role="status" aria-live="polite"><span></span><button type="button" data-a="undo">Undo</button><button type="button" data-a="x" aria-label="Dismiss">✕</button></div>
-        <div id="te-confirm"><div role="alertdialog" aria-modal="true" aria-labelledby="te-confirm-t"><b id="te-confirm-t"></b><p id="te-confirm-p"></p><div><button type="button" data-a="no">Cancel</button><button type="button" data-a="yes" class="te-blue"></button></div></div></div>
+        <div id="te-confirm"><div role="alertdialog" aria-modal="true" aria-labelledby="te-confirm-t"><b id="te-confirm-t"></b><p id="te-confirm-p"></p><input type="text" id="te-confirm-in" maxlength="80" aria-label="Name"><div><button type="button" data-a="no">Cancel</button><button type="button" data-a="yes" class="te-blue"></button></div></div></div>
         <div id="ortho-attrib" style="display:none;position:absolute;left:10px;bottom:10px;z-index:5;font-size:0.68rem;color:#e5e7eb;background:rgba(15,20,30,0.66);padding:3px 7px;border-radius:4px;pointer-events:none;">Aerial imagery © ACT · geoportail.lu (2019) · Luxembourg open data</div>
         <div id="profile-modal-backdrop" class="modal-backdrop">
             <div id="profile-panel" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="profile-title"></div>
@@ -10111,19 +10114,22 @@
             tourEd.toastTimer = setTimeout(teToastHide, 8000);
         }
         function teToastHide() { document.getElementById('te-toast').classList.remove('show'); tourEd.toastUndo = null; }
-        function teConfirm(title, text, ok, fn) {
-            const el = document.getElementById('te-confirm');
+        // A dialog over the 3D view; with opts.input it asks for a text (fn gets it).
+        function teConfirm(title, text, ok, fn, opts = {}) {
+            const el = document.getElementById('te-confirm'), inp = document.getElementById('te-confirm-in');
+            el.classList.toggle('ask', 'input' in opts);
+            inp.value = opts.input || '';
             document.getElementById('te-confirm-t').textContent = title;
             document.getElementById('te-confirm-p').textContent = text;
             el.querySelector('[data-a=yes]').textContent = ok;
             tourEd.confirm = fn;
             el.classList.add('show');
-            el.querySelector('[data-a=yes]').focus();
+            if ('input' in opts) { inp.focus(); inp.select(); } else el.querySelector('[data-a=yes]').focus();
         }
         function teConfirmClose(run) {
             const fn = tourEd.confirm; tourEd.confirm = null;
             document.getElementById('te-confirm').classList.remove('show');
-            if (run && fn) fn();
+            if (run && fn) fn(document.getElementById('te-confirm-in').value);
         }
 
         // --- Open / close / play ------------------------------------------------------------------------
@@ -10289,9 +10295,10 @@
         function teRenameTour() {
             const T = teTour();
             if (!T || !teEditable()) return;
-            const n = (prompt('Name of this tour', T.name) || '').trim();
-            if (!n || n === T.name) return;
-            teEdit('', 'Rename', T2 => { T2.name = n.slice(0, 80); });
+            teConfirm('Rename this tour', 'The name shows in the tour list and in exported file names.', 'Rename', v => {
+                const n = String(v || '').trim();
+                if (n && n !== T.name) teEdit('', 'Rename', T2 => { T2.name = n.slice(0, 80); });
+            }, { input: T.name });
         }
         function teDeleteTour() {
             const T = teTour();
@@ -10443,6 +10450,7 @@
             document.addEventListener('keydown', e => {
                 if (!tourEd.open) return;
                 if (e.key === 'Escape' && tourEd.confirm) { e.preventDefault(); teConfirmClose(false); return; }
+                if (e.key === 'Enter' && tourEd.confirm && e.target.id === 'te-confirm-in') { e.preventDefault(); teConfirmClose(true); return; }
                 if (isTypingTarget(e.target)) return;
                 const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
                 if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) teRedo(); else teUndo(); }
