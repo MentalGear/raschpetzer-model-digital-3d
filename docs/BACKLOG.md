@@ -332,10 +332,16 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
     move where its camera is (height and view direction stay; a click on a dot selects it); a
     preview scrubber under the list flies the camera along the tour (nothing is changed);
     "Height" ⤒ / ⤓ buttons beside the camera pad (hold), the pad sits mid-right while editing.
-  - Data, same day: the "You are here" marker moved ~6 m onto the street in front of the
-    corner building (the foot path starts there); the town hall is no longer a tour stop.
-  - *Proposed, not built:* a stop's caption stays on screen through the fly-overs after it
-    (e.g. a text describing the foot path while it is drawn after the sports hall).
+  - Data, same day: the "You are here" marker moved off the corner building's roof (the
+    foot path starts there); the town hall is no longer a tour stop.
+  - *Third round, same day:* "Keep the caption until the next stop" per stop (default on):
+    the text stays through the fly-overs after it (e.g. describing the foot path while it is
+    drawn after the sports hall); the editor's preview shows it on those fly-overs too. The
+    camera route in the 3D view is an option (default off). Clicking a spot flies there;
+    ✈ / ⚡ beside the spot count (or Shift+click) jumps instead; "✈ Fly to" / "⚡ Jump" in the
+    spot's Camera section. Title screen: the "You are here" marker now shows in the opening
+    view (all other markers stay hidden there); it stands on the sidewalk in front of the
+    arcades (north facade of the corner building).
   - *Open:* per-spot caption position; a shared server-side library (today: files);
     `defaultTour` for the public site.
 - **Camera path editor — first version DONE 2026-09-28** (Tools → 🎥 Camera path): opens
