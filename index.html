@@ -4443,8 +4443,8 @@
         // Surrounding-context apron: the whole CONTEXT_BBOX (town, valley, plateau) as a coarse
         // terrain sheet draped with the context topographic map (or the 2019 aerial when a
         // satellite base layer is active). Sits just below the modelled window, which draws
-        // over it. Normally a translucent backdrop (depthWrite off, so the geology cut face
-        // and everything else still read through it); fully opaque in the title-screen tour.
+        // over it. Always opaque; in the explore view the part in front of the model's cut face
+        // is left out (see below), so the cut face and the geology section stay clear.
         function addContextApron(halfD) {
             const C = CONTEXT_BBOX;
             const nw = geoToScene(C.north, C.west), se = geoToScene(C.south, C.east);
@@ -4462,7 +4462,7 @@
             }
             geo.computeVertexNormals();
             // Explore view: leave out the modelled window AND the ground in front of its cut
-            // face, so the translucent context never veils the terrain or the geology section
+            // face, so the context never covers the terrain or the geology section
             // (the town and valley around it stay). The tour shows the full, opaque sheet.
             if (!tourLook()) {
                 const idx = geo.index.array, keep = [];
@@ -4479,9 +4479,9 @@
             const aerial = ['satellite', 'winter', 'ortho1967'].includes(params.baseLayer);
             const t = contextTextures[aerial ? 'ortho' : 'topo'];
             const full = tourLook();
-            const mat = edgeFadeMaterial(new THREE.MeshBasicMaterial({
+            const mat = edgeFadeMaterial(new THREE.MeshBasicMaterial({   // opaque everywhere (the translucent explore look was dropped)
                 color: (t && t.ready) ? 0xffffff : 0xe4dccb, map: (t && t.ready) ? t.tex : null,
-                transparent: !full, opacity: full ? 1 : 0.5, side: THREE.DoubleSide, depthWrite: full }));
+                side: THREE.DoubleSide }));
             const apron = new THREE.Mesh(geo, mat);
             apron.position.set(cx, 0, cz); apron.renderOrder = -1;
             apron.raycast = () => {};   // backdrop only: never a pick / zoom target
@@ -9067,9 +9067,10 @@
                 document.getElementById('at-cap-title').textContent = shot.title || '';
                 document.getElementById('at-cap-text').textContent = shot.text || '';
                 const im = document.getElementById('at-cap-img'), cr = document.getElementById('at-cap-credit');
-                const imgSrc = tourPhotoURL(shot.image, v => { if (attract.on && im.dataset.want === shot.image) im.src = v; });
-                im.dataset.want = shot.image || '';
-                if (shot.image) {
+                const image = shot.imagePlaceholder ? '' : shot.image;   // no real photo yet: show none (no "photo coming soon" stand-in)
+                const imgSrc = tourPhotoURL(image, v => { if (attract.on && im.dataset.want === image) im.src = v; });
+                im.dataset.want = image || '';
+                if (image) {
                     if (imgSrc) im.src = imgSrc; else im.removeAttribute('src');
                     im.hidden = false;
                     im.classList.toggle('placeholder', !!shot.imagePlaceholder);
@@ -9078,7 +9079,7 @@
                 qrEl.innerHTML = (shot.qr || []).map(q => `<div class="qr" style="--qc:${q.color}"><img src="${q.img}" alt="QR code: ${q.title}"><b>${q.title}</b><span>${q.sub}</span></div>`).join('');
                 if (shot.qr) qrEl.classList.remove('hidden');
                 if (shot.title || shot.text || shot.kicker) cap.classList.remove('hidden');   // a fly-over leg of a saved tour has none
-                if (shot.image) ph.classList.remove('hidden');
+                if (image) ph.classList.remove('hidden');
             }, attract.loading ? 0 : 650);   // the first overlay is already up when the loading screen lifts
         }
 
@@ -9891,7 +9892,7 @@
             const shots = buildAttractShots(true);
             attract.tour = prevTour;
             const spots = [], geo = v => sceneToGeoKey(v), W = SSOT.tour && SSOT.tour.walkway;
-            const photoOf = (src, credit, ph) => src ? { src, credit: credit || '', placeholder: !!ph } : null;
+            const photoOf = (src, credit, ph) => src && !ph ? { src, credit: credit || '' } : null;   // stand-in photos are not copied
             shots.forEach(sh => {
                 if (sh.keyTimes && sh.sampleT) {   // the town flight (data/tour.json paths.town)
                     const P = tourPathData('town') || { keys: [] };
@@ -10132,7 +10133,7 @@
             const inh = i ? tourSpotScene(T, i - 1).reveal : 'none', revName = v => (TOUR_REVEALS.find(r => r[0] === v) || TOUR_REVEALS[0])[1];
             const own = s.ov && 'reveal' in s.ov ? s.ov.reveal : '';
             const img = s.photo ? tourPhotoURL(s.photo.src, () => teRenderSoon()) : '';
-            const pg = s.poiId && poiGroups.find(p => p.disc.userData.id === s.poiId), poiPhoto = pg && pg.disc.userData.tourPhoto;
+            const pg = s.poiId && poiGroups.find(p => p.disc.userData.id === s.poiId), poiPhoto = pg && !pg.disc.userData.tourPhotoPlaceholder && pg.disc.userData.tourPhoto;
             const pois = poiGroups.map(p => p.disc.userData).filter(d => d && d.id);
             const c = s.cam.pos, stopNo = T.spots.slice(0, i + 1).filter(x => x.type !== 'fly').length;
             const sec = (title, body) => `<div class="ti-sec"><h4>${title}</h4>${body}</div>`;
@@ -10375,7 +10376,7 @@
             else if (a === 'nophoto') teEdit('', 'Remove photo', T2 => { T2.spots[i].photo = null; }, 'Photo removed');
             else if (a === 'poiphoto') {
                 const pg = poiGroups.find(p => p.disc.userData.id === s.poiId), d = pg && pg.disc.userData;
-                if (d && d.tourPhoto) teEdit('', 'Photo', T2 => { T2.spots[i].photo = { src: d.tourPhoto, credit: d.tourPhotoCredit || '', placeholder: !!d.tourPhotoPlaceholder }; });
+                if (d && d.tourPhoto && !d.tourPhotoPlaceholder) teEdit('', 'Photo', T2 => { T2.spots[i].photo = { src: d.tourPhoto, credit: d.tourPhotoCredit || '', placeholder: !!d.tourPhotoPlaceholder }; });
             }
         }
         // Reorder / remove spots so every remaining spot keeps the scene it showed: the full scenes
@@ -10418,7 +10419,7 @@
                 const pg = v && poiGroups.find(p => p.disc.userData.id === v), d = pg ? pg.disc.userData : null;
                 teEdit('', 'Highlighted point', T2 => {
                     const sp = T2.spots[i]; sp.poiId = v;
-                    if (d && !sp.title) { sp.title = d.name || ''; if (!sp.text) sp.text = d.caption || ''; if (!sp.photo && d.tourPhoto) sp.photo = { src: d.tourPhoto, credit: d.tourPhotoCredit || '', placeholder: !!d.tourPhotoPlaceholder }; }
+                    if (d && !sp.title) { sp.title = d.name || ''; if (!sp.text) sp.text = d.caption || ''; if (!sp.photo && d.tourPhoto && !d.tourPhotoPlaceholder) sp.photo = { src: d.tourPhoto, credit: d.tourPhotoCredit || '', placeholder: !!d.tourPhotoPlaceholder }; }
                 });
                 return;
             }
