@@ -864,7 +864,9 @@
         #attract .at-rule { height: 2px; width: clamp(80px, 14vw, 220px); margin: 0.9em 0 0 auto;
             background: linear-gradient(to left, var(--at-gold), rgba(227,178,92,0)); }
         #attract .at-caption { position: absolute; left: clamp(20px, 4vw, 64px); bottom: clamp(56px, 9vh, 110px);
-            max-width: min(560px, 80vw); color: #f5efe4; text-shadow: 0 2px 12px rgba(0,0,0,0.7);
+            max-width: min(560px, 80vw); color: #f5efe4; text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+            background: rgba(10,14,22,0.72); backdrop-filter: blur(6px); border-radius: 14px; padding: 14px 20px 16px;
+            border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 10px 30px rgba(0,0,0,0.4);   /* readable over any terrain */
             transition: opacity 0.6s ease, transform 0.6s ease; }
         #attract .at-caption.hidden { opacity: 0; transform: translateY(8px); }
         #attract .at-cap-kicker { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase;
@@ -879,8 +881,9 @@
         #attract .at-qr .qr { width: clamp(112px, 12vw, 150px); background: rgba(10,14,22,0.72); backdrop-filter: blur(6px); border-radius: 12px;
             padding: 8px 8px 10px; border: 1px solid rgba(255,255,255,0.18); border-top: 4px solid var(--qc); color: #fff; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
         #attract .at-qr img { width: 100%; display: block; border-radius: 6px; background: #fff; }
-        #attract .at-qr b { display: block; margin-top: 7px; font-size: 0.8rem; }
-        #attract .at-qr span { display: block; font-size: 0.64rem; opacity: 0.75; line-height: 1.25; margin-top: 2px; }
+        #attract .at-qr .qr { display: flex; flex-direction: column; }   /* the label on top, big; then what it's for; then the code */
+        #attract .at-qr b { display: block; margin: 2px 0 3px; font-size: 1.05rem; line-height: 1.15; }
+        #attract .at-qr span { display: block; font-size: 0.64rem; opacity: 0.75; line-height: 1.25; margin-bottom: 8px; flex: 1; }
         #attract .at-photo { position: absolute; right: clamp(20px, 4vw, 64px); bottom: clamp(56px, 9vh, 110px);
             width: min(380px, 30vw); transition: opacity 0.6s ease, transform 0.6s ease; }
         #attract .at-photo.hidden { opacity: 0; transform: translateY(8px); }
@@ -906,7 +909,7 @@
         .route-lbl .rl-row div { display: flex; flex-direction: column; gap: 5px; }   /* label above its number */
         .route-lbl .rl-row em { font-style: normal; font-size: 1.65em; font-weight: 700; line-height: 1; }
         .route-lbl .rl-row small { font-size: 0.72rem; font-weight: 500; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.08em; }
-        .route-lbl .rl-row small svg { width: 1.35em; height: 1.35em; vertical-align: -0.35em; margin-right: 5px; opacity: 0.95; }
+        .route-lbl .rl-row em svg { width: 0.8em; height: 0.8em; vertical-align: -0.04em; margin-right: 6px; stroke-width: 2.4; }
         #site-label { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; white-space: nowrap;
             font: 700 1.05rem/1 "Helvetica Neue", Arial, system-ui, sans-serif; letter-spacing: 0.04em; color: #fff4d6;
             background: rgba(150,38,28,0.88); border: 1.5px solid rgba(255,244,214,0.85); border-radius: 999px;
@@ -5797,10 +5800,9 @@
             return (R.stats = { km: m / 1000, min: Math.max(1, Math.round(m / 83.3)), climb: Math.round(dz) });
         }
         const rlSvg = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-        const RL_ICON = {   // route facts: distance, walking time, height
+        const RL_ICON = {   // route facts, next to the numbers: distance, walking time
             km: rlSvg('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"/>'),
-            walk: rlSvg('<circle cx="13" cy="4" r="2"/><path d="M9 21l3-7 3 3v4"/><path d="M12 14l1-6-4 2-1 3"/><path d="M13 8l2 3h3"/>'),
-            climb: rlSvg('<path d="M3 20l6-10 4 6 3-4 5 8z"/>') };
+            walk: rlSvg('<circle cx="13" cy="4" r="2"/><path d="M9 21l3-7 3 3v4"/><path d="M12 14l1-6-4 2-1 3"/><path d="M13 8l2 3h3"/>') };   // height: its ↑ / ↓ arrow
         function updateRouteLabels(shot, t) {
             for (const R of WALK_ROUTES) {
                 if (!R.lbl) {
@@ -5815,7 +5817,7 @@
                 const st = walkStats(R);
                 if (R.lblKey !== st.km + ':' + st.climb) {
                     R.lblKey = st.km + ':' + st.climb;
-                    R.lbl.innerHTML = `<b>${W.label || ''}</b><div class="rl-row"><div><small>${RL_ICON.km}km</small><em>${st.km.toFixed(1)}</em></div><div><small>${RL_ICON.walk}min on foot</small><em>${st.min}</em></div><div><small>${RL_ICON.climb}m height</small><em>${st.climb >= 0 ? '↑' : '↓'} ${Math.abs(st.climb)}</em></div></div>`;
+                    R.lbl.innerHTML = `<b>${W.label || ''}</b><div class="rl-row"><div><small>km</small><em>${RL_ICON.km}${st.km.toFixed(1)}</em></div><div><small>min on foot</small><em>${RL_ICON.walk}${st.min}</em></div><div><small>m height</small><em>${st.climb >= 0 ? '↑' : '↓'} ${Math.abs(st.climb)}</em></div></div>`;
                 }
                 R.lbl.style.opacity = op;
                 if (R.id === 'parking') {   // the car park end of the green route gets a P pin
@@ -9082,7 +9084,7 @@
                     im.classList.toggle('placeholder', !!shot.imagePlaceholder);
                     cr.textContent = shot.imageCredit ? 'Photo: ' + shot.imageCredit : '';
                 } else { im.hidden = true; im.removeAttribute('src'); cr.textContent = ''; }
-                qrEl.innerHTML = (shot.qr || []).map(q => `<div class="qr" style="--qc:${q.color}"><img src="${q.img}" alt="QR code: ${q.title}"><b>${q.title}</b><span>${q.sub}</span></div>`).join('');
+                qrEl.innerHTML = (shot.qr || []).map(q => `<div class="qr" style="--qc:${q.color}"><b>${q.title}</b><span>${q.sub}</span><img src="${q.img}" alt="QR code: ${q.title}"></div>`).join('');
                 if (shot.qr) qrEl.classList.remove('hidden');
                 if (shot.title || shot.text || shot.kicker) cap.classList.remove('hidden');   // a fly-over leg of a saved tour has none
                 if (image) ph.classList.remove('hidden');
