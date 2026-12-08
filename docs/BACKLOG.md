@@ -361,7 +361,10 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
     stops; copies of the built-in tour carry it as a tour stop with no linger.
     A/B shown for the explore view's surroundings (translucent vs opaque, both cut out).
   - *Open:* per-spot caption position; a shared server-side library (today: files);
-    `defaultTour` for the public site; explore-view surroundings opaque or translucent.
+    `defaultTour` for the public site.
+  - *2026-12-08:* the explore view's surroundings are opaque too (translucent look dropped; the
+    part in front of the cut face is still left out). Stops without a real photo show no photo
+    card (`tourPhotoPlaceholder` stand-ins are skipped; not copied into editor tours).
 - **Camera path editor — first version DONE 2026-09-28** (Tools → 🎥 Camera path): opens
   the title screen paused with the visitor controls; "+ Keyframe" / "+ Via point" capture
   the current camera; keys can be reordered, re-set, toggled key↔via, deleted and flown to;
