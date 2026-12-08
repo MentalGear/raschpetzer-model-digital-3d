@@ -369,6 +369,11 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
     list, `attract.dotMap`). Before, arrows stepped whole shots (skipping the stations inside the
     town flight; a saved tour, which is one shot, restarted) and glided from the paused tour
     pose instead of the visitor's camera.
+  - *Villa detailed look DONE 2026-12-08:* at the villa the buildings cross-fade from the ghost to a
+    detailed look (option B of the proposals): solid walls with canvas textures for plaster, tile and stone,
+    doors and windows, and a gravel court. `updateVillaLook()` does the fade when the camera looks at the
+    house from within ~900 m (the tour stop, a saved-tour spot or free navigation) or the villa's panel is
+    open. Further away it stays the light ghost.
   - *Villa, fades, blur DONE 2026-12-08:*
     - **Villa:** the villa is now drawn as a hypothetical reconstruction at Faber's find area
       (`data/site.json` villa.reconstruction):
