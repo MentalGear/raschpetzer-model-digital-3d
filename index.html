@@ -878,7 +878,7 @@
             color: var(--at-gold); text-shadow: 0 1px 3px rgba(0,0,0,0.9), 0 0 14px rgba(0,0,0,0.6); }
         #attract .at-cap-title { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.3rem, 2.6vw, 2.1rem); margin: 0.15em 0 0.25em;
             text-transform: capitalize; }
-        #attract .at-cap-title .tc-minor { text-transform: none; }   /* "and", "to", "the" … stay lower case (titleCaseHTML) */
+        #attract .at-cap-title .tc-minor { text-transform: none; font-family: inherit; }   /* "and", "to", "the" … stay lower case (titleCaseHTML) */
         #attract .at-cap-text { font-size: clamp(0.9rem, 1.4vw, 1.1rem); line-height: 1.45; color: #e7e1d6; }
         #attract .at-cap-src { font-size: 0.78rem; line-height: 1.35; color: #b9b2a5; margin-top: 8px; font-style: italic; }
         #attract .at-cap-src:empty { display: none; }
@@ -4592,7 +4592,7 @@ float bDots(vec2 q, float r0, float jit) {
                 modelGroup.add(s);
             }
             // Region names come from the SSOT (site.regions), placed by terrain source.
-            const regionName = id => (SSOT.site.regions.find(r => r.id === id) || {}).name || id;
+            const regionName = id => titleCase((SSOT.site.regions.find(r => r.id === id) || {}).name || id);
             const boardLook = params.qanatDetailed || params.geologyDetailed;   // chosen in the panel (the tour keeps its own labels)
             if (!params.labelPlaces) {
                 // place names off
@@ -4809,7 +4809,7 @@ float bDots(vec2 q, float r0, float jit) {
                     wl.computeLineDistances(); wl.renderOrder = 4; modelGroup.add(wl);
                     const ws = createTextSprite('assumed water line', '#1f6fc4', 18);
                     const mid = pts[Math.round(N * 0.45)];
-                    ws.scale.set(5.5, 1.0, 1); ws.position.set(mid.x, mid.y + 1.2, mid.z); modelGroup.add(ws);
+                    ws.scale.set(16, 2.9, 1); ws.position.set(mid.x, mid.y + 3.0, mid.z); modelGroup.add(ws);
                 }
                 hit.userData = Object.assign({ kind: 'villa' }, villa);   // clickable → inspector
                 modelGroup.add(hit); spotMeshes.push(hit);
@@ -6423,7 +6423,7 @@ float bDots(vec2 q, float r0, float jit) {
         // Proper title case: every word capitalised except short joining words (not first / last).
         // Canvas labels need it in text (titleCase); the caption headline does it in CSS
         // (text-transform: capitalize) with the joining words wrapped to opt out (titleCaseHTML).
-        const TC_MINOR = new Set(['a', 'an', 'the', 'and', 'or', 'but', 'nor', 'of', 'to', 'in', 'on', 'at', 'by', 'for', 'from', 'with', 'as', 'via', 'into', 'over']);
+        const TC_MINOR = new Set(['a', 'an', 'the', 'and', 'or', 'but', 'nor', 'of', 'to', 'in', 'on', 'at', 'by', 'for', 'from', 'with', 'as', 'via', 'into', 'over', 'de', 'du', 'des', 'la', 'le', 'les', 'von', 'der']);
         function titleCase(str) {
             const w = String(str).split(' ');
             return w.map((t, i) => (i > 0 && i < w.length - 1 && TC_MINOR.has(t.toLowerCase())) ? t.toLowerCase()
@@ -9698,8 +9698,8 @@ float bDots(vec2 q, float r0, float jit) {
                 const mH = metersPerUnitH(), az = params.flipWE ? 115 : 245;   // from the west-south-west: its front
                 // Wide and slow: the villa in front, the hill with the qanat behind it, and the assumed water line between
                 const t = villaAnchor.pos.clone(), w = villaWaterFrom();
-                if (w && params.showVillaWater) { const dx = w.x - t.x, dz = w.z - t.z, L = Math.hypot(dx, dz) || 1, k = Math.min(L * 0.3, 90 / mH) / L; t.x += dx * k; t.z += dz * k; }
-                shots.push({ target: t, dist: 820 / mH, el: 36, az, spin: 0.45, dur: 17, villa: true,
+                if (w && params.showVillaWater) { const dx = w.x - t.x, dz = w.z - t.z, L = Math.hypot(dx, dz) || 1, k = Math.min(L * 0.42, 110 / mH) / L; t.x += dx * k; t.z += dz * k; }
+                shots.push({ target: t, dist: 820 / mH, el: 30, az, spin: 0.45, dur: 17, villa: true,
                     kicker: 'Hypothesis · Roman villa', title: 'A Roman estate below the hill',
                     text: 'Roof tiles, mortared walls, a mosaic and a fire-blackened column keep turning up in the fields between Heisdorf and Helmsange. ' +
                         'The red marks are the rooms that were found; the buildings are a reconstruction.' +
