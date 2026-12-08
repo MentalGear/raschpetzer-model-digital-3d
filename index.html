@@ -2805,7 +2805,11 @@
                 const mats = Array.isArray(o.material) ? o.material : [o.material];
                 mats.forEach(m => {
                     if (m.userData._baseOp == null) m.userData._baseOp = (m.opacity != null ? m.opacity : 1);
-                    m.opacity = m.userData._baseOp * (o.isSprite ? qanatFade.k : v);   // labels stay legible: only the fade applies
+                    // labels stay legible: only the fade applies. The board look's section drawing
+                    // (m.userData.boardInk) is a flat drawing: opaque at the default x-ray opacity,
+                    // fading only below it.
+                    m.opacity = m.userData._baseOp * (o.isSprite ? qanatFade.k
+                        : m.userData.boardInk ? Math.min(1, v * 2) * qanatFade.k : v);
                     if (!m.transparent) { m.transparent = true; m.needsUpdate = true; }
                 });
             });
@@ -3974,6 +3978,91 @@ float bDots(vec2 q, float r0, float jit) {
                 color: col, depthTest: dt, depthWrite: false, transparent: true, opacity: op });
             const cageMat = mkCageMat(0.95, false, COL_SHAFT_INFERRED);   // inferred cap cage (crisp, x-ray)
             const cageFaintMat = mkCageMat(0.4, ugDT, COL_SHAFT_INFERRED); // inferred below-ground cage
+            // Board look: the shafts and gallery are drawn like the info board's section — flat
+            // shapes in the vertical plane of the route (x along, y up, at the route's z), a thin
+            // slab so they survive orbiting, with crisp outlines as thin ribbons (world-unit width,
+            // so they scale like a drawing and stay visible at any pixel ratio).
+            const BS = QD ? (() => {
+                const W = sceneRadius(SHAFT_RADIUS_M) * 2.1;   // shaft width
+                return { W, HG: W * 0.78, T: W * 0.14, WT: W * 0.26, grey: 0x8e8e8e, D: W * 0.35, fills: {}, lines: {} };
+            })() : null;
+            const bsFill = (color, pat, dt, op = 1) => {
+                const k = color + '|' + pat + '|' + dt + '|' + op;
+                if (!BS.fills[k]) {
+                    BS.fills[k] = boardMat({ color, side: THREE.DoubleSide, depthTest: dt, depthWrite: false, transparent: true, opacity: op }, pat, 14);
+                    BS.fills[k].userData.boardInk = true;
+                }
+                return BS.fills[k];
+            };
+            const bsLineMat = (color, dt) => {
+                const k = color + '|' + dt;
+                if (!BS.lines[k]) {
+                    BS.lines[k] = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthTest: dt, depthWrite: false, transparent: true, opacity: 1 });
+                    BS.lines[k].userData.boardInk = true;
+                }
+                return BS.lines[k];
+            };
+            // A filled polygon [[x, y], …] as a thin prism about z = zAt(x).
+            function bsPrism(poly, zAt, mat) {
+                let v2 = poly.map(p => new THREE.Vector2(p[0], p[1]));
+                if (THREE.ShapeUtils.isClockWise(v2)) { v2 = v2.reverse(); poly = poly.slice().reverse(); }
+                const tris = THREE.ShapeUtils.triangulateShape(v2, []), n = poly.length, pos = [], idx = [];
+                [BS.D / 2, -BS.D / 2].forEach(dz => poly.forEach(p => pos.push(p[0], p[1], zAt(p[0]) + dz)));
+                tris.forEach(t => idx.push(t[0], t[1], t[2], n + t[0], n + t[2], n + t[1]));
+                for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(i, n + i, j, j, n + i, n + j); }
+                const g = new THREE.BufferGeometry();
+                g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+                return new THREE.Mesh(g, mat);
+            }
+            // An outline: a polyline [[x, y], …] as a mitred ribbon of width t (optionally dashed),
+            // at z = zAt(x) in front of the fill's mid-plane. Not pickable (the fill is).
+            function bsLine(pts, zAt, t, mat, closed = false, dash = null) {
+                let runs = [pts];
+                if (dash) {   // cut into dashes of dash[0], gaps of dash[1] (by arc length)
+                    runs = []; let cur = null, s = 0;
+                    const P = closed ? pts.concat([pts[0]]) : pts, period = dash[0] + dash[1];
+                    for (let i = 0; i < P.length - 1; i++) {
+                        const [ax, ay] = P[i], [bx, by] = P[i + 1], L = Math.hypot(bx - ax, by - ay);
+                        let u = 0;
+                        while (u < L - 1e-9) {
+                            const ph = s % period, on = ph < dash[0], room = Math.max(1e-5, (on ? dash[0] : period) - ph);
+                            const du = Math.min(room, L - u), p0 = [ax + (bx - ax) * u / L, ay + (by - ay) * u / L],
+                                p1 = [ax + (bx - ax) * (u + du) / L, ay + (by - ay) * (u + du) / L];
+                            if (on) { if (!cur) { cur = [p0]; runs.push(cur); } cur.push(p1); } else cur = null;
+                            u += du; s += du;
+                        }
+                    }
+                    closed = false;
+                }
+                const pos = [], idx = [];
+                runs.forEach(r => {
+                    r = r.filter((p, i) => i === 0 || Math.hypot(p[0] - r[i - 1][0], p[1] - r[i - 1][1]) > 1e-6);
+                    const n = r.length; if (n < 2) return;
+                    const base = pos.length / 3;
+                    const nrm = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; };
+                    for (let i = 0; i < n; i++) {
+                        const prev = closed ? r[(i - 1 + n) % n] : r[i - 1], next = closed ? r[(i + 1) % n] : r[i + 1];
+                        const n0 = prev ? nrm(prev, r[i]) : null, n1 = next ? nrm(r[i], next) : null;
+                        let mx = (n0 ? n0[0] : 0) + (n1 ? n1[0] : 0), my = (n0 ? n0[1] : 0) + (n1 ? n1[1] : 0);
+                        const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
+                        const ref = n1 || n0, cosA = Math.max(0.35, mx * ref[0] + my * ref[1]), h = t / 2 / cosA;
+                        // open ends are pushed out by t/2 so corners of separate runs close neatly
+                        let ex = 0, ey = 0;
+                        if (!closed && !next) { ex = n0[1] * t / 2; ey = -n0[0] * t / 2; }
+                        else if (!closed && !prev) { ex = -n1[1] * t / 2; ey = n1[0] * t / 2; }
+                        const z = zAt(r[i][0]) + BS.D / 2 + 0.002;
+                        pos.push(r[i][0] + mx * h + ex, r[i][1] + my * h + ey, z, r[i][0] - mx * h + ex, r[i][1] - my * h + ey, z);
+                    }
+                    for (let i = 0; i < (closed ? n : n - 1); i++) {
+                        const a = base + i * 2, b = base + ((i + 1) % n) * 2;
+                        idx.push(a, a + 1, b, b, a + 1, b + 1);
+                    }
+                });
+                const g = new THREE.BufferGeometry();
+                g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+                const m = new THREE.Mesh(g, mat); m.raycast = () => {};
+                return m;
+            }
             const surf = pillarDefs.map(p => getTerrainHeight(p.x, p.z));
             // Research status (fig 6-4) also colours each SHAFT's own body black/grey —
             // a separate per-shaft fact from the gallery-segment tube colouring above (they
@@ -4059,13 +4148,46 @@ float bDots(vec2 q, float r0, float jit) {
                         return;
                     }
                     const solid = isCap ? hasSurfaceCase : bodySolid;
-                    // Board look: a dark outline (a slightly larger back-face shell drawn first)
+                    // Board look: the shaft as a section rectangle — documented ones grey stippled
+                    // with a dark outline and a flared foot into the gallery, inferred ones light
+                    // with a grey outline, postulated ones only a dashed outline; a collar on top.
                     if (QD) {
-                        const hull = new THREE.Mesh(new THREE.CylinderGeometry(shaftR * 1.35, shaftR * 1.35, h, 16),
-                            new THREE.MeshBasicMaterial({ color: solid ? BOARD.edge : 0x6a6a6a, side: THREE.BackSide,
-                                depthTest: isCap ? false : ugDT, depthWrite: false, transparent: true, opacity: 1 }));
-                        hull.position.set(p.x, cyY, p.z); hull.renderOrder = 10; hull.raycast = () => {};
-                        dest.add(hull);
+                        const x = p.x, zAt = () => p.z, top = cyY + h / 2, bot = cyY - h / 2, hw = BS.W / 2, T = BS.T;
+                        const dt = isCap ? false : ugDT, postulated = !!(rec && rec.role === 'postulated');
+                        const fm = bsFill(solid ? BS.grey : BOARD.open, solid ? 3 : 0, dt, postulated ? 0.55 : 1);
+                        const lm = bsLineMat(solid ? BOARD.edge : 0x5e5e5e, dt), dash = postulated ? [BS.W * 0.7, BS.W * 0.45] : null;
+                        const roF = isCap ? 12 : 6, add = (o, ro) => { o.renderOrder = ro; dest.add(o); return o; };
+                        let poly, outs;
+                        if (isCap) {
+                            poly = [[x - hw, bot], [x + hw, bot], [x + hw, top], [x - hw, top]];
+                            outs = [[[x - hw, bot], [x - hw, top]], [[x + hw, bot], [x + hw, top]]];
+                            // collar: a slightly wider rim on the shaft head
+                            const cw = hw * 1.3, ch = Math.max(T * 2.4, h * 0.22);
+                            const rim = [[x - cw, top - ch], [x + cw, top - ch], [x + cw, top], [x - cw, top]];
+                            add(bsPrism(rim, zAt, fm), roF + 2).userData = ud;
+                            add(bsLine(rim, zAt, T, lm, true, dash), roF + 3);
+                        } else {
+                            const gTop = bot + BS.HG;
+                            if (solid) {   // flared foot: concave fillets out to the gallery, down to its floor
+                                const F = BS.W * 0.6, yb = gTop + F, N = 6, L = [], R = [];
+                                for (let i = 0; i <= N; i++) {
+                                    const s = i / N, u = 1 - s;   // quadratic Bézier (x−hw, yb) → ctrl (x−hw, gTop) → (x−hw−F, gTop)
+                                    const px = u * u * (x - hw) + 2 * u * s * (x - hw) + s * s * (x - hw - F);
+                                    const py = u * u * yb + 2 * u * s * gTop + s * s * gTop;
+                                    L.push([px, py]); R.push([2 * x - px, py]);
+                                }
+                                const fy = bot + T * 0.55;
+                                poly = [[x - hw, top], ...L, [x - hw - F, fy], [x + hw + F, fy], ...R.slice().reverse(), [x + hw, top]];
+                                outs = [[[x - hw, top], ...L], [[x + hw, top], ...R]];
+                            } else {
+                                poly = [[x - hw, gTop], [x + hw, gTop], [x + hw, top], [x - hw, top]];
+                                outs = [[[x - hw, top], [x - hw, gTop]], [[x + hw, top], [x + hw, gTop]]];
+                            }
+                        }
+                        const m = add(bsPrism(poly, zAt, fm), roF);
+                        m.userData = ud; shaftMeshes.push(m);
+                        outs.forEach(o => add(bsLine(o, zAt, T, lm, false, dash), roF + 1));
+                        return;
                     }
                     // Caps are surface markers (always modelGroup / on top); below-ground bodies
                     // join the subsurface x-ray group.
@@ -4189,28 +4311,29 @@ float bDots(vec2 q, float r0, float jit) {
                 mm.renderOrder = 5; mm.userData.vecMode = 'silhouette'; mm.userData.vecLayer = 'tunnel';
                 subsurfaceGroup.add(mm);
             }
-            // Board look: a stippled (or plain light) tube with a dark outline shell.
-            function boardTube(points, color, pat, pickable, radius) {
+            // Board look: the gallery as a section band of constant height on its floor line —
+            // a flat fill (stippled grey, or plain light) between thin top/bottom outlines (dashed
+            // where reconstructed), end walls only where asked.
+            function boardBand(points, o) {
                 if (points.length < 2) return;
-                const r = radius || sceneRadius(GALLERY_RADIUS_M) * 1.25;
-                const cv = new THREE.CatmullRomCurve3(points), seg = Math.max(24, points.length * 16);
-                const mm = new THREE.Mesh(new THREE.TubeGeometry(cv, seg, r, 10, false),
-                    boardMat({ color, depthTest: ugDT, depthWrite: false, transparent: true, opacity: 1 }, pat, 14));
-                mm.renderOrder = 5; mm.userData.vecMode = 'silhouette'; mm.userData.vecLayer = 'tunnel';
+                const H = o.height || BS.HG, T = BS.T, zAt = x => pointOnRouteAtX(points, x).z;
+                const bot = points.map(q => [q.x, q.y]), topL = points.map(q => [q.x, q.y + H]);
+                const mm = bsPrism(bot.concat(topL.slice().reverse()), zAt, bsFill(o.color, o.pat, ugDT));
+                mm.renderOrder = 4; mm.userData.vecMode = 'silhouette'; mm.userData.vecLayer = 'tunnel';
                 subsurfaceGroup.add(mm);
-                const hull = new THREE.Mesh(new THREE.TubeGeometry(cv, seg, r * 1.3, 10, false),
-                    new THREE.MeshBasicMaterial({ color: pat ? BOARD.edge : 0x6a6a6a, side: THREE.BackSide, depthTest: ugDT, depthWrite: false, transparent: true }));
-                hull.renderOrder = 4; hull.raycast = () => {}; subsurfaceGroup.add(hull);
-                if (pickable) { mm.userData.kind = 'qanat'; qanatMeshes.push(mm); }
+                if (o.pickable) { mm.userData.kind = 'qanat'; qanatMeshes.push(mm); }
+                const lm = bsLineMat(o.edge, ugDT), dash = o.dashed ? [BS.W * 2, BS.W * 0.45] : null;
+                const lines = [bot, topL];
+                if (o.capStart) lines.push([bot[0], topL[0]]);
+                if (o.capEnd) lines.push([bot[bot.length - 1], topL[topL.length - 1]]);
+                lines.forEach(l => { const m = bsLine(l, zAt, T, lm, false, dash); m.renderOrder = 5; subsurfaceGroup.add(m); });
             }
-            // …and the water: a strong blue line along the gallery floor.
+            // …and the water: a thin blue line lying on the gallery floor.
             function boardWater(points, color) {
                 if (points.length < 2) return;
-                const r = sceneRadius(GALLERY_RADIUS_M) * 1.25, drop = new THREE.Vector3(0, -r * 0.5, 0);
-                const cv = new THREE.CatmullRomCurve3(points.map(p => p.clone().add(drop)));
-                const mm = new THREE.Mesh(new THREE.TubeGeometry(cv, Math.max(24, points.length * 16), r * 0.62, 8, false),
-                    new THREE.MeshBasicMaterial({ color, depthTest: ugDT, depthWrite: false, transparent: true }));
-                mm.renderOrder = 7; mm.raycast = () => {}; subsurfaceGroup.add(mm);
+                const zAt = x => pointOnRouteAtX(points, x).z, lift = BS.WT * 0.5 + BS.T * 0.15;
+                const m = bsLine(points.map(q => [q.x, q.y + lift]), zAt, BS.WT, bsLineMat(color, ugDT));
+                m.renderOrder = 9; subsurfaceGroup.add(m);
             }
             // Alternate gallery visualisation (toggle, off by default): replaces the usual
             // solid-explored/dashed-inferred tube with the fig 6-4 reading — per-segment
@@ -4356,9 +4479,9 @@ float bDots(vec2 q, float r0, float jit) {
                     s.scale.set(11, 2.3, 1); s.position.set(mid.x, mid.y + 2.2, mid.z);
                     modelGroup.add(s);
                 } else if (QD) {   // board look: explored reach stippled grey, inferred ends light, water line throughout
-                    boardTube(basePts.slice(start, end), BOARD.shaft, 3, true);
-                    boardTube(basePts.slice(0, start + 1), BOARD.open, 0, true);
-                    boardTube(basePts.slice(end - 1), BOARD.open, 0, true);
+                    boardBand(basePts.slice(start, end), { color: BS.grey, pat: 3, edge: BOARD.edge, pickable: true });
+                    boardBand(basePts.slice(0, start + 1), { color: BOARD.open, pat: 0, edge: 0x4a4a4a, dashed: true, pickable: true, capStart: true });
+                    boardBand(basePts.slice(end - 1), { color: BOARD.open, pat: 0, edge: 0x4a4a4a, dashed: true, pickable: true, capEnd: true });
                     boardWater(basePts.slice(start, end), BOARD.water);
                     boardWater(basePts.slice(0, start + 1), BOARD.waterInf);
                     boardWater(basePts.slice(end - 1), BOARD.waterInf);
@@ -4379,7 +4502,7 @@ float bDots(vec2 q, float r0, float jit) {
                 // (its own thick grey tube through the shallower aux shafts, never joined to
                 // the main tube) with a two-line on-model caveat. Optional (params.showAux).
                 if (params.showAux && auxPts.length >= 2) {
-                    if (QD) boardTube(auxPts, BOARD.aux, 3, false, sceneRadius(GALLERY_RADIUS_M * 1.1) * 1.25);
+                    if (QD) boardBand(auxPts, { color: BOARD.aux, pat: 3, edge: BOARD.edge, height: BS.HG * 1.15, capStart: true, capEnd: true });
                     else tunnelFatTube(auxPts, COL.auxChannel, sceneRadius(GALLERY_RADIUS_M * 1.1));
                     const mid = auxPts[Math.floor(auxPts.length / 2)];
                     const s = createTextSprite('Auxiliary dry channel\n(no relationship to main · fig 5-14)', '#5d7387', 16);
@@ -4399,10 +4522,11 @@ float bDots(vec2 q, float r0, float jit) {
                 if (params.showSounding && p1SG && shaftBaseById['P1']) {
                     const p1 = shaftBaseById['P1'];
                     const y = p1.y + metersToYDepth(p1SG.heightAboveMainFloorM);
-                    const halfLen = (p1SG.schematicExtentM / 2) / metersPerXUnit();
+                    let halfLen = (p1SG.schematicExtentM / 2) / metersPerXUnit();
+                    if (QD) halfLen = Math.max(halfLen, BS.W * 3.2);   // the board's schematic cross-arm (extent never surveyed)
                     const a = new THREE.Vector3(p1.x - halfLen, y, p1.z);
                     const b = new THREE.Vector3(p1.x + halfLen, y, p1.z);
-                    if (QD) boardTube([a, b], BOARD.open, 0, false); else tunnelDashed([a, b], COL.qanatDry);
+                    if (QD) boardBand([a, b], { color: BOARD.open, pat: 0, edge: BOARD.edge, height: BS.HG * 0.8, capStart: true, capEnd: true }); else tunnelDashed([a, b], COL.qanatDry);
                     const s = createTextSprite('Sounding gallery (P1) — no channel', '#8a7a5d', 13);
                     s.scale.set(6.5, 1.1, 1);
                     s.position.set(p1.x, y + 1.1, p1.z);
@@ -4484,9 +4608,10 @@ float bDots(vec2 q, float r0, float jit) {
                 const ey = Math.max(q.y, getTerrainHeight(e.x, e.z) - metersToYDepth(2.5));
                 const a = new THREE.Vector3(q.x, q.y + metersToYDepth(0.6), q.z), b = new THREE.Vector3(e.x, ey, e.z);
                 if (a.distanceTo(b) > 0.05) {
-                    const r = sceneRadius(GALLERY_RADIUS_M) * 1.3;
+                    const r = BS.HG * 0.45;
                     const tb = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 8, r, 10, false),
-                        new THREE.MeshBasicMaterial({ color: BOARD.visitor, depthTest: ugDT, depthWrite: false, transparent: true, opacity: 0.85 }));
+                        new THREE.MeshBasicMaterial({ color: BOARD.visitor, depthTest: ugDT, depthWrite: false, transparent: true, opacity: 0.9 }));
+                    tb.material.userData.boardInk = true;
                     tb.renderOrder = 6; subsurfaceGroup.add(tb);
                     if (params.labelPlaces) {
                         const vl = createTextSprite('visitor gallery', '#c2307e', 18);
@@ -4523,13 +4648,15 @@ float bDots(vec2 q, float r0, float jit) {
                     const mid = new THREE.Vector3((start.x + end.x) / 2,
                         (start.y + end.y) / 2, (start.z + end.z) / 2);
                     const cv = new THREE.CatmullRomCurve3([start, mid, end]);
-                    const g = new THREE.TubeGeometry(cv, 56, sceneRadius((oc.diameterCm / 100) / 2), 8, false);
+                    const g = new THREE.TubeGeometry(cv, 56, QD ? BS.WT / 2 : sceneRadius((oc.diameterCm / 100) / 2), 8, false);   // board: a thin water line
                     const ofc = QD ? BOARD.water : COL.overflow;
                     const mm = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: ofc, depthTest: false }));
-                    mm.renderOrder = 5; subsurfaceGroup.add(mm);
+                    mm.renderOrder = QD ? 9 : 5; subsurfaceGroup.add(mm);
+                    if (QD) mm.material.userData.boardInk = true;
                     // Weir tap marker + label at the branch point.
-                    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10),
+                    const dot = new THREE.Mesh(new THREE.SphereGeometry(QD ? BS.WT * 0.6 : 0.22, 12, 10),
                         new THREE.MeshBasicMaterial({ color: ofc, depthTest: false }));
+                    if (QD) dot.material.userData.boardInk = true;
                     dot.position.copy(start); dot.renderOrder = 6; subsurfaceGroup.add(dot);
                     const s = createTextSprite('overflow weir (P‑4, Ø80 cm)', '#0a9bc4', 20);
                     s.scale.set(6.0, 1.0, 1);
@@ -4537,9 +4664,10 @@ float bDots(vec2 q, float r0, float jit) {
                     if (!QD) modelGroup.add(s);
                     // Surveyed resurgence outlet: a clickable spring marker at the daylight GPS.
                     if (out && out.lon != null) {
-                        const rm = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12),
+                        const rr = QD ? 0.18 : 0.34;   // board look: a small spring dot, as drawn on the board
+                        const rm = new THREE.Mesh(new THREE.SphereGeometry(rr, 12, 12),
                             new THREE.MeshBasicMaterial({ color: ofc, depthTest: false }));
-                        rm.position.set(end.x, outY + 0.34, end.z); rm.renderOrder = 8;
+                        rm.position.set(end.x, outY + rr, end.z); rm.renderOrder = 8;
                         rm.userData = { spot: true, kind: 'resurgence',
                             name: 'Overflow resurgence (P-4 deviation)',
                             lat: out.lat, lon: out.lon, luref: out.luref,
