@@ -4,9 +4,9 @@
     "town": {
       "lookAt": "site",
       "openLook": {
-        "lat": 49.65925,
-        "lon": 6.1322,
-        "agl": 14,
+        "lat": 49.659279,
+        "lon": 6.132082,
+        "agl": 14.1,
         "untilKey": 1.1
       },
       "style": "smooth",
@@ -14,9 +14,9 @@
       "timing": "segments",
       "keys": [
         {
-          "lat": 49.6579,
-          "lon": 6.13,
-          "agl": 40.0
+          "lat": 49.66021,
+          "lon": 6.130956,
+          "agl": 113.3
         },
         {
           "lat": 49.658144,
@@ -40,7 +40,7 @@
           "lat": 49.6612,
           "lon": 6.1352,
           "agl": 150.0,
-          "station": "Station & château",
+          "station": "Station & Château",
           "lead": 10,
           "poiId": "station"
         },
