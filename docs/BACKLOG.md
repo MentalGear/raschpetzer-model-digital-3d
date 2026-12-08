@@ -369,6 +369,22 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
     list, `attract.dotMap`). Before, arrows stepped whole shots (skipping the stations inside the
     town flight; a saved tour, which is one shot, restarted) and glided from the paused tour
     pose instead of the visitor's camera.
+  - *Villa, fades, blur DONE 2026-12-08:*
+    - **Villa:** the villa is now drawn as a hypothetical reconstruction at Faber's find area
+      (`data/site.json` villa.reconstruction):
+      - a ghosted portico house with corner towers, its long side N–S and its front facing west;
+      - two barns and the dashed conjectural enclosure;
+      - the found rooms h, g and the mosaic i, drawn solid.
+      Its source (`faber1988` in `data/sources.json`) shows in the info panel and under the tour caption
+      (new caption field `source`). The tour has a new stop for it, before the parking and bus stops.
+    - **Station:** `tourName` / `tourExpand` in `data/poi.json`: the station is "Walfer train station" in the
+      tour and is not enlarged there.
+    - **Sports hall:** it has a runner icon.
+    - **Fades:** map layers fade instead of popping. `rebuildFaded()` keeps the old model briefly;
+      new parts fade in and removed parts fade out. It covers 21 panel toggles, scene changes at
+      tour spots, the 3D buildings and the qanat. The x-ray switch dips the qanat out and back in, and
+      the tour's reveal fades the qanat out too.
+    - **Blur:** the "Frosted glass panels" setting (off by default) now governs every backdrop blur.
   - *three.js r128 → r187 DONE 2026-12-08:* `vendor/three.min.js` is now built by
     `npm run vendor:three` (esbuild IIFE of `scripts/three-entry.js`, global THREE with
     OrbitControls, because r160+ ships no global build). r128's look is kept: ColorManagement off,

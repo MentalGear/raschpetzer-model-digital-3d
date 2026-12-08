@@ -832,6 +832,11 @@
            backdrop blur on a lightly tinted panel behind the title and the caption, for
            legibility over busy shots. Off = the corner gradient + text shadows alone. */
         #attract .at-title, #attract .at-caption { border-radius: 16px; transition: padding 0.3s; }
+        /* Every backdrop blur in the app (panels, captions, QR cards, labels) only with the setting on:
+           it costs a lot of GPU time on a kiosk / phone. Off: the panels get a more solid background. */
+        body:not(.panel-blur) *, body:not(.panel-blur) *::before, body:not(.panel-blur) *::after {
+            -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+        body:not(.panel-blur) #attract .at-caption, body:not(.panel-blur) #attract .at-qr .qr { background: rgba(10,14,22,0.88); }
         #attract.blur .at-title, #attract.blur .at-caption { background: rgba(18, 21, 28, 0.28);
             -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
         #attract.blur .at-title { padding: 14px 22px 18px 28px; }
@@ -873,6 +878,8 @@
             color: var(--at-gold); text-shadow: 0 1px 3px rgba(0,0,0,0.9), 0 0 14px rgba(0,0,0,0.6); }
         #attract .at-cap-title { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.3rem, 2.6vw, 2.1rem); margin: 0.15em 0 0.25em; }
         #attract .at-cap-text { font-size: clamp(0.9rem, 1.4vw, 1.1rem); line-height: 1.45; color: #e7e1d6; }
+        #attract .at-cap-src { font-size: 0.78rem; line-height: 1.35; color: #b9b2a5; margin-top: 8px; font-style: italic; }
+        #attract .at-cap-src:empty { display: none; }
         /* Station photo (data/poi.json tourPhoto): lower right, clear of the caption (lower left)
            and of the POI, which the shots frame left of centre. */
         #attract .at-qr { position: absolute; right: clamp(20px, 4vw, 64px); bottom: clamp(56px, 9vh, 110px); display: flex; gap: 14px;
@@ -1546,7 +1553,7 @@
                 <option value="slice">Slicing the whole landscape</option>
                 <option value="split">Split screen (surface | beneath)</option>
             </select>
-            <label class="check-row" style="margin-top:6px"><input type="checkbox" id="param-attract-blur"> Blur&nbsp;behind&nbsp;title&nbsp;&amp;&nbsp;captions</label>
+            <label class="check-row" style="margin-top:6px"><input type="checkbox" id="param-attract-blur"> Frosted&nbsp;glass&nbsp;panels&nbsp;(blur;&nbsp;slower)</label>
             <div style="font-size:0.72rem;color:var(--panel-text-dim);margin:2px 0 8px;line-height:1.35;">Opens on a title screen with a ~90&nbsp;s camera tour (town → overview → points of interest), and returns to it after 2&nbsp;minutes without interaction. Shared links to a view or selection skip it.</div>
         </div>
         <div class="control-group">
@@ -1676,6 +1683,7 @@
             <div class="at-cap-kicker" id="at-cap-kicker"></div>
             <div class="at-cap-title" id="at-cap-title"></div>
             <div class="at-cap-text" id="at-cap-text"></div>
+            <div class="at-cap-src" id="at-cap-src"></div>
         </div>
         <div class="at-split" id="at-split"><span class="at-split-l">Surface</span><span class="at-split-r">Beneath</span></div>
         <div class="at-dots" id="at-dots"></div>
@@ -1854,7 +1862,7 @@
             hqBuildings: /[?&]hq=0\b/.test(location.search) ? false : (/[?&]hq=1\b/.test(location.search) || Math.max(innerWidth, innerHeight) * (window.devicePixelRatio || 1) >= 1900),   // HQ building atlases (big screens / ?hq=1)
             hqAssets: /[?&]hq=0\b/.test(location.search) ? false : (/[?&]hq=1\b/.test(location.search) || Math.max(innerWidth, innerHeight) * (window.devicePixelRatio || 1) >= 1900),   // high-quality textures: HQ building atlases + finer context aerial; on by itself on big screens (?hq=0 / ?hq=1 override)
             attractReveal: 'mixed',       // how the tour reveals the qanat: 'mixed' (slice for the wide shot, trench for close-ups) | 'cut' (terrain trench) | 'slice' (whole landscape cut along the qanat) | 'split' (split screen)
-            attractBlur: false,           // blur the scene behind the tour's title and caption text
+            attractBlur: false,           // frosted-glass (backdrop blur) panels and captions everywhere — GPU-heavy, so off by default
             contextEdgeFade: true,        // the town context fades into the background at its border
             poiScale: 1.0,                // POI marker size multiplier ("POI size" slider)
             poiScreenSize: true,          // POI markers keep a constant on-screen size (off = scale with the model)
@@ -2666,13 +2674,92 @@
         // The qanat (shafts, gallery, water) fades in and out instead of popping: k eases towards
         // "shown" (0..1) every frame, and multiplies every subsurface material's opacity.
         const qanatFade = { k: 1, last: 0 };
-        // outFast: hide at once (the title tour's reveal: the x-ray qanat must not linger over closed ground).
-        function updateQanatFade(now, want, outFast) {
+        // --- Map layers fade instead of popping -------------------------------------------------------
+        // A panel toggle that rebuilds the model goes through rebuildFaded(): the old model is kept for a
+        // moment; what is new fades in, what is gone fades out, what is unchanged swaps at once. The
+        // fade multiplies each material's opacity just for the render (fadeApply / fadeRestore), so it
+        // composes with everything else that sets opacities per frame.
+        const LAYER_FADE_MS = 450;
+        const layerFades = [];   // { mats: Set, dir: 1 in / -1 out, t0, end() }
+        function fadeSig(o) {
+            const g = o.geometry, m = Array.isArray(o.material) ? o.material[0] : o.material, map = m && m.map, pa = g && g.attributes && g.attributes.position;
+            return [o.type, g ? g.type : '', pa ? pa.count : 0, o.position.x.toFixed(2), o.position.y.toFixed(2), o.position.z.toFixed(2),
+                m ? m.type : '', m && m.color ? m.color.getHexString() : '', map && map.image ? map.image.width + 'x' + map.image.height : ''].join('|');
+        }
+        function fadeLeaves(root) {
+            const out = [];
+            root.traverse(o => { if (o.material && (o.isMesh || o.isLine || o.isPoints || o.isSprite)) out.push(o); });
+            return out;
+        }
+        function fadeStart(objs, dir, end) {
+            const mats = new Set();
+            objs.forEach(o => (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m && mats.add(m)));
+            if (!mats.size) { if (end) end(); return; }
+            mats.forEach(m => { if (m.userData._fadeTr == null) { m.userData._fadeTr = m.transparent; if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } } });
+            layerFades.push({ mats, dir, t: 0, last: 0, end });
+        }
+        function fadeEnd(f) {
+            f.mats.forEach(m => { if (m.userData._fadeTr != null) { if (m.transparent !== m.userData._fadeTr) { m.transparent = m.userData._fadeTr; m.needsUpdate = true; } m.userData._fadeTr = null; } });
+            if (f.end) f.end();
+        }
+        function fadeFinishAll() { while (layerFades.length) fadeEnd(layerFades.shift()); }
+        let _fadeTouched = [];
+        function fadeApply(now) {
+            for (let i = layerFades.length - 1; i >= 0; i--) {
+                const f = layerFades[i];
+                // the clock runs per rendered frame (≤ 50 ms each): a slow first frame (new shaders) cannot skip the fade
+                f.t += f.last ? Math.min(50, now - f.last) : 0; f.last = now;
+                const k = Math.min(1, f.t / LAYER_FADE_MS);
+                if (k >= 1) { layerFades.splice(i, 1); fadeEnd(f); continue; }
+                const e = easeInOut(k), v = f.dir > 0 ? e : 1 - e;
+                f.mats.forEach(m => { _fadeTouched.push(m, m.opacity); m.opacity *= v; });
+            }
+        }
+        function fadeRestore() {
+            for (let i = _fadeTouched.length - 2; i >= 0; i -= 2) _fadeTouched[i].opacity = _fadeTouched[i + 1];
+            _fadeTouched.length = 0;
+        }
+        function disposeTree(root) {
+            root.traverse(o => {
+                if (o.geometry) o.geometry.dispose();
+                if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m && m.dispose());
+            });
+        }
+        function rebuildFaded() {
+            fadeFinishAll();
+            if (REDUCE_MOTION || !modelGroup || !modelGroup.children.length) { buildParametricModel(); return; }
+            const old = [...modelGroup.children], oldLeaves = old.flatMap(fadeLeaves), oldSig = new Map();
+            oldLeaves.forEach(o => { const k = fadeSig(o); oldSig.set(k, (oldSig.get(k) || 0) + 1); });
+            const hold = new THREE.Group();
+            old.forEach(o => { modelGroup.remove(o); hold.add(o); });   // so the build does not dispose them
+            scene.add(hold);
+            const bldWas = !!(buildingsGroup && buildingsGroup.visible);
+            buildParametricModel();
+            const fadeIn = [], fadeOut = [], newSig = new Map();
+            fadeLeaves(modelGroup).forEach(o => {
+                const k = fadeSig(o); newSig.set(k, (newSig.get(k) || 0) + 1);
+                if (oldSig.get(k) > 0) oldSig.set(k, oldSig.get(k) - 1); else fadeIn.push(o);
+            });
+            oldLeaves.forEach(o => {
+                const k = fadeSig(o);
+                if (newSig.get(k) > 0) { newSig.set(k, newSig.get(k) - 1); o.visible = false; } else fadeOut.push(o);
+            });
+            fadeStart(fadeIn, 1);
+            fadeStart(fadeOut, -1, () => { scene.remove(hold); disposeTree(hold); });
+            // The town's 3D buildings are their own group (shown / hidden, not rebuilt)
+            const bldNow = !!(buildingsGroup && buildingsGroup.visible);
+            if (buildingsGroup && bldNow && !bldWas) fadeStart(fadeLeaves(buildingsGroup), 1);
+            if (buildingsGroup && !bldNow && bldWas) { buildingsGroup.visible = true; buildingsGroup.userData.fadingOut = true;
+                fadeStart(fadeLeaves(buildingsGroup), -1, () => { buildingsGroup.userData.fadingOut = false; if (!params.showBuildings || !params.showGhostApron) buildingsGroup.visible = false; }); }
+        }
+
+        function updateQanatFade(now, want) {
             const dt = Math.min(0.1, (now - (qanatFade.last || now)) / 1000);
             qanatFade.last = now;
-            const target = want ? 1 : 0;
+            if (qanatFade.dip && (qanatFade.k <= 0.001 || REDUCE_MOTION)) { const fn = qanatFade.dip; qanatFade.dip = null; fn(); }
+            const target = want && !qanatFade.dip ? 1 : 0;
             if (qanatFade.k !== target) {
-                qanatFade.k = REDUCE_MOTION || (outFast && !want) ? target : qanatFade.k + (target - qanatFade.k) * (1 - Math.exp(-dt * 6));
+                qanatFade.k = REDUCE_MOTION ? target : qanatFade.k + (target - qanatFade.k) * (1 - Math.exp(-dt * 6));
                 if (Math.abs(target - qanatFade.k) < 0.01) qanatFade.k = target;
                 applyEffectiveSubsurfaceOpacity();
             }
@@ -4389,7 +4476,8 @@
             const flipV = isGeo && params.flipWE;
             let vx = 0, vz = 0;
             if (isGeo && villa && villa.geo && villa.geo.lat != null) {
-                const sc = geoToScene(villa.geo.lat, villa.geo.lon);
+                const at = (villa.reconstruction && villa.reconstruction.house) || villa.geo;   // the house, if one is drawn
+                const sc = geoToScene(at.lat, at.lon);
                 vx = sc.x; vz = sc.z;
             } else {
                 const shaftXs = [...basePts, ...auxPts].map(v => v.x);
@@ -4401,18 +4489,56 @@
                 // Sit on the ground: getTerrainHeight samples the full LiDAR bbox, so it's valid
                 // west of the window too (where the ghost apron shows the terrain).
                 const vy = getTerrainHeight(vx, vz);
-                const box = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 1.6),
-                    new THREE.MeshBasicMaterial({ color: 0xb08d57, transparent: true, opacity: 0.45, depthTest: false }));
-                box.position.set(vx, vy + 0.6, vz); box.renderOrder = 9;
-                box.userData = Object.assign({ kind: 'villa' }, villa);   // clickable → inspector
-                modelGroup.add(box); spotMeshes.push(box);
-                const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry),
-                    new THREE.LineDashedMaterial({ color: 0x6b4f2a, dashSize: 0.28, gapSize: 0.2,
-                        transparent: true, opacity: 0.9, depthTest: false }));
-                edges.position.copy(box.position); edges.computeLineDistances(); edges.renderOrder = 10;
-                modelGroup.add(edges);
-                const vs = createTextSprite('Roman villa (inferred position' + (inside ? '' : ', off‑map west') + ')', '#6b4f2a', 18);
-                vs.scale.set(9.0, 1.05, 1); vs.position.set(vx, vy + 2.1, vz);
+                const R = isGeo && villa.reconstruction, mH = metersPerUnitH(), yU = metersToYDepth(1);
+                const geoAt = (lat, lon, eM = 0, nM = 0) => geoToScene(lat + nM / 111320, lon + eM / (111320 * Math.cos(lat * Math.PI / 180)));
+                // A model in metres onto the terrain: long axis N–S, front to the west (downslope); based on
+                // the lowest corner, with a stone plinth up to the highest (the fields slope ~5–10 %).
+                const placeOnGround = (build, lat, lon, L, D) => {
+                    const c = geoAt(lat, lon), hs = [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 0]].map(([a, b]) => {
+                        const q = geoAt(lat, lon, a * D / 2, b * L / 2); return getTerrainHeight(q.x, q.z); });
+                    const lo = Math.min(...hs), hi = Math.max(...hs), m = build(L, D, (hi - lo) / yU + 0.5);
+                    m.scale.set(1 / mH, yU, 1 / mH); m.rotation.y = flipV ? Math.PI / 2 : -Math.PI / 2;
+                    m.position.set(c.x, lo - 0.3 * yU, c.z); modelGroup.add(m);
+                    return { c, lo, hi };
+                };
+                let top = vy + 1.2, hit;
+                if (R && R.house) {
+                    const Hh = R.house, p = placeOnGround(buildVillaHouse, Hh.lat, Hh.lon, Hh.lengthM, Hh.depthM);
+                    (R.outbuildings || []).forEach(o => placeOnGround(buildVillaBarn, o.lat, o.lon, o.lengthM, o.depthM));
+                    // the found rooms: solid, true size (they are the evidence)
+                    (R.finds || []).forEach(f => {
+                        const q = geoAt(f.lat, f.lon), y = getTerrainHeight(q.x, q.z);
+                        const m = new THREE.Mesh(new THREE.BoxGeometry(f.dM / mH, 1.2 * yU, f.wM / mH), new THREE.MeshLambertMaterial({ color: VILLA_COL.find }));
+                        m.position.set(q.x, y + 0.3 * yU, q.z); modelGroup.add(m);
+                    });
+                    // Faber's conjectural enclosure: a dashed line on the ground
+                    const E = R.enclosure;
+                    if (E) {
+                        const pts = [], N = 24, cs = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]];
+                        for (let k = 0; k < 4; k++) for (let t = 0; t < N; t++) {
+                            const f = t / N, e = (cs[k][0] + (cs[k + 1][0] - cs[k][0]) * f) * E.ewM / 2, n = (cs[k][1] + (cs[k + 1][1] - cs[k][1]) * f) * E.nsM / 2;
+                            const q = geoAt(E.lat, E.lon, e, n); pts.push(new THREE.Vector3(q.x, getTerrainHeight(q.x, q.z) + 0.8 * yU, q.z));
+                        }
+                        pts.push(pts[0].clone());
+                        const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+                            new THREE.LineDashedMaterial({ color: VILLA_COL.edge, dashSize: 5 / mH, gapSize: 4 / mH, transparent: true, opacity: 0.85 }));
+                        ln.computeLineDistances(); modelGroup.add(ln);
+                    }
+                    // an invisible hit box over the house: the whole thing opens the villa's panel
+                    hit = new THREE.Mesh(new THREE.BoxGeometry(Hh.depthM / mH, (p.hi - p.lo) + 11 * yU, Hh.lengthM / mH), new THREE.MeshBasicMaterial({ visible: false }));
+                    hit.position.set(p.c.x, (p.lo + p.hi) / 2 + 5 * yU, p.c.z);
+                    top = p.hi + 13 * yU;
+                    villaAnchor = { pos: new THREE.Vector3(p.c.x, (p.lo + p.hi) / 2, p.c.z), lengthM: Hh.lengthM, enclosure: E };
+                } else {   // no reconstruction data (or no geodata): the old marker box
+                    hit = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 1.6),
+                        new THREE.MeshBasicMaterial({ color: 0xb08d57, transparent: true, opacity: 0.45, depthTest: false }));
+                    hit.position.set(vx, vy + 0.6, vz); hit.renderOrder = 9;
+                    villaAnchor = null;
+                }
+                hit.userData = Object.assign({ kind: 'villa' }, villa);   // clickable → inspector
+                modelGroup.add(hit); spotMeshes.push(hit);
+                const vs = createTextSprite('Roman villa (hypothetical' + (inside || tourLook() ? ')' : ', off‑map west)'), '#6b4f2a', 18);
+                vs.scale.set(7.4, 1.05, 1); vs.position.set(vx, top, vz);
                 modelGroup.add(vs);
                 // A dashed connector from the west edge out to the off-map marker, so its
                 // direction/offset reads even though it floats beyond the terrain.
@@ -4785,7 +4911,7 @@
             if (!buildingsGroup) { buildingsGroup = new THREE.Group(); scene.add(buildingsGroup); }
             const show = params.showBuildings && params.showGhostApron && (A || OSM) && geodataContext.ready &&
                 params.terrainSource === 'geodata' && geodata.ready;
-            buildingsGroup.visible = !!show;
+            if (!buildingsGroup.userData.fadingOut) buildingsGroup.visible = !!show;
             if (!show) return;
             const wantHq = wantHqBuildings();
             if (wantHq) ensureHqBuildings();
@@ -5391,6 +5517,16 @@
                 ctx.beginPath(); ctx.moveTo(cx, cy - R0); ctx.lineTo(cx, cy + R0); ctx.moveTo(cx - R0, cy); ctx.lineTo(cx + R0, cy); ctx.stroke();
                 ctx.beginPath(); ctx.arc(cx - R0 * 1.25, cy, R0 * 0.82, -0.9, 0.9); ctx.stroke();
                 ctx.beginPath(); ctx.arc(cx + R0 * 1.25, cy, R0 * 0.82, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke();
+            } else if (icon === 'runner') {
+                // A person running (sports): head, leaning torso, swinging arms and striding legs.
+                const L = (pts, w) => { ctx.lineWidth = S * w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+                    pts.forEach(([x, y], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, S * x, S * y)); ctx.stroke(); };
+                ctx.beginPath(); ctx.arc(S * 0.585, S * 0.235, S * 0.062, 0, Math.PI * 2); ctx.fill();   // head
+                L([[0.545, 0.34], [0.47, 0.52]], 0.075);                                   // torso, leaning forward
+                L([[0.53, 0.37], [0.63, 0.45], [0.70, 0.39]], 0.05);                       // front arm
+                L([[0.53, 0.37], [0.43, 0.41], [0.36, 0.35]], 0.05);                       // back arm
+                L([[0.47, 0.52], [0.58, 0.61], [0.55, 0.75]], 0.058);                      // front leg
+                L([[0.47, 0.52], [0.40, 0.64], [0.29, 0.66]], 0.058);                      // back leg
             } else if (icon === 'bus') {
                 // Bus front: body, windscreen, wheels.
                 const w = S * 0.40, h = S * 0.40, x0 = S / 2 - w / 2, y0 = S * 0.28, r = S * 0.05;
@@ -5459,6 +5595,12 @@
         let poiSelectedId = null;
         let poiActiveId = null;          // the enlarged POI: the selection, or the tour's current stop
         const POI_ACTIVE_SCALE = 2.4;    // how much the active POI's circle (and label) grows
+        // A point the tour passes is enlarged while the tour is there, unless data/poi.json says
+        // "tourExpand": false (a landmark that is only named, e.g. the station).
+        function poiTourExpands(id) {
+            const pg = poiGroups.find(p => p.disc.userData.id === id);
+            return !(pg && pg.disc.userData.tourExpand === false);
+        }
         function setPoiActive(id) {
             if (id === poiActiveId) return;
             poiActiveId = id;
@@ -5539,7 +5681,8 @@
                 disc.userData = Object.assign({}, poi, { kind: 'poi', poiKind: poi.kind, inside, disc });
                 group.add(disc); spotMeshes.push(disc);
 
-                const lbl = createTextSprite(poi.name + (inside ? '' : ' (off‑map)'), poi.color || '#333', 22,
+                // poi.tourName: its name in the title tour (the tour says "Walfer"; the map keeps the official name)
+                const lbl = createTextSprite((attract.on && poi.tourName || poi.name) + (inside ? '' : ' (off‑map)'), poi.color || '#333', 22,
                     disc.userData);   // the name is as clickable as the circle
                 const li = lbl.material.map.image;
                 const LBL_H = 2.6;   // label sprite height: ~14 px text in screen mode at 1×
@@ -6201,7 +6344,7 @@
             document.getElementById('param-baselayer').addEventListener('change', e => {
                 params.baseLayer = e.target.value;
                 syncBaseLayerUI();
-                buildParametricModel();
+                rebuildFaded();
             });
             syncBaseLayerUI();   // initial state
             // Contour lines: an independent overlay (like Forest paths), working over any base
@@ -6210,7 +6353,7 @@
             document.getElementById('param-contour-lines').addEventListener('change', e => {
                 params.showContourLines = e.target.checked;
                 grpContours.style.display = params.showContourLines ? '' : 'none';
-                buildParametricModel();
+                rebuildFaded();
             });
 
             // Only expose options that do something in the current state: the geology
@@ -6386,48 +6529,48 @@
             document.getElementById('param-geology').addEventListener('change', e => {
                 params.showGeology = e.target.checked;
                 syncConditionalOptions();
-                buildParametricModel();
+                rebuildFaded();
             });
 
             // Detailed strata overlay (bedding lines + mounded water table + unit labels)
             document.getElementById('param-strata-detail').addEventListener('change', e => {
                 params.strataDetailed = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
 
             // Bedding-dip overlay (~2% SE, exaggerated schematic)
             document.getElementById('param-dip').addEventListener('change', e => {
                 params.showDip = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
 
             // Toggle the optional P-4 overflow / lateral (deviation) channel
             document.getElementById('param-overflow').addEventListener('change', e => {
                 params.showOverflow = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
 
             document.getElementById('param-steps').addEventListener('change', e => {
                 params.showSteps = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
 
             document.getElementById('param-research-status').addEventListener('change', e => {
                 params.showResearchStatus = e.target.checked;
                 document.getElementById('legend-research-status').style.display = e.target.checked ? '' : 'none';
-                buildParametricModel();
+                rebuildFaded();
             });
 
             // Toggle the optional inferred recipient villa marker
             document.getElementById('param-villa').addEventListener('change', e => {
                 params.showVilla = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
 
             // Toggle the gallery cross-section hotspots (fig 5-15) along the qanat
             document.getElementById('param-xsec').addEventListener('change', e => {
                 params.showXsec = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
 
             const grpPoiOpts = document.getElementById('grp-poi-opts');
@@ -6435,7 +6578,7 @@
             document.getElementById('param-pois').addEventListener('change', e => {
                 params.showPois = e.target.checked;
                 grpPoiOpts.style.display = params.showPois ? '' : 'none';
-                buildParametricModel();
+                rebuildFaded();
             });
             // POI size / screen-size mode: applied live every frame (updatePoiScales) — no rebuild.
             const poiSizeSl = document.getElementById('param-poi-size'), poiSizeLb = document.getElementById('lbl-poi-size');
@@ -6452,40 +6595,40 @@
             });
             document.getElementById('param-paths').addEventListener('change', e => {
                 params.showPaths = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
 
             // Toggle the detached auxiliary dry channel (P-7A/P-5A)
             document.getElementById('param-aux').addEventListener('change', e => {
                 params.showAux = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
 
             // Toggle the exploratory sounding gallery at P1
             document.getElementById('param-sounding').addEventListener('change', e => {
                 params.showSounding = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
 
             // Toggle the perched pre-construction water table + drawdown band
             document.getElementById('param-perched').addEventListener('change', e => {
                 params.showPerched = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
 
             // Draped thematic overlays (aquifer / official contours / spot heights / break lines)
             [['ov-aquifer', 'aquifer'], ['ov-contours', 'contours'], ['ov-spot', 'spot'], ['ov-break', 'break']]
                 .forEach(([id, key]) => document.getElementById(id).addEventListener('change', e => {
                     params.overlay[key] = e.target.checked;
-                    buildParametricModel();
+                    rebuildFaded();
                 }));
 
             // Underground x-ray: applies to the whole subsurface group at once — live, no rebuild.
             document.getElementById('param-underground').addEventListener('change', e => {
-                params.xrayUnderground = e.target.checked;
-                document.getElementById('row-xray-opacity').style.display = params.xrayUnderground ? '' : 'none';
-                applyXrayMode();
-                applyEffectiveSubsurfaceOpacity();   // switch to whichever opacity slider is now "live"
+                const on = e.target.checked;
+                document.getElementById('row-xray-opacity').style.display = on ? '' : 'none';
+                // the drawing mode cannot blend: fade the qanat out, switch, fade it back in
+                qanatFade.dip = () => { params.xrayUnderground = on; applyXrayMode(); applyEffectiveSubsurfaceOpacity(); };
             });
             document.getElementById('row-xray-opacity').style.display = params.xrayUnderground ? '' : 'none';
             const xraySl = document.getElementById('param-xray-opacity'), xrayLb = document.getElementById('lbl-xray-opacity');
@@ -6504,7 +6647,7 @@
             // (geometry change → rebuild). Cutaway then reveals the walk-through interior.
             document.getElementById('param-detailed-gallery').addEventListener('change', e => {
                 params.detailedGallery = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
             document.getElementById('param-realistic-diameters').addEventListener('input', e => {
                 params.diameterRealism = parseFloat(e.target.value);
@@ -6562,12 +6705,12 @@
             // Toggle the terrain block side walls
             document.getElementById('param-sides').addEventListener('change', e => {
                 params.showSides = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
 
             document.getElementById('param-buildings').addEventListener('change', e => {
                 params.showBuildings = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
             document.getElementById('param-buildings-see').addEventListener('change', e => {
                 params.buildingsSeeThrough = e.target.checked;
@@ -6589,7 +6732,7 @@
             // Valley context ghost apron (toward the inferred villa)
             document.getElementById('param-ghost-apron').addEventListener('change', e => {
                 params.showGhostApron = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
 
             // Hi-res LiDAR inset over the immediate qanat-shaft area (+ optional tint) —
@@ -6599,11 +6742,11 @@
                 params.showHiresInset = e.target.checked;
                 document.getElementById('row-hires-inset-tint').style.display = params.showHiresInset ? '' : 'none';
                 document.getElementById('row-hires-inset-native').style.display = (params.devMode && params.showHiresInset) ? '' : 'none';
-                buildParametricModel();
+                rebuildFaded();
             });
             document.getElementById('param-hires-inset-tint').addEventListener('change', e => {
                 params.hiresInsetTint = e.target.checked;
-                buildParametricModel();
+                rebuildFaded();
             });
             document.getElementById('param-hires-inset-native').addEventListener('change', e => {
                 params.hiresInsetNativeRes = e.target.checked;
@@ -7859,9 +8002,74 @@
             body.innerHTML = h;
             showInspector();
         }
+        // --- The Roman villa as a hypothetical reconstruction (data/site.json villa.reconstruction) ---
+        // Built in METRES (the caller scales it): ground at y = 0, long axis along X, front (+Z)
+        // downslope. Ghosted (see-through, outlined): nothing of it is excavated.
+        let villaAnchor = null;   // where the villa's house stands (scene), for the tour's villa stop
+        const VILLA_COL = { wall: 0xe6dccb, roof: 0xb5502f, stone: 0xa89f91, wood: 0x8a6a45, edge: 0x5a4328, find: 0x7a2e1a };
+        function villaKit(g, opacity) {
+            const mats = {};
+            const mat = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity,
+                depthWrite: false, side: THREE.DoubleSide }));
+            const edgeMat = new THREE.LineBasicMaterial({ color: VILLA_COL.edge, transparent: true, opacity: Math.min(1, opacity + 0.3) });
+            const add = (geo, c, x, y, z) => {
+                const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); g.add(m);
+                const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), edgeMat); e.position.copy(m.position); g.add(e);
+                return m;
+            };
+            const box = (w, h, d, x, z, c, y0) => add(new THREE.BoxGeometry(w, h, d), c, x, (y0 || 0) + h / 2, z);
+            const tri = p => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.computeVertexNormals(); return geo; };
+            const hip = (w, d, rise, over = 0.6) => {   // hipped roof
+                w += 2 * over; d += 2 * over;
+                const hw = w / 2, hd = d / 2, r = Math.min(hw, hd), rl = hw - r, rd = hd - r;
+                const A = [-hw, 0, -hd], B = [hw, 0, -hd], C = [hw, 0, hd], D = [-hw, 0, hd];
+                const R1 = [-rl, rise, -rd], R2 = [rl, rise, -rd], R3 = [rl, rise, rd], R4 = [-rl, rise, rd];
+                const p = []; [[A, B, R2], [A, R2, R1], [B, C, R3], [B, R3, R2], [C, D, R4], [C, R4, R3], [D, A, R1], [D, R1, R4]].forEach(t => t.forEach(v => p.push(...v)));
+                return tri(p);
+            };
+            const gable = (w, d, rise, over = 0.5) => {   // gabled roof, ridge along X
+                w += 2 * over; d += 2 * over; const hw = w / 2, hd = d / 2;
+                return tri([-hw, 0, -hd, hw, 0, -hd, hw, rise, 0, -hw, 0, -hd, hw, rise, 0, -hw, rise, 0,
+                    hw, 0, hd, -hw, 0, hd, -hw, rise, 0, hw, 0, hd, -hw, rise, 0, hw, rise, 0,
+                    -hw, 0, hd, -hw, 0, -hd, -hw, rise, 0, hw, 0, -hd, hw, 0, hd, hw, rise, 0]);
+            };
+            return { add, box, hip, gable, mat };
+        }
+        // The main house: a portico villa with corner towers (Faber's conjectural plan, after Echternach /
+        // Nennig). plinth: metres of stone base under it (the ground slopes); no bath wing (none found).
+        function buildVillaHouse(L, D, plinth) {
+            const g = new THREE.Group(), K = villaKit(g, 0.5), C = VILLA_COL, H = 6, y0 = plinth;
+            K.box(L + 1, plinth, D + 9, 0, 3.5, C.stone);                                 // terrace under house and portico
+            K.box(L, H, D, 0, 0, C.wall, y0); K.add(K.hip(L, D, 3.4, 0.7), C.roof, 0, y0 + H, 0);
+            const RW = 8, RP = 5, RH = 7.5;                                               // corner towers
+            [-1, 1].forEach(sg => {
+                const x = sg * (L / 2 - RW / 2), z = D / 2 + RP / 2 - 0.5;
+                K.box(RW, RH, RP + 1, x, z, C.wall, y0); K.add(K.hip(RW, RP + 1, 3.0, 0.6), C.roof, x, y0 + RH, z);
+            });
+            const x0 = -(L / 2 - RW), x1 = L / 2 - RW, pz = D / 2 + RP - 0.8, n = 12;   // portico: columns + lean-to roof
+            for (let i = 0; i <= n; i++) K.add(new THREE.CylinderGeometry(0.28, 0.32, 4.6, 8), C.stone, x0 + (x1 - x0) * i / n, y0 + 2.3, pz);
+            K.box(x1 - x0, 0.4, 3.8, 0, D / 2 + 1.6, C.wood, y0 + 4.6);
+            const lean = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 0.8, 0.25, 4.4), K.mat(C.roof));
+            lean.position.set(0, y0 + 5.6, D / 2 + 1.6); lean.rotation.x = Math.atan2(1.0, 4.4); g.add(lean);
+            const stair = K.box(6, plinth, 2.5, 0, D / 2 + 9.2, C.stone);                // steps down to the court
+            stair.scale.y = 0.6; stair.position.y = plinth * 0.3;
+            return g;
+        }
+        function buildVillaBarn(L, D, plinth) {
+            const g = new THREE.Group(), K = villaKit(g, 0.35), C = VILLA_COL;
+            K.box(L, plinth, D, 0, 0, C.stone); K.box(L, 4, D, 0, 0, C.wall, plinth); K.add(K.gable(L, D, 3, 0.5), C.roof, 0, plinth + 4, 0);
+            return g;
+        }
+        // "Faber 1988/2015" → a full reference line for the UI.
+        function sourceCite(id) {
+            const s = id && SSOT.sources && SSOT.sources[id];
+            if (!s) return id || '';
+            const au = (s.authors || []).map(a => a.split(',').reverse().join(' ').trim()).join(', ');
+            return `${au}${au ? ', ' : ''}“${s.title}”${s.written && s.written !== s.year ? ` (written ${s.written}, printed ${s.year})` : s.year ? ` (${s.year})` : ''}${s.pages ? `, pp. ${s.pages}` : ''}`;
+        }
         function renderVillaPanel(v) {
             const body = document.getElementById('info-body');
-            let h = `<h3>${v.name || 'Roman villa'}</h3><div class="ip-sub">Inferred recipient` +
+            let h = `<h3>${v.name || 'Roman villa'}</h3><div class="ip-sub">Position from find spots · buildings hypothetical` +
                 `${v.status ? ' · ' + v.status : ''}${v.confidence ? ' · confidence ' + v.confidence : ''}</div>`;
             if (v.role) h += `<div class="ip-row"><span class="ip-k">Role</span><span class="ip-v">${v.role}</span></div>`;
             if (v.geo && v.geo.lat != null) {
@@ -7872,8 +8080,11 @@
             }
             if (v.approxElevationMasl != null) h += `<div class="ip-row"><span class="ip-k">Approx. elevation</span>` +
                 `<span class="ip-v">~${v.approxElevationMasl} m a.s.l.${statusBadge('inferred')}</span></div>`;
-            if (v.source) h += `<div class="ip-row"><span class="ip-k">Source</span><span class="ip-v">${v.source}</span></div>`;
-            if (v.note) h += `<div class="ip-note">${v.note}</div>`;
+            if (v.note) h += `<p style="margin:8px 0;line-height:1.45">${v.note}</p>`;
+            const F = (v.reconstruction && v.reconstruction.finds) || [];
+            if (F.length) h += `<div class="ip-row"><span class="ip-k">Found</span><span class="ip-v">${F.map(f => `${f.label}${f.loc ? ` <small>(${f.loc})</small>` : ''}`).join('<br>')}</span></div>`;
+            if (v.reconstruction) h += `<div class="ip-note">Drawn: the found rooms solid; the house (portico with corner towers), outbuildings and the dashed enclosure are a <b>hypothetical reconstruction</b>, not excavated buildings.</div>`;
+            if (v.source) h += `<div class="ip-row"><span class="ip-k">Source</span><span class="ip-v">${sourceCite(v.source)}</span></div>`;
             body.innerHTML = h;
             showInspector();
         }
@@ -9040,11 +9251,23 @@
                 text: `Shafts up to ${QANAT.maxDepthM} m deep over a near-level gallery` +
                     (site.channelExploredM ? ` — ${site.channelExploredM} m explored` : '') +
                     (site.servicePeriod ? `, in use c. AD ${site.servicePeriod.fromAD}–${site.servicePeriod.toAD}.` : '.') });
+            // The Roman villa below the hill (hypothetical; data/site.json villa), seen from the south-west.
+            function pushVillaShot() {
+                const V = SSOT.site.villa;
+                if (!villaAnchor || !params.showVilla || !V) return;
+                const mH = metersPerUnitH(), az = params.flipWE ? 115 : 245;   // from the west-south-west: its front
+                shots.push({ target: villaAnchor.pos.clone(), dist: 280 / mH, el: 32, az, spin: 1.2, dur: 11, villa: true,
+                    kicker: 'Hypothesis · Roman villa', title: 'A Roman estate below the hill',
+                    text: 'Roof tiles, mortared walls, a mosaic and a fire-blackened column keep turning up in the fields between Heisdorf and Helmsange. ' +
+                        'The red marks are the rooms that were found; the buildings are a reconstruction. Did the Raschpëtzer supply this villa? Not yet proven.',
+                    source: sourceCite(V.source) });
+            }
             // 4. Fly-by of the points of interest.
             const tourIds = TOUR_POI_ORDER;
             const stops = tourIds.map(byId).filter(Boolean);
             stops.forEach((pg, i) => {
                 const d = pg.disc.userData;
+                if (d.id === 'parking') pushVillaShot();   // the villa: after the qanat, before how to get there
                 // Shafts (P5, P-4): reveal the shaft and gallery beneath the ground too.
                 const reveal = d.poiKind === 'shaft';
                 // Aim between the ground spot and the floating (enlarged) circle, so both sit
@@ -9062,6 +9285,7 @@
                     kicker: `Point of interest · ${i + 1}/${stops.length}`, title: d.name, text: d.caption || '', poiId: d.id,
                     image: d.tourPhoto, imageCredit: d.tourPhotoCredit, imagePlaceholder: d.tourPhotoPlaceholder });
             });
+            if (!shots.some(s => s.villa)) pushVillaShot();
             // 5. Finale: overview from above, town and plateau together (then the loop restarts in town).
             // North-up (az ≈ 0) so the town map reads the way locals know it; the aim point sits
             // a little north of the town–qanat midpoint so both land below the title card.
@@ -9141,6 +9365,7 @@
                 document.getElementById('at-cap-kicker').textContent = shot.kicker || '';
                 document.getElementById('at-cap-title').textContent = shot.title || '';
                 document.getElementById('at-cap-text').textContent = shot.text || '';
+                document.getElementById('at-cap-src').textContent = shot.source ? 'Source: ' + shot.source : '';
                 const im = document.getElementById('at-cap-img'), cr = document.getElementById('at-cap-credit');
                 const image = shot.imagePlaceholder ? '' : shot.image;   // no real photo yet: show none (no "photo coming soon" stand-in)
                 const imgSrc = tourPhotoURL(image, v => { if (attract.on && im.dataset.want === image) im.src = v; });
@@ -9312,7 +9537,7 @@
             if (shot.userTour) userTourStep(shot, secs);   // a saved tour: each spot brings its own scene
             const cc = attractCaptionAt(shot, secs);
             // enlarge the POI we're flying past (a station's, during its hold)
-            attract.activePoi = cc.live && cc.st.poiId ? cc.st.poiId : (shot.poiId || null);
+            attract.activePoi = cc.live && cc.st.poiId && poiTourExpands(cc.st.poiId) ? cc.st.poiId : (shot.poiId || null);
             if (cc.key !== attract.capKey) { attract.capKey = cc.key; setAttractCaption(cc.cap); }
             const p = attractPose(shot, secs);
             const k = ATTRACT_TRANSITION_S ? Math.min(1, (now - (attract.blendStart || attract.shotStart)) / 1000 / ATTRACT_TRANSITION_S) : 1;
@@ -9367,8 +9592,7 @@
                 updateTourCut(r, rmode);
                 setAttractPass('surface');
                 // from afar only the site label marks the place (no outline) — unless a saved tour's spot shows the qanat
-                const keepQ = !!shot.userTour && params.showQanat;
-                updateQanatFade(now, r > 0.02 || keepQ, !keepQ);
+                updateQanatFade(now, r > 0.02 || (!!shot.userTour && params.showQanat));
                 renderer.render(scene, camera);
                 return;
             }
@@ -9751,7 +9975,7 @@
             show('grp-contours', params.showContourLines); show('grp-poi-opts', params.showPois);
             show('row-xray-opacity', params.xrayUnderground); show('row-hires-inset-tint', params.showHiresInset);
             show('legend-research-status', params.showResearchStatus);
-            if (rebuild && opts.build !== false) { buildParametricModel(); updateZoomClamp(); }
+            if (rebuild && opts.build !== false) { rebuildFaded(); updateZoomClamp(); }
             applyTerrainOpacity(params.terrainOpacity); applyXrayMode(); applyEffectiveSubsurfaceOpacity();
             return rebuild;
         }
@@ -9981,7 +10205,7 @@
                 } else {   // a stop: the qanat, a point of interest, the overview
                     const p = attractPose(sh, sh.dur * 0.45);
                     const rv = sh.reveal ? attractRevealMode(sh) : 'none';
-                    spots.push({ type: 'stop', kicker: sh.kicker || '', title: sh.title || '', text: sh.text || '',
+                    spots.push({ type: 'stop', kicker: sh.kicker || '', title: sh.title || '', text: (sh.text || '') + (sh.source ? ` (Source: ${sh.source})` : ''),
                         photo: photoOf(sh.image, sh.imageCredit, sh.imagePlaceholder), poiId: sh.poiId || '', qr: !!sh.qr,
                         cam: { pos: geo(p.pos), look: geo(p.target) }, linger: Math.max(2, Math.round(sh.dur - 3)), travel: 4,
                         want: { reveal: rv, otherBuildings: 'none', showWalkTown: !!sh.overview, showWalkParking: !!sh.overview } });
@@ -11011,7 +11235,10 @@
             const rv = document.getElementById('param-attract-reveal');
             if (rv) rv.addEventListener('change', e => { params.attractReveal = e.target.value; });
             const bl = document.getElementById('param-attract-blur');
-            const applyBlur = () => document.getElementById('attract').classList.toggle('blur', !!params.attractBlur);
+            const applyBlur = () => {
+                document.getElementById('attract').classList.toggle('blur', !!params.attractBlur);
+                document.body.classList.toggle('panel-blur', !!params.attractBlur);
+            };
             if (bl) bl.addEventListener('change', e => { params.attractBlur = e.target.checked; applyBlur(); });
             applyBlur();
             const ef = document.getElementById('param-edge-fade');
@@ -11099,7 +11326,9 @@
                 updateQanatFade(now, params.showQanat);
                 if (tourEd.open && skyDome) skyDome.position.copy(camera.position);
             }
+            fadeApply(now);
             if (attract.on) renderAttractFrame(now); else renderer.render(scene, camera);
+            fadeRestore();
             // Camera readout: throttled repaint (~10 Hz) driven by OrbitControls 'change'
             // events and the fly-to animation above.
             if (_readoutDirty && now - _readoutLastPaint > 100) {
