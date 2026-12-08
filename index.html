@@ -2398,6 +2398,30 @@
         let terrainFadeMats = [];   // fill + contour-line materials driven by the opacity slider
         let xsecClipMats = [];      // terrain/strata materials the qanat cross-section cutaway also slices (besides subsurfaceGroup)
         let lastBasePts = [];       // current build's main-gallery route polyline (qanat cross-section cutaway hole placement)
+        // Board look: the shaft labels in priority order, and the camera state they were last decluttered for.
+        let boardLabelList = [], _boardLabelKey = '';
+        const _blV = new THREE.Vector3();
+        // Hide any board-look shaft label whose screen rectangle would overlap a higher-priority one.
+        // Runs only when the camera (or viewport) changed since the last check.
+        function declutterBoardLabels() {
+            if (!boardLabelList.length) return;
+            const e = camera.matrixWorld.elements, H = renderer.domElement.clientHeight, W = renderer.domElement.clientWidth;
+            const key = e.map(v => v.toFixed(3)).join(',') + W + 'x' + H + camera.fov;
+            if (key === _boardLabelKey) return;
+            _boardLabelKey = key;
+            const kpx = H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), kept = [];
+            boardLabelList.forEach(l => {
+                l.getWorldPosition(_blV);
+                const d = _blV.distanceTo(camera.position);
+                _blV.project(camera);
+                const cx = (_blV.x + 1) * W / 2, cy = (1 - _blV.y) * H / 2;
+                const ws = l.getWorldScale(new THREE.Vector3()), hw = ws.x * kpx / d / 2 * 0.9, hh = ws.y * kpx / d / 2 * 0.8;
+                const r = [cx - hw, cy - hh, cx + hw, cy + hh];
+                const hit = _blV.z > 1 || kept.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+                l.visible = !hit;
+                if (!hit) kept.push(r);
+            });
+        }
         let xsecRouteZ = 0;          // route's characteristic Z (qanat cutaway's fixed lengthwise cut position)
         let xsecHollowMinX = 0, xsecHollowMaxX = 0;   // X-range where the hollow reconstructed bore actually exists this build
         // --- Realistic PBR textures (loaded once; used only when params.pbr) --------------
@@ -3809,19 +3833,21 @@ float bDots(vec2 q, float r0, float jit) {
             if (params.showContourLines) {
             const regGeo = new THREE.BufferGeometry();
             regGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePos, 3));
-            const regMat = new THREE.LineBasicMaterial({ color: attract.on ? BLUEPRINT.contour : heightsMode ? 0xd3ab7c : COL.contour, transparent: true, opacity: tOp });
+            // Board look: lighter contours (toward #d9a066) at 60 % opacity, so the section reads first
+            const boardC = heightsMode && !attract.on && geologyDetailedNow(), cOp = boardC ? 0.6 : 1.0;
+            const regMat = new THREE.LineBasicMaterial({ color: attract.on ? BLUEPRINT.contour : boardC ? 0xe6c597 : heightsMode ? 0xd3ab7c : COL.contour, transparent: true, opacity: tOp * cOp });
             const regLS = new THREE.LineSegments(regGeo, regMat);
             regLS.userData.vecMode = 'line'; regLS.userData.vecLayer = 'contour'; regLS.userData.vecChain = true;
             modelGroup.add(regLS);
             const idxGeo = new THREE.BufferGeometry();
             idxGeo.setAttribute('position', new THREE.Float32BufferAttribute(idxPos, 3));
-            const idxMat = new THREE.LineBasicMaterial({ color: attract.on ? BLUEPRINT.contourIndex : heightsMode ? 0xa8713e : COL.contourIndex, transparent: true, opacity: tOp });
+            const idxMat = new THREE.LineBasicMaterial({ color: attract.on ? BLUEPRINT.contourIndex : boardC ? 0xd9a066 : heightsMode ? 0xa8713e : COL.contourIndex, transparent: true, opacity: tOp * cOp });
             const idxLS = new THREE.LineSegments(idxGeo, idxMat);
             idxLS.userData.vecMode = 'line'; idxLS.userData.vecLayer = 'contour'; idxLS.userData.vecChain = true;
             modelGroup.add(idxLS);
             if (attract.on) blueprintOnly.push(regLS, idxLS);
-            regMat.userData.baseOpacity = 1.0;
-            idxMat.userData.baseOpacity = 1.0;
+            regMat.userData.baseOpacity = cOp;
+            idxMat.userData.baseOpacity = cOp;
             terrainFadeMats.push(regMat, idxMat);
             xsecClipMats.push(regMat, idxMat);   // qanat cross-section cutaway must clip these too, or they float over the exposed strata
 
@@ -3829,9 +3855,10 @@ float bDots(vec2 q, float r0, float jit) {
             if (heightsMode && params.labelContours && !attract.on) {
                 Object.keys(hLabels).forEach(m => hLabels[m].forEach(p => {
                     if (!p || p.dist > halfW * 0.25) return;
-                    const t = createTextSprite(m + ' m', COL.contourIndex, 20);
-                    t.scale.set(3.4, 0.85, 1);
-                    t.position.set(p.x, getTerrainHeight(p.x, p.z) + 0.25, p.z);
+                    // floating (never draped), cut tight and drawn at high resolution so it stays crisp
+                    const t = createTextSprite(m + ' m', boardC ? '#9a6430' : COL.contourIndex, 20, null, { crisp: true, weight: 500, halo: 3 });
+                    t.scale.set(0.45 * t.__aspect, 0.45, 1);
+                    t.position.set(p.x, getTerrainHeight(p.x, p.z) + 0.4, p.z);
                     t.material.opacity = params.terrainOpacity; t.material.userData.baseOpacity = 1.0;
                     terrainFadeMats.push(t.material); xsecClipMats.push(t.material);
                     modelGroup.add(t);
@@ -3990,12 +4017,12 @@ float bDots(vec2 q, float r0, float jit) {
             // so they scale like a drawing and stay visible at any pixel ratio).
             const BS = QD ? (() => {
                 const W = sceneRadius(SHAFT_RADIUS_M) * 2.1;   // shaft width
-                return { W, HG: W * 0.78, T: W * 0.14, WT: W * 0.26, grey: 0x8e8e8e, D: W * 0.35, fills: {}, lines: {} };
+                return { W, HG: W * 0.78, T: W * 0.14, WT: W * 0.13, grey: 0x9a9a9a, LH: 0.4, ink: 0x111111, water: 0x3181e3, waterInf: 0x6ba5e3, D: W * 0.35, fills: {}, lines: {} };
             })() : null;
             const bsFill = (color, pat, dt, op = 1) => {
                 const k = color + '|' + pat + '|' + dt + '|' + op;
                 if (!BS.fills[k]) {
-                    BS.fills[k] = boardMat({ color, side: THREE.DoubleSide, depthTest: dt, depthWrite: false, transparent: true, opacity: op }, pat, 14);
+                    BS.fills[k] = boardMat({ color, side: THREE.DoubleSide, depthTest: dt, depthWrite: false, transparent: true, opacity: op }, pat, pat === 3 ? 7 : 14);   // coarser stipple: a visible speckle
                     BS.fills[k].userData.boardInk = true;
                 }
                 return BS.fills[k];
@@ -4161,17 +4188,14 @@ float bDots(vec2 q, float r0, float jit) {
                         const x = p.x, zAt = () => p.z, top = cyY + h / 2, bot = cyY - h / 2, hw = BS.W / 2, T = BS.T;
                         const dt = isCap ? false : ugDT, postulated = !!(rec && rec.role === 'postulated');
                         const fm = bsFill(solid ? BS.grey : BOARD.open, solid ? 3 : 0, dt, postulated ? 0.55 : 1);
-                        const lm = bsLineMat(solid ? BOARD.edge : 0x5e5e5e, dt), dash = postulated ? [BS.W * 0.7, BS.W * 0.45] : null;
+                        const lm = bsLineMat(solid ? BS.ink : 0x5e5e5e, dt), dash = postulated ? [BS.W * 0.7, BS.W * 0.45] : null;
                         const roF = isCap ? 12 : 6, add = (o, ro) => { o.renderOrder = ro; dest.add(o); return o; };
                         let poly, outs;
-                        if (isCap) {
-                            poly = [[x - hw, bot], [x + hw, bot], [x + hw, top], [x - hw, top]];
-                            outs = [[[x - hw, bot], [x - hw, top]], [[x + hw, bot], [x + hw, top]]];
-                            // collar: a slightly wider rim on the shaft head
-                            const cw = hw * 1.3, ch = Math.max(T * 2.4, h * 0.22);
-                            const rim = [[x - cw, top - ch], [x + cw, top - ch], [x + cw, top], [x - cw, top]];
-                            add(bsPrism(rim, zAt, fm), roF + 2).userData = ud;
-                            add(bsLine(rim, zAt, T, lm, true, dash), roF + 3);
+                        if (isCap) {   // the shaft head: a flat black collar line at ground level, 1.2× the shaft width
+                            const cm = add(bsPrism([[x - hw * 1.2, bot], [x + hw * 1.2, bot], [x + hw * 1.2, bot + T * 1.6], [x - hw * 1.2, bot + T * 1.6]],
+                                zAt, bsFill(BS.ink, 0, false, postulated ? 0.55 : 1)), roF + 3);
+                            cm.userData = ud; shaftMeshes.push(cm);
+                            return;
                         } else {
                             const gTop = bot + BS.HG;
                             if (solid) {   // flared foot: concave fillets out to the gallery, down to its floor
@@ -4230,30 +4254,27 @@ float bDots(vec2 q, float r0, float jit) {
                 if (params.labelShafts || params.labelDepths) {
                     const dm = Math.round(depthM * 2) / 2, dTxt = '↕ ' + (documented ? '' : '≈') + dm + ' m';
                     const txt = params.labelShafts ? (params.labelDepths ? p.id + '\n' + dTxt : p.id) : dTxt;
-                    const lbl = createTextSprite(txt, '#1a1a1a', 24, { name: p.id });
+                    const lbl = QD ? createTextSprite(txt, '#1a1a1a', 24, { name: p.id }, { crisp: true, weight: 500, halo: 2.5 })
+                        : createTextSprite(txt, '#1a1a1a', 24, { name: p.id });
                     const nl = txt.split('\n').length;
-                    if (QD && !AUX_SHAFTS[p.id]) {   // under the gallery, on the section (as on the board)
-                        lbl.scale.set(4.4, 1.0 * nl, 1);
-                        lbl.position.set(p.x, ty - 0.35 - 0.55 * nl, p.z); lbl.material.depthTest = false;
-                        boardLabels.push({ lbl, x: p.x, h: 1.0 * nl });
+                    if (QD) {   // board look: one row under the shaft feet, on the section (as on the board)
+                        const lh = BS.LH * nl;   // label height (world units)
+                        lbl.scale.set(lh * lbl.__aspect, lh, 1);
+                        lbl.position.set(p.x, ty - BS.LH * 0.8 - lh / 2, p.z); lbl.material.depthTest = false;
+                        lbl.material.userData.boardInk = true;
+                        boardLabels.push({ lbl, pri: (documented ? 0 : 1) + (AUX_SHAFTS[p.id] ? 2 : 0), i: boardLabels.length });
                         subsurfaceGroup.add(lbl);   // underground: shown and faded with the qanat
                     } else {
                         lbl.position.set(p.x, sy + CAP + 0.5 + (nl - 1) * 0.6, p.z);
-                        if (QD) { lbl.scale.set(4.4, 1.0 * nl, 1); boardLabels.push({ lbl, x: p.x, h: -1.0 * nl, up: true }); }
                     }
                     if (!lbl.parent) modelGroup.add(lbl);
                     shaftMeshes.push(lbl);   // the label text is as clickable as the shaft itself
                 }
             });
-            // Neighbours closer than a label's width: every other one drops a row, so none overlap
-            [false, true].forEach(up => {   // under the gallery: drop a row; above ground: rise a row
-                let prevX = -Infinity, prevMoved = false;
-                boardLabels.filter(b => !!b.up === up).sort((a, b) => a.x - b.x).forEach(b => {
-                    const move = Math.abs(b.x - prevX) < 2.3 && !prevMoved;
-                    if (move) b.lbl.position.y -= b.h + (up ? -0.15 : 0.15);
-                    prevMoved = move; prevX = b.x;
-                });
-            });
+            // Board look: labels that would overlap on screen are hidden (documented shafts first),
+            // re-checked whenever the camera moves — see declutterBoardLabels().
+            boardLabelList = boardLabels.sort((a, b) => a.pri - b.pri || a.i - b.i).map(b => b.lbl);
+            _boardLabelKey = '';
             maxShaftLenUnits = localMaxLen || 5;          // calibrates metres for non-geo modes
             // The current build's route polyline + its characteristic Z, for the qanat cutaway
             // (a lengthwise cut through the route's centreline — see xsecRouteZ's use below).
@@ -4337,7 +4358,7 @@ float bDots(vec2 q, float r0, float jit) {
             // …and the water: a thin blue line lying on the gallery floor.
             function boardWater(points, color) {
                 if (points.length < 2) return;
-                const zAt = x => pointOnRouteAtX(points, x).z, lift = BS.WT * 0.5 + BS.T * 0.15;
+                const zAt = x => pointOnRouteAtX(points, x).z, lift = BS.T + BS.WT * 0.5;   // inside the band, just above its bottom edge
                 const m = bsLine(points.map(q => [q.x, q.y + lift]), zAt, BS.WT, bsLineMat(color, ugDT));
                 m.renderOrder = 9; subsurfaceGroup.add(m);
             }
@@ -4485,12 +4506,12 @@ float bDots(vec2 q, float r0, float jit) {
                     s.scale.set(11, 2.3, 1); s.position.set(mid.x, mid.y + 2.2, mid.z);
                     modelGroup.add(s);
                 } else if (QD) {   // board look: explored reach stippled grey, inferred ends light, water line throughout
-                    boardBand(basePts.slice(start, end), { color: BS.grey, pat: 3, edge: BOARD.edge, pickable: true });
+                    boardBand(basePts.slice(start, end), { color: BS.grey, pat: 3, edge: BS.ink, pickable: true });
                     boardBand(basePts.slice(0, start + 1), { color: BOARD.open, pat: 0, edge: 0x4a4a4a, dashed: true, pickable: true, capStart: true });
                     boardBand(basePts.slice(end - 1), { color: BOARD.open, pat: 0, edge: 0x4a4a4a, dashed: true, pickable: true, capEnd: true });
-                    boardWater(basePts.slice(start, end), BOARD.water);
-                    boardWater(basePts.slice(0, start + 1), BOARD.waterInf);
-                    boardWater(basePts.slice(end - 1), BOARD.waterInf);
+                    boardWater(basePts.slice(start, end), BS.water);
+                    boardWater(basePts.slice(0, start + 1), BS.waterInf);
+                    boardWater(basePts.slice(end - 1), BS.waterInf);
                     xsecHollowMinX = xsecHollowMaxX = 0;
                 } else {
                     tunnelTube(basePts.slice(start, end), galleryColor, true);   // explored (solid)
@@ -4508,7 +4529,7 @@ float bDots(vec2 q, float r0, float jit) {
                 // (its own thick grey tube through the shallower aux shafts, never joined to
                 // the main tube) with a two-line on-model caveat. Optional (params.showAux).
                 if (params.showAux && auxPts.length >= 2) {
-                    if (QD) boardBand(auxPts, { color: BOARD.aux, pat: 3, edge: BOARD.edge, height: BS.HG * 1.15, capStart: true, capEnd: true });
+                    if (QD) boardBand(auxPts, { color: BOARD.aux, pat: 3, edge: BS.ink, height: BS.HG * 1.15, capStart: true, capEnd: true });
                     else tunnelFatTube(auxPts, COL.auxChannel, sceneRadius(GALLERY_RADIUS_M * 1.1));
                     const mid = auxPts[Math.floor(auxPts.length / 2)];
                     const s = createTextSprite('Auxiliary dry channel\n(no relationship to main · fig 5-14)', '#5d7387', 16);
@@ -4532,7 +4553,7 @@ float bDots(vec2 q, float r0, float jit) {
                     if (QD) halfLen = Math.max(halfLen, BS.W * 3.2);   // the board's schematic cross-arm (extent never surveyed)
                     const a = new THREE.Vector3(p1.x - halfLen, y, p1.z);
                     const b = new THREE.Vector3(p1.x + halfLen, y, p1.z);
-                    if (QD) boardBand([a, b], { color: BOARD.open, pat: 0, edge: BOARD.edge, height: BS.HG * 0.8, capStart: true, capEnd: true }); else tunnelDashed([a, b], COL.qanatDry);
+                    if (QD) boardBand([a, b], { color: BOARD.open, pat: 0, edge: BS.ink, height: BS.HG * 0.8, capStart: true, capEnd: true }); else tunnelDashed([a, b], COL.qanatDry);
                     const s = createTextSprite('Sounding gallery (P1) — no channel', '#8a7a5d', 13);
                     s.scale.set(6.5, 1.1, 1);
                     s.position.set(p1.x, y + 1.1, p1.z);
@@ -4611,14 +4632,14 @@ float bDots(vec2 q, float r0, float jit) {
             const vgPoi = QD && galleryBuilt && ((SSOT.poi && SSOT.poi.pois) || []).find(q => q.id === 'visitor-gallery');
             if (vgPoi && vgPoi.geo && basePts.length > 1 && isGeo) {
                 const e = geoToScene(vgPoi.geo.lat, vgPoi.geo.lon), q = pointOnRouteAtX(basePts, e.x);
-                const ey = Math.max(q.y, getTerrainHeight(e.x, e.z) - metersToYDepth(2.5));
-                const a = new THREE.Vector3(q.x, q.y + metersToYDepth(0.6), q.z), b = new THREE.Vector3(e.x, ey, e.z);
+                // pinned to the section plane (the route's z), drawn as a small pink dashed outline
+                const ey = Math.max(q.y, getTerrainHeight(e.x, q.z) - metersToYDepth(2.5));
+                const a = new THREE.Vector3(q.x, q.y + metersToYDepth(0.6), q.z), b = new THREE.Vector3(e.x, ey, q.z);
                 if (a.distanceTo(b) > 0.05) {
-                    const r = BS.HG * 0.45;
-                    const tb = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 8, r, 10, false),
-                        new THREE.MeshBasicMaterial({ color: BOARD.visitor, depthTest: ugDT, depthWrite: false, transparent: true, opacity: 0.9 }));
-                    tb.material.userData.boardInk = true;
-                    tb.renderOrder = 6; subsurfaceGroup.add(tb);
+                    const hh = BS.HG * 0.45, dx = b.x - a.x, dy = b.y - a.y, dl = Math.hypot(dx, dy) || 1, nx = -dy / dl * hh, ny = dx / dl * hh;
+                    const ol = bsLine([[a.x + nx, a.y + ny], [b.x + nx, b.y + ny], [b.x - nx, b.y - ny], [a.x - nx, a.y - ny]],
+                        () => q.z, BS.T * 0.8, bsLineMat(BOARD.visitor, ugDT), true, [BS.W * 0.45, BS.W * 0.3]);
+                    ol.renderOrder = 6; subsurfaceGroup.add(ol);
                     if (params.labelPlaces) {
                         const vl = createTextSprite('visitor gallery', '#c2307e', 18);
                         vl.scale.set(5, 0.95, 1); vl.position.set(b.x, b.y - 0.9, b.z); vl.material.depthTest = false;
@@ -4641,6 +4662,7 @@ float bDots(vec2 q, float r0, float jit) {
                     let end, outY = null, outSc = null;
                     if (out && out.lon != null) {
                         outSc = geoToScene(out.lat, out.lon);
+                        if (QD) outSc.z = bp.z;   // board look: pinned to the section plane
                         outY = getTerrainHeight(outSc.x, outSc.z);
                         // Gravity drain: water can only leave the weir DOWNHILL. Daylight no
                         // higher than the tap — if the surveyed surface point reads above it
@@ -4655,7 +4677,7 @@ float bDots(vec2 q, float r0, float jit) {
                         (start.y + end.y) / 2, (start.z + end.z) / 2);
                     const cv = new THREE.CatmullRomCurve3([start, mid, end]);
                     const g = new THREE.TubeGeometry(cv, 56, QD ? BS.WT / 2 : sceneRadius((oc.diameterCm / 100) / 2), 8, false);   // board: a thin water line
-                    const ofc = QD ? BOARD.water : COL.overflow;
+                    const ofc = QD ? BS.water : COL.overflow;
                     const mm = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: ofc, depthTest: false }));
                     mm.renderOrder = QD ? 9 : 5; subsurfaceGroup.add(mm);
                     if (QD) mm.material.userData.boardInk = true;
@@ -4670,10 +4692,12 @@ float bDots(vec2 q, float r0, float jit) {
                     if (!QD) modelGroup.add(s);
                     // Surveyed resurgence outlet: a clickable spring marker at the daylight GPS.
                     if (out && out.lon != null) {
-                        const rr = QD ? 0.18 : 0.34;   // board look: a small spring dot, as drawn on the board
+                        const rr = QD ? 0.075 : 0.34;   // board look: a small spring dot, as drawn on the board
                         const rm = new THREE.Mesh(new THREE.SphereGeometry(rr, 12, 12),
                             new THREE.MeshBasicMaterial({ color: ofc, depthTest: false }));
-                        rm.position.set(end.x, outY + rr, end.z); rm.renderOrder = 8;
+                        if (QD) rm.position.copy(end);   // board look: the spring dot ends the drawn drain line
+                        else rm.position.set(end.x, outY + rr, end.z);
+                        rm.renderOrder = 8;
                         rm.userData = { spot: true, kind: 'resurgence',
                             name: 'Overflow resurgence (P-4 deviation)',
                             lat: out.lat, lon: out.lon, luref: out.luref,
@@ -6562,7 +6586,8 @@ float bDots(vec2 q, float r0, float jit) {
             const w = String(str).split(' ');
             return w.map((t, i) => (i > 0 && i < w.length - 1 && TC_MINOR.has(t.toLowerCase())) ? `<span class="tc-minor">${esc(t.toLowerCase())}</span>` : esc(t)).join(' ');
         }
-        function createTextSprite(text, colorStr = '#111', size = 24, pickTarget = null) {
+        function createTextSprite(text, colorStr = '#111', size = 24, pickTarget = null, opt = null) {
+            if (opt && opt.crisp) return createCrispTextSprite(text, colorStr, size, pickTarget, opt);
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
             const lines = String(text).split('\n');   // supports multi-line labels
@@ -6611,6 +6636,46 @@ float bDots(vec2 q, float r0, float jit) {
             else sprite.raycast = () => {};   // no natural click target: not pickable (no zoom-target / rotation-centre either)
             sprite.scale.set(6, 1.35 * lines.length, 1);
             sprite.__textLabel = true;   // hidden in the far site view (updateFarView), except POI labels
+            return sprite;
+        }
+        // Board look: a label canvas cut tight to the text and drawn at a high resolution
+        // (× devicePixelRatio, mipmapped), so it stays sharp both close up and far away. Lighter
+        // weight and a thin halo; '≈' drawn smaller. sprite.__aspect = width / height, so a caller
+        // sets the scale from one height: sprite.scale.set(h * sprite.__aspect, h, 1).
+        function createCrispTextSprite(text, colorStr, size, pickTarget, opt) {
+            const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+            const lines = String(text).split('\n'), k = Math.min(4, Math.max(2, (window.devicePixelRatio || 1) * 2));
+            const fs = Math.round(size * k), small = Math.round(fs * 0.85), w8 = opt.weight || 500;
+            const fam = opt.family || '-apple-system, "Segoe UI", Roboto, sans-serif';
+            const fBig = `${w8} ${fs}px ${fam}`, fSmall = `${w8} ${small}px ${fam}`;
+            const parts = ln => ln.split(/(≈)/).filter(Boolean).map(t => ({ t, f: t === '≈' ? fSmall : fBig }));
+            const widthOf = ln => parts(ln).reduce((a, q) => { ctx.font = q.f; return a + ctx.measureText(q.t).width; }, 0);
+            const halo = (opt.halo != null ? opt.halo : 2.5) * k, pad = Math.ceil(halo + fs * 0.15), lineH = Math.round(fs * 1.22);
+            canvas.width = Math.ceil(Math.max(...lines.map(widthOf))) + pad * 2;
+            canvas.height = lineH * lines.length + pad * 2;
+            ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = halo;
+            ctx.strokeStyle = opt.haloColor || 'rgba(245,240,234,0.92)'; ctx.fillStyle = colorStr;
+            lines.forEach((ln, i) => {
+                const y = pad + lineH * (i + 0.5);
+                let x = (canvas.width - widthOf(ln)) / 2;
+                parts(ln).forEach(q => {
+                    ctx.font = q.f;
+                    if (halo > 0) ctx.strokeText(q.t, x, y);
+                    ctx.fillText(q.t, x, y);
+                    x += ctx.measureText(q.t).width;
+                });
+            });
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.premultiplyAlpha = true;   // no dark fringes where the halo meets the transparent canvas
+            tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true;
+            if (renderer && renderer.capabilities) tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false, premultipliedAlpha: true }));
+            sprite.renderOrder = 30;
+            if (pickTarget) sprite.userData = pickTarget; else sprite.raycast = () => {};
+            sprite.__aspect = canvas.width / canvas.height;
+            sprite.scale.set(sprite.__aspect, 1, 1);
+            sprite.__textLabel = true;
             return sprite;
         }
 
@@ -7764,8 +7829,9 @@ float bDots(vec2 q, float r0, float jit) {
             const P = lastBasePts;
             if (!P || !P.length) return presetView('north');
             const cx = P.reduce((a, q) => a + q.x, 0) / P.length, cy = P.reduce((a, q) => a + q.y, 0) / P.length;
-            const t = new THREE.Vector3(cx - 2, cy + 2, xsecRouteZ), az = THREE.MathUtils.degToRad(params.flipWE ? -14 : 14), el = THREE.MathUtils.degToRad(16);
-            const d = 40 * Math.tan(THREE.MathUtils.degToRad(15)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.aspect < 1.4 ? 1.4 / Math.max(0.5, camera.aspect) : 1);
+            // a near-level, slightly diagonal view like the board's drawing; from the west like the board; the qanat fills ~3/4 of the width (at fov 14)
+            const t = new THREE.Vector3(cx + (params.flipWE ? 3 : -3), cy + 2.5, xsecRouteZ), az = THREE.MathUtils.degToRad(params.flipWE ? 24 : -24), el = THREE.MathUtils.degToRad(9);
+            const d = 43 * Math.tan(THREE.MathUtils.degToRad(7)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.aspect < 2 ? 2 / Math.max(0.5, camera.aspect) : 1);
             flyTo(new THREE.Vector3(t.x + Math.sin(az) * Math.cos(el) * d, t.y + Math.sin(el) * d, t.z + Math.cos(az) * Math.cos(el) * d), t, 900);
         }
         function presetView(kind) {
@@ -11896,7 +11962,8 @@ float bDots(vec2 q, float r0, float jit) {
             updateCutawayPlane();   // keep the look-inside cut facing the camera
             updateXsecCutawayPlane();   // keep the qanat cross-section cut on the correct side (and following, if enabled)
             updateSelectionDismiss();
-            if (!updateAttract(now)) controls.update();   // the title-screen tour owns the camera while it runs
+            if (!updateAttract(now)) controls.update();
+            declutterBoardLabels();   // the title-screen tour owns the camera while it runs
             const cp = camera.position, ct = controls.target;   // never let one bad frame leave the camera at NaN
             if (isFinite(cp.x + cp.y + cp.z + ct.x + ct.y + ct.z)) { _goodPos.copy(cp); _goodTgt.copy(ct); }
             else if (_goodPos.lengthSq()) { cp.copy(_goodPos); ct.copy(_goodTgt); camera.lookAt(ct); }
