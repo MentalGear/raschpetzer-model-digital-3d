@@ -369,6 +369,22 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
     list, `attract.dotMap`). Before, arrows stepped whole shots (skipping the stations inside the
     town flight; a saved tour, which is one shot, restarted) and glided from the paused tour
     pose instead of the visitor's camera.
+  - *Info-board look DONE 2026-12-08:* new options after the block diagram on the site's info panel.
+    - **Detailed geology** (Qanat tab): pastel bands with drawn patterns (`boardMat`, procedural). Dry ground is
+      beige. The water-bearing sandstone is light blue with white speckles, its top drawn at
+      `BOARD_WT_FRAC` (illustrative). The marl is teal with dashes. Applies to the front face, the qanat cutaway
+      and the tour's trench / slice walls.
+    - **Detailed qanat:** grey stippled shafts and explored gallery with dark outlines; inferred shafts and ends
+      are light. The water is a blue line on the gallery floor. The visitor gallery is pink and the overflow
+      is in the water blue.
+    - **Height indication** (Map tab): contours every 2 m, an index line every 10 m with its height lettered
+      into the ground.
+    - **Labels group:** shaft names, shaft depths (under the gallery in the board look, staggered where
+      crowded), place names (lettered into the ground in the board look, plus "to the Roman villa"), contour
+      heights.
+    - **Quick view "Info-board look":** sets all of these, plus vertical exaggeration 2.5× and diameters 3×.
+    - **Tour:** the title tour's plateau cut (trench / slice) now always uses the detailed look.
+    - Not drawn: the red winch frame over P1 on the board (not in our data).
   - *Villa detailed look DONE 2026-12-08:* at the villa the buildings cross-fade from the ghost to a
     detailed look (option B of the proposals): solid walls with canvas textures for plaster, tile and stone,
     doors and windows, and a gravel court. `updateVillaLook()` does the fade when the camera looks at the
