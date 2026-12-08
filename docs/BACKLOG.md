@@ -369,12 +369,18 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
     list, `attract.dotMap`). Before, arrows stepped whole shots (skipping the stations inside the
     town flight; a saved tour, which is one shot, restarted) and glided from the paused tour
     pose instead of the visitor's camera.
-  - *Proposed unifications (audit 2026-12-08, not done yet):* one camera-move helper (tour glide,
-    `flyTo`, `teFly`, `teGo`/`teScrub` direct sets — durations, damping bypass and reduced
-    motion handled once); "Play from here" starting where the spot's dot starts; one
-    `captionFor(shot, secs)` (a jump into a station currently shows the shot caption first);
-    one `TOUR_QR` (the list is written twice); one view-state save/restore for the title screen
-    and the editor; built-in tour built through the same `userTourShot` path as saved tours.
+  - *Unifications DONE 2026-12-08* (from the audit): every camera move goes through
+    `flyTo` (`'auto'` = time by distance) / `camSet` (a cut, damping bypass once) / `camBlend`
+    (one easing for fly-tos and the tour's glides; "reduce motion" makes all of them cuts);
+    `attractCaptionAt(shot, secs)` is THE caption rule (playback, dot jumps — no stale
+    caption — and the built-in tour's "Copy" take their captions from it; overlapping stations:
+    the newest wins, as its dot); `attractRevealMode(shot)` the reveal rule; one `TOUR_QR`;
+    `userTourSpotStart` = where a spot's dot starts = where "Play from here" starts (no rAF
+    wait; it glides on from the editor's view); `viewSnapshot` / `viewRestore` for both the
+    title screen and the editor; title-screen Esc no longer also runs the modals' Esc.
+    Not done: replacing the built-in tour's engine (orbit spins, timed reveals) by the saved
+    tours' spot engine — it would change how the built-in tour looks; the copy now derives
+    from the same caption rule instead of repeating its literals.
 - **Camera path editor — first version DONE 2026-09-28** (Tools → 🎥 Camera path): opens
   the title screen paused with the visitor controls; "+ Keyframe" / "+ Via point" capture
   the current camera; keys can be reordered, re-set, toggled key↔via, deleted and flown to;

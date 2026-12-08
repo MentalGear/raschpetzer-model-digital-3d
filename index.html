@@ -7079,10 +7079,33 @@
         const DEFAULT_CAM = { pos: new THREE.Vector3(..._cc.position), target: new THREE.Vector3(..._cc.target) };
         let camAnim = null;
         const REDUCE_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // Every camera move goes through these: flyTo (an animated move; ms = 'auto' scales the time
+        // with the distance), camSet (a cut), camBlend (one frame of a move, also the title tour's
+        // glides). "Reduce motion" turns every move into a cut.
+        const easeInOut = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+        function flyMsFor(pos) {
+            const dm = camera.position.distanceTo(pos) * metersPerUnitH();
+            return Math.round(Math.min(2600, Math.max(700, 500 + dm * 1.6)));
+        }
         function flyTo(pos, target, ms) {
             camAnim = { fromP: camera.position.clone(), toP: pos.clone(),
                         fromT: controls.target.clone(), toT: target.clone(),
-                        t0: performance.now(), dur: REDUCE_MOTION ? 0 : (ms || 700) };
+                        t0: performance.now(), dur: REDUCE_MOTION ? 0 : ms === 'auto' ? flyMsFor(pos) : (ms || 700) };
+            return camAnim.dur;
+        }
+        // From pose `from` to pose `to` at progress k (0..1). arc: lift the path over the terrain
+        // by that share of the distance (the tour's long glides), instead of cutting through it.
+        function camBlend(from, to, k, arc = 0) {
+            const e = easeInOut(Math.min(1, Math.max(0, k)));
+            const pos = from.pos.clone().lerp(to.pos, e), target = from.target.clone().lerp(to.target, e);
+            if (arc) pos.y += Math.sin(Math.PI * e) * arc * from.pos.distanceTo(to.pos);
+            return { pos, target };
+        }
+        function camSet(pos, target) {
+            camAnim = null;
+            camera.position.copy(pos); controls.target.copy(target); camera.lookAt(target);
+            const damp = controls.enableDamping;   // one undamped update drops leftover drag inertia, which would drift the view
+            controls.enableDamping = false; controls.update(); controls.enableDamping = damp;
         }
         // "Side" preset: edge-on side elevation (0° horizon) — the cross-section view — at the
         // same framing distance as the initial 45° view. (The 45° framing is initial-load only.)
@@ -9024,8 +9047,7 @@
             // a little north of the town–qanat midpoint so both land below the title card.
             const mid = (here ? here.group.position.clone().lerp(qanat, 0.8) : qanat.clone()).add(new THREE.Vector3(0, 0, -16));
             shots.push({ target: mid, dist: 250, el: 74, az: 8, spin: 1.2, dur: 14, overview: true,
-                qr: [{ img: 'assets/poi/qr-site.svg', title: 'Raschpëtzer site', sub: 'Walking directions to the visitor gallery', color: '#ffb938' },
-                     { img: 'assets/poi/qr-parking.svg', title: 'Car park', sub: 'Driving directions · then a short walk', color: '#4fe3a8' }],
+                qr: TOUR_QR,
                 kicker: 'Overview', title: 'Town, valley and plateau',
                 text: 'Walferdange lies in the Alzette valley; the Raschpëtzer runs under the wooded Pëtschend plateau to the north-east.' });
             return shots;
@@ -9063,6 +9085,27 @@
                 az = az + (shot.end.az - az) * k;
             }
             return { pos: orbitPose(target, dist, el, az + shot.spin * secs), target };
+        }
+        // THE caption of a shot at `secs` (built-in and saved tours, playback and "Copy" alike):
+        // a station's own caption while it is on, else the shot's (timed) caption. key changes
+        // exactly when the caption does.
+        function attractCaptionAt(shot, secs) {
+            let ci = 0;
+            if (shot.caps) {   // captions that change during the shot (the app's own town flight)
+                const k = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, secs / shot.dur));
+                shot.caps.forEach((c, i) => { if (k >= c.at) ci = i; });
+            }
+            let si = -1;   // overlapping stations: the one that came on last (as its dot shows)
+            (shot.stations || []).forEach((x, i) => { if (secs >= x.at && secs < x.until && (si < 0 || x.at >= shot.stations[si].at)) si = i; });
+            const st = si >= 0 ? shot.stations[si] : null;
+            if (st && st.cap) return { key: 's' + si, cap: st.cap, st };   // a stop with its own text and photo
+            if (shot.userTour) return { key: 's' + si, cap: {}, st };       // a saved tour between captions: none
+            if (st) {   // a named point the town flight passes: its point of interest's caption
+                const pg = st.poiId && poiGroups.find(p => p.disc.userData.id === st.poiId), d = pg ? pg.disc.userData : {};
+                return { key: 's' + si, st, cap: Object.assign({}, shot, { kicker: 'Walferdange', title: st.label, text: d.caption || '',
+                    image: d.tourPhoto, imageCredit: d.tourPhotoCredit, imagePlaceholder: d.tourPhotoPlaceholder }) };
+            }
+            return { key: 'c' + ci, cap: shot.caps ? Object.assign({}, shot, shot.caps[ci]) : shot, st: null };
         }
         function setAttractCaption(shot) {
             const cap = document.querySelector('#attract .at-caption');
@@ -9136,15 +9179,11 @@
             // Which tour: the editor's "Play" > the one starred for the title screen > data/tour.json
             // `defaultTour` > the built-in one (buildAttractShots).
             attract.tour = tourEd.playing ? tourEd.playing.tour : kioskTour();
-            attract.savedScene = sceneSnapshot();
+            attract.saved = viewSnapshot();
             if (tour.active) stopTour();
             if (measureMode) setMeasureMode(false);
             attract.on = true;
             updatePoiScales.first = false;   // snap the site level of detail to the first shot (no fade-in from the old view)
-            attract.saved = { baseLayer: params.baseLayer, showGhostApron: params.showGhostApron,
-                showPois: params.showPois, showContourLines: params.showContourLines, showSides: params.showSides,
-                showGeology: params.showGeology, xrayUnderground: params.xrayUnderground, xrayOpacity: params.xrayOpacity,
-                far: camera.far, fov: camera.fov, background: scene.background };
             params.baseLayer = 'satellite'; params.showGhostApron = true; params.showPois = true;
             params.showContourLines = true;    // drawn only in the split view's blueprint pass
             params.showSides = false;          // no block walls: the tour shows continuous ground
@@ -9156,7 +9195,7 @@
                 attract.utSpot = 0; attract.revealMode = sc0.reveal;
                 tourPreloadPhotos(attract.tour);
             }
-            attract.stCap = undefined;
+            attract.capKey = undefined;
             scene.background = new THREE.Color(ATTRACT_BG);
             scene.fog = new THREE.Fog(ATTRACT_BG, 200, 900);
             _camURLPending = false;   // never write the tour's camera into the shareable URL
@@ -9171,7 +9210,7 @@
             onResize();
             attract.shots = buildAttractShots();
             buildAttractDots();
-            attract.idx = -1;
+            attract.idx = -1; attract.pose = null;
             // The first shot is the starting position itself: no swoop in from the explore view (only a
             // restart after an idle spell glides in).
             attract.from = attract.loading ? null : { pos: camera.position.clone(), target: controls.target.clone() };
@@ -9180,19 +9219,11 @@
             if (!attract.on) return;
             attract.on = false; attract.activePoi = null; attract.manual = false;
             document.body.classList.remove('attract', 'attract-manual');
-            const sv = attract.saved || {};
-            params.baseLayer = sv.baseLayer; params.showGhostApron = sv.showGhostApron; params.showPois = sv.showPois;
-            params.showContourLines = sv.showContourLines; params.showSides = sv.showSides;
-            params.showGeology = sv.showGeology; params.xrayUnderground = sv.xrayUnderground; params.xrayOpacity = sv.xrayOpacity;
-            if (attract.tour && attract.savedScene) applyScene(attract.savedScene, { build: false });   // a saved tour changed more
+            viewRestore(attract.saved, { camera: false });   // the camera flies home below
             attract.tour = null;
-            scene.background = sv.background || new THREE.Color(sceneBackgroundColor());
-            scene.fog = null;
-            if (skyDome) skyDome.visible = false;
             updateTourCut(0);
             if (subsurfaceGroup) subsurfaceGroup.visible = true;
             const div = document.getElementById('at-split'); if (div) div.classList.remove('show');
-            camera.far = sv.far || 1000; camera.fov = sv.fov || camera.fov; camera.updateProjectionMatrix();
             // Hand the full set of controls back: a tour stopped halfway (touch, wheel or drag had taken
             // over, a pinch left half-way …) must not leave zoom/orbit restricted.
             controls.enabled = true;
@@ -9208,8 +9239,7 @@
                 setTimeout(() => tourEdOpen(back), 0);
             }
         }
-        const easeInOut = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-        const ATTRACT_TRANSITION_S = 3.0;
+        const ATTRACT_TRANSITION_S = REDUCE_MOTION ? 0 : 3.0;   // the glide onto a shot's path
         // Per frame (from animate): drive the camera while the title screen runs, or start it
         // after the idle timeout. Returns true when it owns the camera this frame.
         // Haze of the tour. It scales with the camera's distance from what it looks at, so the visitor
@@ -9251,48 +9281,18 @@
                 attract.idx = (attract.idx + 1) % shots.length;
                 attract.shotStart = now; attract.blendStart = now;
                 shot = shots[attract.idx];
-                attract.activePoi = shot.poiId || null;   // enlarge the POI we're flying past
-                attract.capIdx = 0; attract.stCap = undefined;
-                setAttractCaption(shot);
+                attract.capKey = undefined;
             }
             const secs = Math.max(0, (now - attract.shotStart) / 1000);
-            if (shot.caps) {   // captions that change during the shot (the town flight)
-                const k = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, secs / shot.dur));
-                let ci = 0;
-                shot.caps.forEach((c, i) => { if (k >= c.at) ci = i; });
-                if (ci !== attract.capIdx) { attract.capIdx = ci; setAttractCaption(Object.assign({}, shot, shot.caps[ci])); }
-            }
             updateAttractDots(secs);   // current dot + its progress
             if (shot.userTour) userTourStep(shot, secs);   // a saved tour: each spot brings its own scene
-            if (shot.stations) {   // a named station inside the shot: its POI becomes the active one for the hold
-                const st = shot.stations.find(x => secs >= x.at && secs < x.until);
-                attract.activePoi = st && st.poiId ? st.poiId : (shot.poiId || null);
-                // each spot the flight passes gets its own caption while it is active
-                const sid = st ? 's' + shot.stations.indexOf(st) : '';
-                if (sid !== attract.stCap) {
-                    attract.stCap = sid;
-                    if (st && st.cap) setAttractCaption(st.cap);   // a stop of a saved tour: its own text and photo
-                    else if (shot.userTour) setAttractCaption({});
-                    else if (st) {
-                        const pg = st.poiId && poiGroups.find(p => p.disc.userData.id === st.poiId), d = pg ? pg.disc.userData : {};
-                        setAttractCaption(Object.assign({}, shot, { kicker: 'Walferdange', title: st.label, text: d.caption || '', image: d.tourPhoto, imageCredit: d.tourPhotoCredit, imagePlaceholder: d.tourPhotoPlaceholder }));
-                    } else {
-                        setAttractCaption(Object.assign({}, shot, shot.caps ? shot.caps[attract.capIdx || 0] : {}));
-                    }
-                }
-            }
+            const cc = attractCaptionAt(shot, secs);
+            // enlarge the POI we're flying past (a station's, during its hold)
+            attract.activePoi = cc.st && cc.st.poiId ? cc.st.poiId : (shot.poiId || null);
+            if (cc.key !== attract.capKey) { attract.capKey = cc.key; setAttractCaption(cc.cap); }
             const p = attractPose(shot, secs);
-            const k = Math.min(1, (now - (attract.blendStart || attract.shotStart)) / 1000 / ATTRACT_TRANSITION_S);
-            if (k < 1 && attract.from) {
-                const e = easeInOut(k);
-                const pos = attract.from.pos.clone().lerp(p.pos, e);
-                const target = attract.from.target.clone().lerp(p.target, e);
-                // Arc over the terrain between distant shots instead of cutting through it.
-                pos.y += Math.sin(Math.PI * e) * 0.25 * attract.from.pos.distanceTo(p.pos);
-                attract.pose = { pos, target };
-            } else {
-                attract.pose = p;
-            }
+            const k = ATTRACT_TRANSITION_S ? Math.min(1, (now - (attract.blendStart || attract.shotStart)) / 1000 / ATTRACT_TRANSITION_S) : 1;
+            attract.pose = k < 1 && attract.from ? camBlend(attract.from, p, k, 0.25) : p;
             camera.position.copy(attract.pose.pos);
             controls.target.copy(attract.pose.target);
             camera.lookAt(attract.pose.target);
@@ -9324,20 +9324,23 @@
             if (scene.fog) scene.fog.color.set(bp ? BLUEPRINT.bg : ATTRACT_BG);
             if (skyDome) skyDome.visible = !bp;
         }
+        // How a shot reveals the qanat: a saved tour per spot; the built-in one by the panel option
+        // ('mixed': the wide qanat shot slices the whole landscape, close-ups dig a trench).
+        function attractRevealMode(shot) {
+            if (shot.userTour) return attract.revealMode || 'none';
+            return params.attractReveal === 'mixed' ? (shot.wide ? 'slice' : 'cut') : params.attractReveal;
+        }
         function renderAttractFrame(now) {
             ensureSky().position.copy(camera.position);
             const r = attractRevealAt(now);
             const div = document.getElementById('at-split');
             const el = renderer.domElement, w = el.clientWidth, h = el.clientHeight;
-            const shot0 = attract.shots[attract.idx] || {};
-            const rmode = shot0.userTour ? (attract.revealMode || 'none') : params.attractReveal;   // a saved tour: per spot
+            const shot = attract.shots[attract.idx] || {};
+            const rmode = attractRevealMode(shot);
             if (rmode !== 'split' || r < 0.001) {
                 // Terrain cut: one normal render; the trench / slice + exposed qanat do the reveal.
-                // 'mixed': the wide qanat shot slices the whole landscape, close-ups dig a trench.
                 if (div) div.classList.remove('show');
-                const shot = attract.shots[attract.idx] || {};
-                const mode = rmode === 'mixed' ? (shot.wide ? 'slice' : 'cut') : rmode;
-                updateTourCut(r, mode);
+                updateTourCut(r, rmode);
                 setAttractPass('surface');
                 // from afar only the site label marks the place (no outline) — unless a saved tour's spot shows the qanat
                 if (subsurfaceGroup) subsurfaceGroup.visible = r > 0.02 || (!!shot.userTour && params.showQanat);
@@ -9345,7 +9348,6 @@
                 return;
             }
             updateTourCut(0);
-            const shot = attract.shots[attract.idx] || {};
             const f = 1 - r * (1 - (shot.splitTo || 0.42));
             if (f >= 0.999) {
                 setAttractPass('surface');
@@ -9671,6 +9673,7 @@
             frontMarginSymmetric: 'param-front-margin-symmetric', clipCenterline: 'param-clip-centerline',
             terrainOpacity: 'param-terrain-opacity', surround: 'param-surround', vExag: 'param-vexag' };
         const TOUR_REVEALS = [['none', 'Nothing cut away'], ['cut', 'Trench along the qanat'], ['slice', 'Slice through the landscape'], ['split', 'Split screen (surface | beneath)']];
+        // The QR codes the tour shows (the built-in overview and any saved stop with "QR codes" on).
         const TOUR_QR = [{ img: 'assets/poi/qr-site.svg', title: 'Raschpëtzer site', sub: 'Walking directions to the visitor gallery', color: '#ffb938' },
             { img: 'assets/poi/qr-parking.svg', title: 'Car park', sub: 'Driving directions · then a short walk', color: '#4fe3a8' }];
 
@@ -9678,6 +9681,20 @@
         const sceneClone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
         const sceneEq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
         function sceneSnapshot() { const o = {}; for (const k of TOUR_SCENE_KEYS) o[k] = sceneClone(params[k]); return o; }
+        // The explore view as the title screen and the tour editor find it, and give it back.
+        function viewSnapshot() {
+            return { scene: sceneSnapshot(), fov: camera.fov, far: camera.far, bg: scene.background,
+                pos: camera.position.clone(), target: controls.target.clone() };
+        }
+        function viewRestore(sv, opts = {}) {
+            sv = sv || {};
+            if (sv.scene) applyScene(sv.scene, { build: false });
+            camera.fov = sv.fov || camera.fov; camera.far = sv.far || 1000; camera.updateProjectionMatrix();
+            scene.background = sv.bg || new THREE.Color(sceneBackgroundColor());
+            scene.fog = null;
+            if (skyDome) skyDome.visible = false;
+            if (opts.camera !== false && sv.pos) camSet(sv.pos, sv.target);
+        }
         // What a saved tour starts from: the title screen's own look (as startAttract sets it), qanat hidden.
         function tourBaseScene() {
             const o = {}; for (const k of TOUR_SCENE_KEYS) o[k] = sceneClone(DEFAULT_PARAMS[k]);
@@ -9798,6 +9815,12 @@
             });
             return { legStart, arrive, leave, total: Math.max(1, t) };
         }
+        // When a spot "starts" in playback: shortly before the camera arrives (its dot, its caption,
+        // "Play from here").
+        function userTourSpotStart(tm, i) {
+            const lead = i ? Math.min(2.5, (tm.arrive[i] - tm.legStart[i]) * 0.5) : 0;
+            return Math.max(0, tm.arrive[i] - lead);
+        }
         function userTourShot(T) {
             const S = T && T.spots;
             if (!S || !S.length || !(params.terrainSource === 'geodata' && geodata.ready)) return null;
@@ -9825,8 +9848,8 @@
             const stations = [];
             S.forEach((s, i) => {
                 if (s.type === 'fly') return;
-                const lead = i ? Math.min(2.5, (tm.arrive[i] - tm.legStart[i]) * 0.5) : 0, ph = s.photo || {};
-                stations.push({ label: s.title || 'Stop ' + (stations.length + 1), at: Math.max(0, tm.arrive[i] - lead),
+                const ph = s.photo || {};
+                stations.push({ label: s.title || 'Stop ' + (stations.length + 1), at: userTourSpotStart(tm, i),
                     until: Math.max(tm.leave[i], tm.arrive[i] + 0.5), poiId: s.poiId || null, spot: i,
                     cap: { kicker: s.kicker || '', title: s.title || '', text: s.text || '', image: ph.src || '', imageCredit: ph.credit || '',
                         imagePlaceholder: !!ph.placeholder, qr: s.qr ? TOUR_QR : null } });
@@ -9904,16 +9927,18 @@
             shots.forEach(sh => {
                 if (sh.keyTimes && sh.sampleT) {   // the town flight (data/tour.json paths.town)
                     const P = tourPathData('town') || { keys: [] };
+                    let lastCap = null;
                     P.keys.forEach((k, i) => {
-                        const kt = sh.keyTimes[i], pose = sh.sampleT(kt.arrive), first = i === 0, stop = first || !!k.station;
-                        const pg = k.poiId && poiGroups.find(p => p.disc.userData.id === k.poiId), d = pg ? pg.disc.userData : {};
-                        const c0 = (sh.caps && sh.caps[0]) || {}, walk = !!(W && i > W.fromKey);
-                        const wi = W && W.caption ? P.keys.findIndex((q, j) => j > W.fromKey && j <= W.toKey && !q.station && !P.keys.slice(j + 1, W.toKey + 1).some(r => r.station)) : -1;
-                        const wc = i === wi ? W.caption : null;   // the foot path's description rides on its first fly-over after the stops
-                        spots.push({ type: stop || wc ? 'stop' : 'fly',
-                            kicker: wc ? wc.kicker || 'On foot' : first ? c0.kicker || '' : stop ? 'Walferdange' : '', title: wc ? wc.title || '' : first ? c0.title || '' : k.station || '',
-                            text: wc ? wc.text || '' : first ? c0.text || '' : stop ? d.caption || '' : '',
-                            photo: first ? photoOf(c0.image, c0.imageCredit, c0.imagePlaceholder) : stop ? photoOf(d.tourPhoto, d.tourPhotoCredit, d.tourPhotoPlaceholder) : null,
+                        const kt = sh.keyTimes[i], pose = sh.sampleT(kt.arrive), first = i === 0, walk = !!(W && i > W.fromKey);
+                        // Its caption: exactly what the tour shows as the camera arrives (attractCaptionAt).
+                        // A key becomes a stop when it is a station, or where a new caption comes on (the foot path's).
+                        const ks = k.station ? (sh.stations || []).find(x => x.label === k.station) : null;
+                        const cc = attractCaptionAt(sh, ks ? ks.at + 0.01 : first ? 0 : Math.max(0, kt.arrive - 0.05)), c = cc.cap || {};
+                        const stop = first || !!ks || (!!(cc.st && cc.st.cap) && cc.key !== lastCap);
+                        if (stop) lastCap = cc.key;
+                        spots.push({ type: stop ? 'stop' : 'fly',
+                            kicker: stop ? c.kicker || '' : '', title: stop ? c.title || '' : '', text: stop ? c.text || '' : '',
+                            photo: stop ? photoOf(c.image, c.imageCredit, c.imagePlaceholder) : null,
                             poiId: k.poiId || '', qr: false, cam: { pos: { lat: k.lat, lon: k.lon, agl: k.agl }, look: geo(pose.target) },
                             linger: Math.max(0, +k.hold || 0) || (first ? 3 : 0),
                             travel: i ? Math.max(1, Math.round((kt.arrive - sh.keyTimes[i - 1].leave) * 10) / 10) : 4,
@@ -9930,7 +9955,7 @@
                     }
                 } else {   // a stop: the qanat, a point of interest, the overview
                     const p = attractPose(sh, sh.dur * 0.45);
-                    const rv = sh.reveal ? (params.attractReveal === 'mixed' ? (sh.wide ? 'slice' : 'cut') : params.attractReveal) : 'none';
+                    const rv = sh.reveal ? attractRevealMode(sh) : 'none';
                     spots.push({ type: 'stop', kicker: sh.kicker || '', title: sh.title || '', text: sh.text || '',
                         photo: photoOf(sh.image, sh.imageCredit, sh.imagePlaceholder), poiId: sh.poiId || '', qr: !!sh.qr,
                         cam: { pos: geo(p.pos), look: geo(p.target) }, linger: Math.max(2, Math.round(sh.dur - 3)), travel: 4,
@@ -10012,11 +10037,8 @@
         function teGo(s) {
             if (!s) return;
             const p = spotCamScene(s);
-            camAnim = null;
             controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI * 0.98;   // spots may look up a slope
-            camera.position.copy(p.pos); controls.target.copy(p.look); camera.lookAt(p.look);
-            const damp = controls.enableDamping;   // one undamped update drops leftover drag inertia, which would drift the view
-            controls.enableDamping = false; controls.update(); controls.enableDamping = damp;
+            camSet(p.pos, p.look);
             tourEd.camMoved = false; tourEd.scrubView = false; tourEd.flying = null; teCamUI();
             lastInteraction = performance.now();
         }
@@ -10026,11 +10048,10 @@
             const p = spotCamScene(s), dm = camera.position.distanceTo(p.pos) * metersPerUnitH();
             if (dm < 0.5 && controls.target.distanceTo(p.look) * metersPerUnitH() < 0.5) { teGo(s); return; }
             controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI * 0.98;
-            const ms = Math.round(Math.min(2600, Math.max(700, 500 + dm * 1.6)));
-            flyTo(p.pos, p.look, ms);
+            const ms = flyTo(p.pos, p.look, 'auto');
             tourEd.flying = s; tourEd.camMoved = false; teCamUI();
             clearTimeout(tourEd.flyT);
-            tourEd.flyT = setTimeout(() => { if (tourEd.open && tourEd.flying === s) { tourEd.flying = null; if (!camAnim) teGo(s); else teCheckMoved(); } }, (REDUCE_MOTION ? 0 : ms) + 80);
+            tourEd.flyT = setTimeout(() => { if (tourEd.open && tourEd.flying === s) { tourEd.flying = null; if (!camAnim) teGo(s); else teCheckMoved(); } }, ms + 80);
         }
         function teCheckMoved() {
             const s = teSpot();
@@ -10293,7 +10314,7 @@
             if (typeof measureMode !== 'undefined' && measureMode) setMeasureMode(false);
             tourEd.open = true;
             tourEd.lib = toursLoad();
-            tourEd.saved = resume && resume.saved || { scene: sceneSnapshot(), fov: camera.fov, far: camera.far, pos: camera.position.clone(), target: controls.target.clone(), bg: scene.background };
+            tourEd.saved = resume && resume.saved || viewSnapshot();
             camAnim = null;
             camera.fov = ATTRACT_FOV; camera.far = 5000; camera.updateProjectionMatrix();   // the title screen's lens, so framing matches
             scene.background = new THREE.Color(ATTRACT_BG); ensureSky().visible = true;
@@ -10317,27 +10338,25 @@
             document.querySelectorAll('#ui-panel .te-chg').forEach(e => e.classList.remove('te-chg'));
             tourEd.camMoved = false;
             teRoutePreview();   // (removes it)
-            const sv = tourEd.saved || {};
-            if (sv.scene) applyScene(sv.scene, { build: false });
+            viewRestore(tourEd.saved);
             buildParametricModel();   // back to the explore view's surroundings
-            camera.fov = sv.fov || camera.fov; camera.far = sv.far || 1000; camera.updateProjectionMatrix();
-            scene.background = sv.bg || new THREE.Color(sceneBackgroundColor());
-            if (skyDome) skyDome.visible = false;
             applyNavMode(); updateZoomClamp();
-            if (sv.pos) { camera.position.copy(sv.pos); controls.target.copy(sv.target); controls.update(); }
             onResize();
         }
         // Play the tour as the title screen does, from the selected spot; Esc / "Explore" comes back here.
         function tePlay() {
             const T = teTour();
             if (!T || !T.spots.length) return;
-            const secs = userTourTimes(T).legStart[tourEd.sel] || 0;
+            const secs = userTourSpotStart(userTourTimes(T), tourEd.sel) || 0;
             const back = { tourId: tourEd.tourId, sel: tourEd.sel, past: tourEd.past, future: tourEd.future, saved: tourEd.saved,
                 tour: tourEd.tourId === 'builtin' ? null : sceneClone(T) };   // the built-in one plays as itself
+            const from = { pos: camera.position.clone(), target: controls.target.clone() };   // the editor's view
             tourEdClose();
             tourEd.playing = back;
             startAttract();
-            if (attract.on && back.tour) requestAnimationFrame(() => attractGoto(0, secs));
+            if (!attract.on) return;
+            attract.from = from;   // the tour glides on from where the editor was looking
+            if (back.tour) attractGoto(0, secs);
         }
 
         // --- Spot and tour operations -------------------------------------------------------------------
@@ -10574,8 +10593,7 @@
             const secs = shot.dur * v / 1000, i = userTourSpotIndex(shot, secs);
             if (i !== tourEd.scrubSpot) { tourEd.scrubSpot = i; applyScene(tourSpotScene(T, i)); }
             const q = shot.sampleT(secs);
-            camAnim = null; camera.position.copy(q.pos); controls.target.copy(q.target); camera.lookAt(q.target);
-            const damp = controls.enableDamping; controls.enableDamping = false; controls.update(); controls.enableDamping = damp;
+            camSet(q.pos, q.target);
             tourEd.scrubView = true; tourEd.camMoved = false; teCamUI();
             teScrubUpdate();
         }
@@ -10854,11 +10872,8 @@
             if (!wasManual && attract.pose) attract.from = { pos: attract.pose.pos.clone(), target: attract.pose.target.clone() };
             attract.idx = ((i % n) + n) % n;
             attract.shotStart = performance.now() - secs * 1000; attract.blendStart = performance.now();
-            const shot = attract.shots[attract.idx];
-            attract.activePoi = shot.poiId || null;
-            attract.capIdx = 0; attract.stCap = undefined;
+            attract.capKey = undefined;   // the next frame shows the caption of exactly this moment (attractCaptionAt)
             attract.revealDone = false; attract.revealOpen = false;   // a manual jump shows the cut-through (and everything else) in action, not its resting state
-            setAttractCaption(shot);
             lastInteraction = performance.now();
         }
         // ← / → : the previous / next DOT, exactly as clicking it (a dot is a shot or a station inside one).
@@ -10951,7 +10966,7 @@
                 if (ev.type === 'pointermove') return;
                 if (ev.target && ev.target.closest && ev.target.closest('#at-controls, #at-dots')) return;   // its own buttons
                 if (ev.type === 'keydown') {
-                    if (ev.key === 'Escape') { ev.preventDefault(); stopAttract(); }
+                    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); stopAttract(); }   // (startAttract closed the modals: theirs has nothing to do)
                     return;
                 }
                 // Touch / drag / wheel: the visitor takes the camera. The title screen stays;
@@ -11029,10 +11044,9 @@
             _lastFrameAt = now;
             keepCanvasSized();
             if (camAnim) {
-                const k = Math.min(1, (now - camAnim.t0) / camAnim.dur);
-                const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; // easeInOutQuad
-                camera.position.lerpVectors(camAnim.fromP, camAnim.toP, e);
-                controls.target.lerpVectors(camAnim.fromT, camAnim.toT, e);
+                const k = camAnim.dur > 0 ? Math.min(1, (now - camAnim.t0) / camAnim.dur) : 1;
+                const q = camBlend({ pos: camAnim.fromP, target: camAnim.fromT }, { pos: camAnim.toP, target: camAnim.toT }, k);
+                camera.position.copy(q.pos); controls.target.copy(q.target);
                 if (k >= 1) camAnim = null;
                 _readoutDirty = true;
                 if (!_camURLPending) _camURLPendingSince = now;
