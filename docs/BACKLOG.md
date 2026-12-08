@@ -369,6 +369,15 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
     list, `attract.dotMap`). Before, arrows stepped whole shots (skipping the stations inside the
     town flight; a saved tour, which is one shot, restarted) and glided from the paused tour
     pose instead of the visitor's camera.
+  - *Qanat fade DONE 2026-12-08:* "Show the qanat" (panel, or a saved tour spot) fades the
+    subsurface in/out over ~0.6 s (`updateQanatFade`, opacity × k) instead of popping; the
+    built-in reveal still hides it at once when the trench closes (x-ray would show through).
+  - *Idea — 3D scan of the overflow (P-4):* the user's ".plz" capture. Identify the format
+    first (`file`, first bytes). If it is a Gaussian splat: crop and compress it to SOG or SPZ with
+    `@playcanvas/splat-transform`. Render it with Spark (needs three ≥ 0.180, so in a second
+    overlay canvas synced to the r128 camera), or use the PlayCanvas viewer in an iframe. Add an
+    optional `scan` per spot / POI (src + lat/lon/agl + rotation + scale), loaded lazily
+    near the stop.
   - *Unifications DONE 2026-12-08* (from the audit): every camera move goes through
     `flyTo` (`'auto'` = time by distance) / `camSet` (a cut, damping bypass once) / `camBlend`
     (one easing for fly-tos and the tour's glides; "reduce motion" makes all of them cuts);
