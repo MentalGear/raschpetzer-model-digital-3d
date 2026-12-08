@@ -369,6 +369,15 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
     list, `attract.dotMap`). Before, arrows stepped whole shots (skipping the stations inside the
     town flight; a saved tour, which is one shot, restarted) and glided from the paused tour
     pose instead of the visitor's camera.
+  - *three.js r128 → r187 DONE 2026-12-08:* `vendor/three.min.js` is now built by
+    `npm run vendor:three` (esbuild IIFE of `scripts/three-entry.js`, global THREE with
+    OrbitControls, because r160+ ships no global build). r128's look is kept: ColorManagement off,
+    LinearSRGB output, light intensities × π (THREE_LEGACY_LIGHT). Verified in Chromium and Firefox: no errors in the
+    tour, editor, all 50 panel checkboxes, selects or reveal modes, and screenshots match r128.
+    NOTE: r163+ needs WebGL 2 (every current browser has it; iOS ≥ 15).
+    This also unblocks Spark for the P-4 3D scan (.ply / .spz).
+  - *Villa research 2026-12-08:* see `docs/villa/README.md` (Faber 1988/2015: location,
+    finds, what a reconstruction may show) and the procedural prototype there.
   - *Caption rule DONE 2026-12-08:* the caption that came on last stays until the next one;
     the tour never falls back to the shot's opening caption (the town flight showed "town
     centre" again while resting at the site after the foot-path text). Only a saved tour's

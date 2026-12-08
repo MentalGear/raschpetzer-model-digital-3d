@@ -1215,7 +1215,12 @@
         :root[data-theme="light"] { --bg-color: #f5f0ea; --text-color: #1e2430; }
     </style>
     <script src="vendor/three.min.js"></script>
-    <script src="vendor/OrbitControls.js"></script>
+    <script>
+        // three.js ≥ r152 manages colour spaces and (≥ r155) uses physical light units. The app's
+        // colours, textures and lights are tuned for r128's behaviour: keep it (no-op on r128).
+        const THREE_LEGACY_LIGHT = +THREE.REVISION >= 155 ? Math.PI : 1;
+        if (THREE.ColorManagement) THREE.ColorManagement.enabled = false;
+    </script>
     <script src="assets/geodata-walferdange.js"></script>
     <script src="assets/geodata-inset-raschpetzer.js"></script>
     <script src="assets/geodata-context-walferdange.js"></script>
@@ -3257,6 +3262,7 @@
             renderer = new THREE.WebGLRenderer({ antialias: true });
             renderer.setSize(container.clientWidth, container.clientHeight);
             renderer.setPixelRatio(window.devicePixelRatio);
+            if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // r128 output (see THREE_LEGACY_LIGHT)
             renderer.localClippingEnabled = true;   // for the "look inside" subsurface cutaway plane
             renderer.shadowMap.enabled = true;
             renderer.sortObjects = true;
@@ -3282,14 +3288,14 @@
             setupTouchGestureExclusivity();
 
             // Lighting — bright, daylight feel to match the reference
-            scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+            scene.add(new THREE.AmbientLight(0xffffff, 0.6 * THREE_LEGACY_LIGHT));
 
-            const sun = new THREE.DirectionalLight(0xfff8f0, 0.9);
+            const sun = new THREE.DirectionalLight(0xfff8f0, 0.9 * THREE_LEGACY_LIGHT);
             sun.position.set(15, 50, 30);
             sun.castShadow = true;
             scene.add(sun);
 
-            const fill = new THREE.DirectionalLight(0xd0e8ff, 0.35);
+            const fill = new THREE.DirectionalLight(0xd0e8ff, 0.35 * THREE_LEGACY_LIGHT);
             fill.position.set(-30, 20, -20);
             scene.add(fill);
 

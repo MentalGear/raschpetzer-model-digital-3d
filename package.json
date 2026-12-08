@@ -23,9 +23,12 @@
     "serve": "vite preview",
     "bake:context": "node scripts/bake-context.mjs",
     "bake:buildings": "node scripts/bake-buildings.mjs",
-    "bake:context-hq": "node scripts/bake-context.mjs --hq"
+    "bake:context-hq": "node scripts/bake-context.mjs --hq",
+    "vendor:three": "esbuild scripts/three-entry.js --bundle --minify --format=iife --legal-comments=inline --outfile=vendor/three.min.js"
   },
   "devDependencies": {
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "three": "0.187.0",
+    "esbuild": "^0.25.0"
   }
 }
