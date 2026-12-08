@@ -4484,6 +4484,7 @@
                 const westX = shaftXs.length ? (flipV ? Math.max(...shaftXs) : Math.min(...shaftXs)) : 0;
                 vx = westX + (flipV ? 1 : -1) * (200 / metersPerXUnit());
             }
+            villaLook.ghost = []; villaLook.detail = [];
             if (villa && params.showVilla) {
                 const inside = Math.abs(vx) <= halfW && Math.abs(vz) <= halfD;
                 // Sit on the ground: getTerrainHeight samples the full LiDAR bbox, so it's valid
@@ -4496,14 +4497,35 @@
                 const placeOnGround = (build, lat, lon, L, D) => {
                     const c = geoAt(lat, lon), hs = [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 0]].map(([a, b]) => {
                         const q = geoAt(lat, lon, a * D / 2, b * L / 2); return getTerrainHeight(q.x, q.z); });
-                    const lo = Math.min(...hs), hi = Math.max(...hs), m = build(L, D, (hi - lo) / yU + 0.5);
-                    m.scale.set(1 / mH, yU, 1 / mH); m.rotation.y = flipV ? Math.PI / 2 : -Math.PI / 2;
-                    m.position.set(c.x, lo - 0.3 * yU, c.z); modelGroup.add(m);
-                    return { c, lo, hi };
+                    const lo = Math.min(...hs), hi = Math.max(...hs), out = { c, lo, hi };
+                    [false, true].forEach(detail => {   // the ghost and the detailed look (updateVillaLook cross-fades them)
+                        const m = build(L, D, (hi - lo) / yU + 0.5, detail);
+                        m.scale.set(1 / mH, yU, 1 / mH); m.rotation.y = flipV ? Math.PI / 2 : -Math.PI / 2;
+                        m.position.set(c.x, lo - 0.3 * yU, c.z); modelGroup.add(m);
+                        (detail ? villaLook.detail : villaLook.ghost).push(m);
+                        if (detail) { m.updateMatrix(); out.m = m; }
+                    });
+                    return out;
                 };
                 let top = vy + 1.2, hit;
                 if (R && R.house) {
                     const Hh = R.house, p = placeOnGround(buildVillaHouse, Hh.lat, Hh.lon, Hh.lengthM, Hh.depthM);
+                    // the detailed look's gravel court in front of the portico (house frame: x along, +z out), draped on the ground
+                    {
+                        const cw = Hh.lengthM + 6, cd = 24, nx = 12, nz = 6, z0 = Hh.depthM / 2 + 10.5, pos = [], uv = [], idx = [], v = new THREE.Vector3();
+                        for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+                            const x = (i / nx - 0.5) * cw, z = z0 + j / nz * cd;
+                            v.set(x, 0, z).applyMatrix4(p.m.matrix);
+                            pos.push(v.x, getTerrainHeight(v.x, v.z) + 0.12 * yU, v.z); uv.push(x / 8, z / 8);
+                            if (i < nx && j < nz) { const a = j * (nx + 1) + i; idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
+                        }
+                        const geo = new THREE.BufferGeometry();
+                        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+                        geo.setIndex(idx); geo.computeVertexNormals();
+                        const court = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x9c9284, map: villaTextures().gravel, side: THREE.DoubleSide,
+                            polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+                        modelGroup.add(court); villaLook.detail.push(court);
+                    }
                     (R.outbuildings || []).forEach(o => placeOnGround(buildVillaBarn, o.lat, o.lon, o.lengthM, o.depthM));
                     // the found rooms: solid, true size (they are the evidence)
                     (R.finds || []).forEach(f => {
@@ -8004,21 +8026,67 @@
         }
         // --- The Roman villa as a hypothetical reconstruction (data/site.json villa.reconstruction) ---
         // Built in METRES (the caller scales it): ground at y = 0, long axis along X, front (+Z)
-        // downslope. Ghosted (see-through, outlined): nothing of it is excavated.
+        // downslope. Two looks of the same buildings: from afar a ghost (see-through, outlined: nothing
+        // of it is excavated); at the villa a detailed one (solid, plaster / tile / stone, doors and
+        // windows). updateVillaLook() cross-fades them as the camera arrives at / leaves the villa.
         let villaAnchor = null;   // where the villa's house stands (scene), for the tour's villa stop
         const VILLA_COL = { wall: 0xe6dccb, roof: 0xb5502f, stone: 0xa89f91, wood: 0x8a6a45, edge: 0x5a4328, find: 0x7a2e1a };
-        function villaKit(g, opacity) {
-            const mats = {};
-            const mat = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity,
-                depthWrite: false, side: THREE.DoubleSide }));
-            const edgeMat = new THREE.LineBasicMaterial({ color: VILLA_COL.edge, transparent: true, opacity: Math.min(1, opacity + 0.3) });
+        // Small canvas textures, drawn once (seeded, so they are the same every load); tiled per 6 m.
+        let _villaTex = null;
+        function villaTextures() {
+            if (_villaTex) return _villaTex;
+            let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+            const tex = (w, h, draw) => {
+                const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+                const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+            };
+            _villaTex = {
+                [VILLA_COL.wall]: tex(256, 256, (g, w, h) => {   // lime plaster, a darker splash zone at the foot
+                    g.fillStyle = '#e9dcc3'; g.fillRect(0, 0, w, h);
+                    for (let i = 0; i < 2600; i++) { const v = 200 + rnd() * 40 | 0; g.fillStyle = `rgba(${v},${v - 12},${v - 30},0.25)`; g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 3, 2 + rnd() * 3); }
+                    g.fillStyle = 'rgba(120,90,60,0.18)'; g.fillRect(0, h - 26, w, 26); }),
+                [VILLA_COL.roof]: tex(256, 256, (g, w, h) => {   // tegulae and imbrices
+                    g.fillStyle = '#b4532f'; g.fillRect(0, 0, w, h);
+                    for (let x = 0; x < w; x += 16) { g.fillStyle = 'rgba(70,25,10,0.45)'; g.fillRect(x, 0, 3, h); g.fillStyle = 'rgba(255,190,150,0.25)'; g.fillRect(x + 4, 0, 3, h); }
+                    for (let y = 0; y < h; y += 32) { g.fillStyle = 'rgba(60,20,8,0.35)'; g.fillRect(0, y, w, 2); }
+                    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${120 + rnd() * 80 | 0},${50 + rnd() * 30 | 0},30,0.25)`; g.fillRect(rnd() * w, rnd() * h, 6, 10); } }),
+                [VILLA_COL.stone]: tex(256, 128, (g, w, h) => {   // dressed stone courses
+                    g.fillStyle = '#a99f8f'; g.fillRect(0, 0, w, h);
+                    for (let y = 0; y < h; y += 32) for (let x = (y / 32 % 2) * 24 - 24; x < w; x += 48) { const v = 150 + rnd() * 40 | 0; g.fillStyle = `rgb(${v},${v - 6},${v - 18})`; g.fillRect(x + 2, y + 2, 44, 28); } }),
+                gravel: tex(256, 256, (g, w, h) => {
+                    g.fillStyle = '#c9bb9c'; g.fillRect(0, 0, w, h);
+                    for (let i = 0; i < 3000; i++) { const v = 150 + rnd() * 80 | 0; g.fillStyle = `rgb(${v},${v - 8},${v - 25})`; g.fillRect(rnd() * w, rnd() * h, 2, 2); } }),
+            };
+            Object.values(_villaTex).forEach(t => { t.userData.shared = true; });
+            return _villaTex;
+        }
+        function villaKit(g, opacity, detail) {
+            const mats = {}, T = detail ? villaTextures() : null;
+            const mat = c => mats[c] || (mats[c] = detail
+                ? new THREE.MeshLambertMaterial({ color: T[c] ? 0xd9d4cc : c, map: T[c] || null, side: THREE.DoubleSide })
+                : new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
+            const edgeMat = detail ? null : new THREE.LineBasicMaterial({ color: VILLA_COL.edge, transparent: true, opacity: Math.min(1, opacity + 0.3) });
             const add = (geo, c, x, y, z) => {
                 const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); g.add(m);
-                const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), edgeMat); e.position.copy(m.position); g.add(e);
+                if (edgeMat) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), edgeMat); e.position.copy(m.position); g.add(e); }
                 return m;
             };
-            const box = (w, h, d, x, z, c, y0) => add(new THREE.BoxGeometry(w, h, d), c, x, (y0 || 0) + h / 2, z);
-            const tri = p => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.computeVertexNormals(); return geo; };
+            const boxGeo = (w, h, d) => {   // UVs in units of 6 m, so the textures tile at a real size
+                const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv, n = geo.attributes.normal;
+                for (let i = 0; i < uv.count; i++) {
+                    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), [a, b] = ax > 0.5 ? [d, h] : ay > 0.5 ? [w, d] : [w, h];
+                    uv.setXY(i, uv.getX(i) * a / 6, uv.getY(i) * b / 6);
+                }
+                return geo;
+            };
+            const box = (w, h, d, x, z, c, y0) => add(boxGeo(w, h, d), c, x, (y0 || 0) + h / 2, z);
+            const tri = p => {
+                const geo = new THREE.BufferGeometry(), u = [];
+                geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+                for (let i = 0; i < p.length; i += 3) u.push(p[i] / 4 + p[i + 2] / 4, p[i + 1] / 2 + p[i + 2] / 6);
+                geo.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+                geo.computeVertexNormals(); return geo;
+            };
             const hip = (w, d, rise, over = 0.6) => {   // hipped roof
                 w += 2 * over; d += 2 * over;
                 const hw = w / 2, hd = d / 2, r = Math.min(hw, hd), rl = hw - r, rd = hd - r;
@@ -8033,12 +8101,15 @@
                     hw, 0, hd, -hw, 0, hd, -hw, rise, 0, hw, 0, hd, -hw, rise, 0, hw, rise, 0,
                     -hw, 0, hd, -hw, 0, -hd, -hw, rise, 0, hw, 0, -hd, hw, 0, hd, hw, rise, 0]);
             };
-            return { add, box, hip, gable, mat };
+            // doors / windows (detailed look only): dark insets just in front of a facade
+            const dark = detail ? new THREE.MeshLambertMaterial({ color: 0x2b2420, side: THREE.DoubleSide }) : null;
+            const hole = (w, h, x, y, z, ry) => { if (!dark) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), dark); m.position.set(x, y, z); m.rotation.y = ry || 0; g.add(m); };
+            return { add, box, hip, gable, mat, hole };
         }
         // The main house: a portico villa with corner towers (Faber's conjectural plan, after Echternach /
         // Nennig). plinth: metres of stone base under it (the ground slopes); no bath wing (none found).
-        function buildVillaHouse(L, D, plinth) {
-            const g = new THREE.Group(), K = villaKit(g, 0.5), C = VILLA_COL, H = 6, y0 = plinth;
+        function buildVillaHouse(L, D, plinth, detail) {
+            const g = new THREE.Group(), K = villaKit(g, 0.5, detail), C = VILLA_COL, H = 6, y0 = plinth;
             K.box(L + 1, plinth, D + 9, 0, 3.5, C.stone);                                 // terrace under house and portico
             K.box(L, H, D, 0, 0, C.wall, y0); K.add(K.hip(L, D, 3.4, 0.7), C.roof, 0, y0 + H, 0);
             const RW = 8, RP = 5, RH = 7.5;                                               // corner towers
@@ -8047,18 +8118,60 @@
                 K.box(RW, RH, RP + 1, x, z, C.wall, y0); K.add(K.hip(RW, RP + 1, 3.0, 0.6), C.roof, x, y0 + RH, z);
             });
             const x0 = -(L / 2 - RW), x1 = L / 2 - RW, pz = D / 2 + RP - 0.8, n = 12;   // portico: columns + lean-to roof
-            for (let i = 0; i <= n; i++) K.add(new THREE.CylinderGeometry(0.28, 0.32, 4.6, 8), C.stone, x0 + (x1 - x0) * i / n, y0 + 2.3, pz);
+            for (let i = 0; i <= n; i++) K.add(new THREE.CylinderGeometry(0.28, 0.32, 4.6, detail ? 10 : 8), C.stone, x0 + (x1 - x0) * i / n, y0 + 2.3, pz);
             K.box(x1 - x0, 0.4, 3.8, 0, D / 2 + 1.6, C.wood, y0 + 4.6);
             const lean = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 0.8, 0.25, 4.4), K.mat(C.roof));
             lean.position.set(0, y0 + 5.6, D / 2 + 1.6); lean.rotation.x = Math.atan2(1.0, 4.4); g.add(lean);
             const stair = K.box(6, plinth, 2.5, 0, D / 2 + 9.2, C.stone);                // steps down to the court
             stair.scale.y = 0.6; stair.position.y = plinth * 0.3;
+            for (let i = -3; i <= 3; i++) K.hole(1.6, 2.6, i * 4.4, y0 + 1.3, D / 2 + 0.03);                 // doors behind the portico
+            for (let i = -5; i <= 5; i++) K.hole(0.9, 1.1, i * 4.0, y0 + 4.4, -D / 2 - 0.03, Math.PI);       // high windows at the back
+            [-1, 1].forEach(sg => { const x = sg * (L / 2 - 4); [4.8, 2.2].forEach(y => K.hole(1.0, 1.3, x, y0 + y, D / 2 + RP + 0.53)); });   // tower fronts
             return g;
         }
-        function buildVillaBarn(L, D, plinth) {
-            const g = new THREE.Group(), K = villaKit(g, 0.35), C = VILLA_COL;
+        function buildVillaBarn(L, D, plinth, detail) {
+            const g = new THREE.Group(), K = villaKit(g, 0.35, detail), C = VILLA_COL;
             K.box(L, plinth, D, 0, 0, C.stone); K.box(L, 4, D, 0, 0, C.wall, plinth); K.add(K.gable(L, D, 3, 0.5), C.roof, 0, plinth + 4, 0);
+            K.hole(3.2, 3.0, 0, plinth + 1.5, D / 2 + 0.03);                                            // a wide door on the yard side
+            [-1, 1].forEach(sg => K.hole(0.8, 0.8, sg * L / 4, plinth + 2.9, D / 2 + 0.03));
             return g;
+        }
+        // The cross-fade between the two looks: k = 0 ghost, 1 detailed. "At the villa": the camera looks
+        // at the house from close by (the tour's villa stop, a saved tour's spot there, or flying there
+        // yourself), or the villa's panel is open.
+        const villaLook = { k: 0, last: 0, ghost: [], detail: [] };
+        function villaLookWanted() {
+            if (!villaAnchor || !villaLook.detail.length) return false;
+            const pane = document.getElementById('inspector-pane'), body = document.getElementById('info-body');
+            if (!attract.on && pane && pane.classList.contains('has-selection') && body && body.firstElementChild && body.firstElementChild.classList.contains('villa-panel')) return true;
+            const mH = metersPerUnitH(), a = villaAnchor.pos, t = controls.target;
+            const near = Math.hypot(t.x - a.x, t.z - a.z) * mH < 90 + villaAnchor.lengthM / 2;
+            return near && camera.position.distanceTo(a) * mH < 900;
+        }
+        function updateVillaLook(now) {
+            if (!villaLook.detail.length) return;
+            const dt = Math.min(0.1, (now - (villaLook.last || now)) / 1000);
+            villaLook.last = now;
+            const target = villaLookWanted() ? 1 : 0;
+            if (villaLook.k !== target) {
+                villaLook.k = REDUCE_MOTION ? target : villaLook.k + (target - villaLook.k) * (1 - Math.exp(-dt * 3.5));
+                if (Math.abs(target - villaLook.k) < 0.01) villaLook.k = target;
+            }
+            const k = villaLook.k, apply = (objs, v, solid) => objs.forEach(o => {
+                o.visible = v > 0.001;
+                if (!o.visible) return;
+                o.traverse(c => {
+                    if (!c.material) return;
+                    const m = c.material;
+                    if (m.userData._baseOp == null) m.userData._baseOp = m.opacity;
+                    m.opacity = m.userData._baseOp * v;
+                    // the detailed look is opaque once it is fully in (unless a map-layer fade owns the flag right now)
+                    const tr = !solid || v < 0.999;
+                    if (m.userData._fadeTr == null && m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; }
+                });
+            });
+            apply(villaLook.ghost, 1 - k, false);
+            apply(villaLook.detail, k, true);
         }
         // "Faber 1988/2015" → a full reference line for the UI.
         function sourceCite(id) {
@@ -8085,7 +8198,7 @@
             if (F.length) h += `<div class="ip-row"><span class="ip-k">Found</span><span class="ip-v">${F.map(f => `${f.label}${f.loc ? ` <small>(${f.loc})</small>` : ''}`).join('<br>')}</span></div>`;
             if (v.reconstruction) h += `<div class="ip-note">Drawn: the found rooms solid; the house (portico with corner towers), outbuildings and the dashed enclosure are a <b>hypothetical reconstruction</b>, not excavated buildings.</div>`;
             if (v.source) h += `<div class="ip-row"><span class="ip-k">Source</span><span class="ip-v">${sourceCite(v.source)}</span></div>`;
-            body.innerHTML = h;
+            body.innerHTML = '<div class="villa-panel">' + h + '</div>';
             showInspector();
         }
         // Info panel for a visitor point of interest (data/poi.json).
@@ -11326,6 +11439,7 @@
                 updateQanatFade(now, params.showQanat);
                 if (tourEd.open && skyDome) skyDome.position.copy(camera.position);
             }
+            updateVillaLook(now);
             fadeApply(now);
             if (attract.on) renderAttractFrame(now); else renderer.render(scene, camera);
             fadeRestore();
