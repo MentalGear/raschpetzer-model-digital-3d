@@ -876,7 +876,9 @@
         #attract .at-caption.hidden { opacity: 0; transform: translateY(8px); }
         #attract .at-cap-kicker { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase;
             color: var(--at-gold); text-shadow: 0 1px 3px rgba(0,0,0,0.9), 0 0 14px rgba(0,0,0,0.6); }
-        #attract .at-cap-title { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.3rem, 2.6vw, 2.1rem); margin: 0.15em 0 0.25em; }
+        #attract .at-cap-title { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.3rem, 2.6vw, 2.1rem); margin: 0.15em 0 0.25em;
+            text-transform: capitalize; }
+        #attract .at-cap-title .tc-minor { text-transform: none; }   /* "and", "to", "the" … stay lower case (titleCaseHTML) */
         #attract .at-cap-text { font-size: clamp(0.9rem, 1.4vw, 1.1rem); line-height: 1.45; color: #e7e1d6; }
         #attract .at-cap-src { font-size: 0.78rem; line-height: 1.35; color: #b9b2a5; margin-top: 8px; font-style: italic; }
         #attract .at-cap-src:empty { display: none; }
@@ -1475,6 +1477,7 @@
                 <label class="check-row" id="row-research-status"><input type="checkbox" id="param-research-status"> Research&nbsp;status&nbsp;(explored&nbsp;vs&nbsp;unexplored,&nbsp;fig&nbsp;6-4)</label>
                 <label class="check-row" id="row-perched"><input type="checkbox" id="param-perched"> Perched&nbsp;water&nbsp;table&nbsp;+&nbsp;drawdown</label>
                 <label class="check-row"><input type="checkbox" id="param-villa" checked> Villa&nbsp;(inferred&nbsp;recipient)</label>
+                <label class="check-row" style="margin-left:22px" id="row-villa-water" title="Dashed: no such conduit has been found"><input type="checkbox" id="param-villa-water" checked> Assumed&nbsp;water&nbsp;line&nbsp;to&nbsp;the&nbsp;villa</label>
                 <label class="check-row"><input type="checkbox" id="param-xsec" checked> Qanat&nbsp;cross‑sections</label>
                 <label class="check-row" style="display:none"><input type="checkbox" id="param-flowanim"> Animate&nbsp;water&nbsp;flow</label>
             </div>
@@ -1865,6 +1868,7 @@
             year: 2025,                   // timeline OFF by default → present day (complete, as-known qanat)
             showOverflow: false,          // P-4 overflow / lateral (deviation) channel (optional)
             showVilla: true,              // inferred recipient villa marker (default on)
+            showVillaWater: true,         // an assumed water line from the qanat's outflow to the villa (dashed, labelled)
             showXsec: true,               // gallery cross-section hotspots along the qanat (fig 5-15)
             showGhostApron: true,         // faded low-res terrain apron west toward the inferred villa
             showHiresInset: false,        // higher-resolution LiDAR patch over the immediate qanat-shaft area
@@ -3817,11 +3821,13 @@ float bDots(vec2 q, float r0, float jit) {
             terrainFadeMats.push(regMat, idxMat);
             xsecClipMats.push(regMat, idxMat);   // qanat cross-section cutaway must clip these too, or they float over the exposed strata
 
-            // Height numbers ON the index lines (height indication), lettered into the ground
+            // Height numbers on the index lines (height indication): floating labels just above the line
             if (heightsMode && params.labelContours && !attract.on) {
                 Object.keys(hLabels).forEach(m => hLabels[m].forEach(p => {
                     if (!p || p.dist > halfW * 0.25) return;
-                    const t = createDrapedText(String(m), p.x, p.z, { h: 0.42, color: '#9c6233', italic: true, lift: 0.07 });
+                    const t = createTextSprite(m + ' m', COL.contourIndex, 20);
+                    t.scale.set(3.4, 0.85, 1);
+                    t.position.set(p.x, getTerrainHeight(p.x, p.z) + 0.25, p.z);
                     t.material.opacity = params.terrainOpacity; t.material.userData.baseOpacity = 1.0;
                     terrainFadeMats.push(t.material); xsecClipMats.push(t.material);
                     modelGroup.add(t);
@@ -4590,13 +4596,6 @@ float bDots(vec2 q, float r0, float jit) {
             const boardLook = params.qanatDetailed || params.geologyDetailed;   // chosen in the panel (the tour keeps its own labels)
             if (!params.labelPlaces) {
                 // place names off
-            } else if (isGeo && boardLook) {
-                // Board look: the names lettered into the ground, spaced out, as on the info board
-                const S = params.flipWE ? -1 : 1, zN = (xsecRouteZ || 0) - 5;
-                const put = (t, x, z, hh, col) => { const m = createDrapedText(t, x, z, { h: hh, color: col, italic: true, serif: true, spacing: 0.28 }); modelGroup.add(m); };
-                put(regionName('alzette'), -22 * S, zN - 1, 1.15, '#4a3f33');
-                put(regionName('petschend'), 12 * S, zN - 3, 1.25, '#3a3129');
-                put(regionName('haedchen'), 29 * S, zN - 6, 1.0, '#4a3f33');
             } else if (isGeo) {
                 const S = params.flipWE ? -1 : 1;   // real DEM: valley west, plateau east
                 placeLabel(regionName('alzette'),   -22 * S, 3.0, "#555555", 30);
@@ -4610,7 +4609,8 @@ float bDots(vec2 q, float r0, float jit) {
 
             if (params.labelPlaces && isGeo && boardLook && SSOT.site.villa) {
                 const S = params.flipWE ? -1 : 1, vx = -(halfW - 6.5) * S, vz = (xsecRouteZ || 0) + 2.2;
-                const m = createDrapedText(S > 0 ? '◀  to the Roman villa' : 'to the Roman villa  ▶', vx, vz, { h: 0.95, color: '#d01f7a', italic: true, weight: 600 });
+                const m = createTextSprite(S > 0 ? '◀  to the Roman villa' : 'to the Roman villa  ▶', '#d01f7a', 22);
+                m.scale.set(6.5, 1.2, 1); m.position.set(vx, getTerrainHeight(vx, vz) + 1.4, vz);
                 modelGroup.add(m);
             }
             // --- "Ghost" valley context: a faded, low-res terrain apron extending WEST from the
@@ -4794,6 +4794,22 @@ float bDots(vec2 q, float r0, float jit) {
                         new THREE.MeshBasicMaterial({ color: 0xb08d57, transparent: true, opacity: 0.45, depthTest: false }));
                     hit.position.set(vx, vy + 0.6, vz); hit.renderOrder = 9;
                     villaAnchor = null;
+                }
+                // The assumed water line: from the qanat's outflow (data/poi.json "spring") down to the
+                // house, dashed and labelled — nothing of such a conduit has been found.
+                const wFrom = villaWaterFrom();
+                if (params.showVillaWater && R && R.house && wFrom) {
+                    const a = geoAt(R.house.lat, R.house.lon), pts = [], N = 80;
+                    for (let i = 0; i <= N; i++) {
+                        const f = i / N, x = wFrom.x + (a.x - wFrom.x) * f, z = wFrom.z + (a.z - wFrom.z) * f;
+                        pts.push(new THREE.Vector3(x, getTerrainHeight(x, z) + 0.6 * yU, z));
+                    }
+                    const wl = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+                        new THREE.LineDashedMaterial({ color: 0x1f7fe0, dashSize: 7 / mH, gapSize: 5 / mH, transparent: true, opacity: 0.95 }));
+                    wl.computeLineDistances(); wl.renderOrder = 4; modelGroup.add(wl);
+                    const ws = createTextSprite('assumed water line', '#1f6fc4', 18);
+                    const mid = pts[Math.round(N * 0.45)];
+                    ws.scale.set(5.5, 1.0, 1); ws.position.set(mid.x, mid.y + 1.2, mid.z); modelGroup.add(ws);
                 }
                 hit.userData = Object.assign({ kind: 'villa' }, villa);   // clickable → inspector
                 modelGroup.add(hit); spotMeshes.push(hit);
@@ -5949,7 +5965,7 @@ float bDots(vec2 q, float r0, float jit) {
                 group.add(disc); spotMeshes.push(disc);
 
                 // poi.tourName: its name in the title tour (the tour says "Walfer"; the map keeps the official name)
-                const lbl = createTextSprite((attract.on && poi.tourName || poi.name) + (inside ? '' : ' (off‑map)'), poi.color || '#333', 22,
+                const lbl = createTextSprite(titleCase(attract.on && poi.tourName || poi.name) + (inside ? '' : ' (off‑map)'), poi.color || '#333', 22,
                     disc.userData);   // the name is as clickable as the circle
                 const li = lbl.material.map.image;
                 const LBL_H = 2.6;   // label sprite height: ~14 px text in screen mode at 1×
@@ -6404,41 +6420,19 @@ float bDots(vec2 q, float r0, float jit) {
         // tagged with it (e.g. a shaft's { name }) so the label text is as clickable as the
         // shaft itself; every other label keeps the default no-op raycast (decorative-only —
         // no natural inspector target, and it's not a zoom-target/rotation-centre candidate).
-        // Text lying ON the terrain (like a map's lettering): a strip draped over the ground, along
-        // `dir` (an angle in the ground plane, 0 = +x), always reading left-to-right from the south.
-        // h = letter height in scene units. Used for contour heights and the board look's place names.
-        function createDrapedText(text, x, z, opts = {}) {
-            const h = opts.h || 0.8, color = opts.color || '#6b4a2a', spacing = opts.spacing || 0;
-            const font = `${opts.italic ? 'italic ' : ''}${opts.weight || 500} 64px ${opts.serif ? 'Georgia, "Times New Roman", serif' : '-apple-system, "Segoe UI", sans-serif'}`;
-            const c = document.createElement('canvas'), ctx = c.getContext('2d');
-            ctx.font = font;
-            const chars = [...String(text)], ws = chars.map(ch => ctx.measureText(ch).width), sp = spacing * 64;
-            const tw = ws.reduce((a, b) => a + b, 0) + sp * Math.max(0, chars.length - 1);
-            c.width = Math.ceil(tw + 24); c.height = 88;
-            ctx.font = font; ctx.textBaseline = 'middle';
-            ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = opts.halo || 'rgba(250,244,232,0.85)'; ctx.fillStyle = color;
-            let cx = 12;
-            chars.forEach((ch, i) => { ctx.strokeText(ch, cx, 46); cx += ws[i] + sp; });
-            cx = 12;
-            chars.forEach((ch, i) => { ctx.fillText(ch, cx, 46); cx += ws[i] + sp; });
-            const tex = new THREE.CanvasTexture(c);
-            tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 8;
-            const W = h * c.width / c.height * 1.0, H = h * 88 / 64;
-            let dx = Math.cos(opts.dir || 0), dz = Math.sin(opts.dir || 0);
-            if (dx < -1e-6 || (Math.abs(dx) < 1e-6 && dz > 0)) { dx = -dx; dz = -dz; }   // read from the south (camera side)
-            const ux = dz, uz = -dx;                                                       // "up" of the letters: away from the reader
-            const nx = Math.max(2, Math.ceil(W / 0.35)), pos = [], uv = [], idx = [];
-            for (let j = 0; j <= 1; j++) for (let i = 0; i <= nx; i++) {
-                const u = (i / nx - 0.5) * W, v = (j - 0.5) * H, px = x + dx * u + ux * v, pz = z + dz * u + uz * v;
-                pos.push(px, getTerrainHeight(px, pz) + (opts.lift != null ? opts.lift : 0.05), pz); uv.push(i / nx, j);
-                if (i < nx && j < 1) { const a = i, b = i + nx + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
-            }
-            const g = new THREE.BufferGeometry();
-            g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-            const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-                polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-            m.renderOrder = 3; m.raycast = () => {};
-            return m;
+        // Proper title case: every word capitalised except short joining words (not first / last).
+        // Canvas labels need it in text (titleCase); the caption headline does it in CSS
+        // (text-transform: capitalize) with the joining words wrapped to opt out (titleCaseHTML).
+        const TC_MINOR = new Set(['a', 'an', 'the', 'and', 'or', 'but', 'nor', 'of', 'to', 'in', 'on', 'at', 'by', 'for', 'from', 'with', 'as', 'via', 'into', 'over']);
+        function titleCase(str) {
+            const w = String(str).split(' ');
+            return w.map((t, i) => (i > 0 && i < w.length - 1 && TC_MINOR.has(t.toLowerCase())) ? t.toLowerCase()
+                : t.charAt(0).toUpperCase() + t.slice(1)).join(' ');
+        }
+        function titleCaseHTML(str) {
+            const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            const w = String(str).split(' ');
+            return w.map((t, i) => (i > 0 && i < w.length - 1 && TC_MINOR.has(t.toLowerCase())) ? `<span class="tc-minor">${esc(t.toLowerCase())}</span>` : esc(t)).join(' ');
         }
         function createTextSprite(text, colorStr = '#111', size = 24, pickTarget = null) {
             const canvas = document.createElement('canvas');
@@ -6659,7 +6653,7 @@ float bDots(vec2 q, float r0, float jit) {
                 rebuildFaded();
             });
             // Board look, height indication and labels: each a model rebuild (faded)
-            [['param-contour-heights', 'contourHeights'], ['param-label-shafts', 'labelShafts'], ['param-label-depths', 'labelDepths'],
+            [['param-villa-water', 'showVillaWater'], ['param-contour-heights', 'contourHeights'], ['param-label-shafts', 'labelShafts'], ['param-label-depths', 'labelDepths'],
              ['param-label-places', 'labelPlaces'], ['param-label-contours', 'labelContours'],
              ['param-geology-detailed', 'geologyDetailed'], ['param-qanat-detailed', 'qanatDetailed']].forEach(([id, key]) => {
                 document.getElementById(id).addEventListener('change', e => {
@@ -7184,7 +7178,7 @@ float bDots(vec2 q, float r0, float jit) {
                 'param-terrain-opacity': 1.0, 'param-surround': 1.0,
                 'param-front-margin': 1, 'param-front-margin-symmetric': false,
                 'param-clip-centerline': 'p3p9', 'param-detailed-gallery': false,
-                'param-geology-detailed': false, 'param-qanat-detailed': false, 'param-contour-heights': false,
+                'param-villa-water': true, 'param-geology-detailed': false, 'param-qanat-detailed': false, 'param-contour-heights': false,
                 'param-label-shafts': true, 'param-label-depths': false, 'param-label-places': true, 'param-label-contours': true,
                 'param-vexag': 1.0
             };
@@ -7220,6 +7214,7 @@ float bDots(vec2 q, float r0, float jit) {
                 'param-front-margin': v => { params.frontMarginM = v; },
                 'param-front-margin-symmetric': v => { params.frontMarginSymmetric = v; },
                 'param-detailed-gallery': v => { params.detailedGallery = v; },
+                'param-villa-water': v => { params.showVillaWater = v; },
                 'param-geology-detailed': v => { params.geologyDetailed = v; },
                 'param-qanat-detailed': v => { params.qanatDetailed = v; },
                 'param-contour-heights': v => { params.contourHeights = v; },
@@ -7296,6 +7291,7 @@ float bDots(vec2 q, float r0, float jit) {
                 'param-front-margin': () => params.frontMarginM,
                 'param-front-margin-symmetric': () => params.frontMarginSymmetric,
                 'param-detailed-gallery': () => params.detailedGallery,
+                'param-villa-water': () => params.showVillaWater,
                 'param-geology-detailed': () => params.geologyDetailed,
                 'param-qanat-detailed': () => params.qanatDetailed,
                 'param-contour-heights': () => params.contourHeights,
@@ -8356,6 +8352,11 @@ float bDots(vec2 q, float r0, float jit) {
         // of it is excavated); at the villa a detailed one (solid, plaster / tile / stone, doors and
         // windows). updateVillaLook() cross-fades them as the camera arrives at / leaves the villa.
         let villaAnchor = null;   // where the villa's house stands (scene), for the tour's villa stop
+        // Where an assumed water line to the villa would start: the qanat's outflow (data/poi.json "spring").
+        function villaWaterFrom() {
+            const sp = ((SSOT.poi && SSOT.poi.pois) || []).find(p => p.id === 'spring');
+            return sp && sp.geo && geodata.ready ? geoToScene(sp.geo.lat, sp.geo.lon) : null;
+        }
         const VILLA_COL = { wall: 0xe6dccb, roof: 0xb5502f, stone: 0xa89f91, wood: 0x8a6a45, edge: 0x5a4328, find: 0x7a2e1a };
         // Small canvas textures, drawn once (seeded, so they are the same every load); tiled per 6 m.
         let _villaTex = null;
@@ -9695,10 +9696,14 @@ float bDots(vec2 q, float r0, float jit) {
                 const V = SSOT.site.villa;
                 if (!villaAnchor || !params.showVilla || !V) return;
                 const mH = metersPerUnitH(), az = params.flipWE ? 115 : 245;   // from the west-south-west: its front
-                shots.push({ target: villaAnchor.pos.clone(), dist: 280 / mH, el: 32, az, spin: 1.2, dur: 11, villa: true,
+                // Wide and slow: the villa in front, the hill with the qanat behind it, and the assumed water line between
+                const t = villaAnchor.pos.clone(), w = villaWaterFrom();
+                if (w && params.showVillaWater) { const dx = w.x - t.x, dz = w.z - t.z, L = Math.hypot(dx, dz) || 1, k = Math.min(L * 0.3, 90 / mH) / L; t.x += dx * k; t.z += dz * k; }
+                shots.push({ target: t, dist: 820 / mH, el: 36, az, spin: 0.45, dur: 17, villa: true,
                     kicker: 'Hypothesis · Roman villa', title: 'A Roman estate below the hill',
                     text: 'Roof tiles, mortared walls, a mosaic and a fire-blackened column keep turning up in the fields between Heisdorf and Helmsange. ' +
-                        'The red marks are the rooms that were found; the buildings are a reconstruction. Did the Raschpëtzer supply this villa? Not yet proven.',
+                        'The red marks are the rooms that were found; the buildings are a reconstruction.' +
+                        (params.showVillaWater && w ? ' The dashed blue line is an assumed water line from the qanat.' : '') + ' Did the Raschpëtzer supply this villa? Not yet proven.',
                     source: sourceCite(V.source) });
             }
             // 4. Fly-by of the points of interest.
@@ -9802,7 +9807,7 @@ float bDots(vec2 q, float r0, float jit) {
             setTimeout(() => {
                 if (!attract.on) return;
                 document.getElementById('at-cap-kicker').textContent = shot.kicker || '';
-                document.getElementById('at-cap-title').textContent = shot.title || '';
+                document.getElementById('at-cap-title').innerHTML = titleCaseHTML(shot.title || '');
                 document.getElementById('at-cap-text').textContent = shot.text || '';
                 document.getElementById('at-cap-src').textContent = shot.source ? 'Source: ' + shot.source : '';
                 const im = document.getElementById('at-cap-img'), cr = document.getElementById('at-cap-credit');
@@ -10352,7 +10357,7 @@ float bDots(vec2 q, float r0, float jit) {
             'showSteps', 'showResearchStatus', 'showPerched', 'showVilla', 'showXsec', 'showSides', 'showGhostApron', 'showBuildings',
             'buildingsSeeThrough', 'otherBuildings', 'contextEdgeFade', 'showHiresInset', 'hiresInsetTint', 'terrainCullBack',
             'frontMarginM', 'frontMarginSymmetric', 'clipCenterline', 'terrainOpacity', 'surround', 'vExag',
-            'geologyDetailed', 'qanatDetailed', 'contourHeights', 'labelShafts', 'labelDepths', 'labelPlaces', 'labelContours'];
+            'showVillaWater', 'geologyDetailed', 'qanatDetailed', 'contourHeights', 'labelShafts', 'labelDepths', 'labelPlaces', 'labelContours'];
         // Applied without rebuilding the model (per frame, or by their own appliers).
         const SCENE_LIVE_KEYS = new Set(['poiScale', 'poiScreenSize', 'poiDeclutter', 'mountainName', 'showWalkTown', 'showWalkParking',
             'showQanat', 'xrayUnderground', 'xrayOpacity', 'undergroundOpacity', 'buildingsSeeThrough', 'otherBuildings', 'contextEdgeFade',
@@ -10370,7 +10375,7 @@ float bDots(vec2 q, float r0, float jit) {
             hiresInsetTint: 'param-hires-inset-tint', terrainCullBack: 'param-terrain-cullback', frontMarginM: 'param-front-margin',
             frontMarginSymmetric: 'param-front-margin-symmetric', clipCenterline: 'param-clip-centerline',
             terrainOpacity: 'param-terrain-opacity', surround: 'param-surround', vExag: 'param-vexag',
-            geologyDetailed: 'param-geology-detailed', qanatDetailed: 'param-qanat-detailed', contourHeights: 'param-contour-heights',
+            showVillaWater: 'param-villa-water', geologyDetailed: 'param-geology-detailed', qanatDetailed: 'param-qanat-detailed', contourHeights: 'param-contour-heights',
             labelShafts: 'param-label-shafts', labelDepths: 'param-label-depths', labelPlaces: 'param-label-places', labelContours: 'param-label-contours' };
         const TOUR_REVEALS = [['none', 'Nothing cut away'], ['cut', 'Trench along the qanat'], ['slice', 'Slice through the landscape'], ['split', 'Split screen (surface | beneath)']];
         // The QR codes the tour shows (the built-in overview and any saved stop with "QR codes" on).
