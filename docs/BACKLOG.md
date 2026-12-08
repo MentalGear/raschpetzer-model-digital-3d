@@ -369,6 +369,10 @@ For the physical display in front of Maison Dufaing (title-screen tour, `attract
     list, `attract.dotMap`). Before, arrows stepped whole shots (skipping the stations inside the
     town flight; a saved tour, which is one shot, restarted) and glided from the paused tour
     pose instead of the visitor's camera.
+  - *Caption rule DONE 2026-12-08:* the caption that came on last stays until the next one;
+    the tour never falls back to the shot's opening caption (the town flight showed "town
+    centre" again while resting at the site after the foot-path text). Only a saved tour's
+    stop with "keep the caption" off ends early. Tour texts say "Walfer", not "Walferdange".
   - *Qanat fade DONE 2026-12-08:* "Show the qanat" (panel, or a saved tour spot) fades the
     subsurface in/out over ~0.6 s (`updateQanatFade`, opacity × k) instead of popping; the
     built-in reveal still hides it at once when the trench closes (x-ray would show through).
