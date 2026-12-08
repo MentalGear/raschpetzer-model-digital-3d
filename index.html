@@ -10861,7 +10861,28 @@
             setAttractCaption(shot);
             lastInteraction = performance.now();
         }
-        function attractJump(step) { attractGoto(Math.max(0, attract.idx) + step); }
+        // ← / → : the previous / next DOT, exactly as clicking it (a dot is a shot or a station inside one).
+        function attractGotoDot(j) {
+            const map = attract.dotMap;
+            if (!map || !map.length) return attractGoto(Math.max(0, attract.idx) + (j < 0 ? -1 : 1));
+            const m = map[((j % map.length) + map.length) % map.length];
+            attractGoto(m.shot, m.secs);
+        }
+        function attractDotAt(secs) {   // the current dot (as updateAttractDots marks it)
+            const map = attract.dotMap || [];
+            let cur = -1;
+            for (let j = 0; j < map.length; j++) if (map[j].shot === attract.idx && secs >= map[j].secs - 1e-6) cur = j;
+            return cur;
+        }
+        function attractJump(step) {
+            const secs = ((attract.manual ? attract.pausedAt : performance.now()) - attract.shotStart) / 1000;
+            let cur = attractDotAt(secs);   // from the clock, so quick repeated presses keep stepping
+            if (cur < 0) {   // before the shot's first dot: its next / previous dot
+                const first = (attract.dotMap || []).findIndex(m => m.shot === attract.idx);
+                cur = first < 0 ? -1 : first - (step > 0 ? 1 : 0);
+            }
+            attractGotoDot(cur + step);
+        }
         // Station dots: one per tour shot, plus one per named station INSIDE a shot (a key with
         // `station` in the camera path, e.g. the sports complex in the town flight). The current
         // one shows its progress; tap / click any to jump there (a tooltip names it).
@@ -10881,8 +10902,7 @@
         function updateAttractDots(secs) {
             const map = attract.dotMap, dots = document.getElementById('at-dots');
             if (!map || !dots) return;
-            let cur = -1;
-            for (let j = 0; j < map.length; j++) if (map[j].shot === attract.idx && secs >= map[j].secs - 1e-6) cur = j;
+            const cur = attractDotAt(secs);
             if (cur !== attract.dotCur) {
                 attract.dotCur = cur;
                 [...dots.children].forEach((d, j) => d.classList.toggle('on', j === cur));
@@ -10924,7 +10944,7 @@
                     // ← / → : previous / next station — tour shot, or (exploring) point of interest.
                     ev.preventDefault(); ev.stopPropagation();
                     const step = ev.key === 'ArrowRight' ? 1 : -1;
-                    if (attract.on) { attractResume(); attractJump(step); } else stepPoi(step);
+                    if (attract.on) attractJump(step); else stepPoi(step);   // attractGoto resumes from the visitor's camera itself
                     return;
                 }
                 if (!attract.on) return;
@@ -10959,7 +10979,7 @@
             document.getElementById('at-dots').addEventListener('click', ev => {
                 const b = ev.target.closest && ev.target.closest('.at-dot');
                 const m = b && attract.dotMap && attract.dotMap[+b.dataset.i];
-                if (m && attract.on) attractGoto(m.shot, m.secs);
+                if (b && attract.on) attractGotoDot(+b.dataset.i);
             });
             const btn = document.getElementById('btn-attract');
             if (btn) btn.addEventListener('click', () => setTimeout(startAttract, 0));
