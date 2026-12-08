@@ -2658,17 +2658,31 @@
         // structures float on top of everything and can read as cluttered at full opacity, so
         // that view gets its own (lower-default) slider, separate from the opacity you'd want
         // for the occluded (x-ray off) view.
+        // The qanat (shafts, gallery, water) fades in and out instead of popping: k eases towards
+        // "shown" (0..1) every frame, and multiplies every subsurface material's opacity.
+        const qanatFade = { k: 1, last: 0 };
+        // outFast: hide at once (the title tour's reveal: the x-ray qanat must not linger over closed ground).
+        function updateQanatFade(now, want, outFast) {
+            const dt = Math.min(0.1, (now - (qanatFade.last || now)) / 1000);
+            qanatFade.last = now;
+            const target = want ? 1 : 0;
+            if (qanatFade.k !== target) {
+                qanatFade.k = REDUCE_MOTION || (outFast && !want) ? target : qanatFade.k + (target - qanatFade.k) * (1 - Math.exp(-dt * 6));
+                if (Math.abs(target - qanatFade.k) < 0.01) qanatFade.k = target;
+                applyEffectiveSubsurfaceOpacity();
+            }
+            if (subsurfaceGroup) subsurfaceGroup.visible = qanatFade.k > 0.001;
+        }
         function applyEffectiveSubsurfaceOpacity() {
             if (!subsurfaceGroup) return;
-            const v = params.xrayUnderground ? params.xrayOpacity : params.undergroundOpacity;
+            const v = (params.xrayUnderground ? params.xrayOpacity : params.undergroundOpacity) * qanatFade.k;
             subsurfaceGroup.traverse(o => {
                 if (!o.material) return;
                 const mats = Array.isArray(o.material) ? o.material : [o.material];
                 mats.forEach(m => {
                     if (m.userData._baseOp == null) m.userData._baseOp = (m.opacity != null ? m.opacity : 1);
                     m.opacity = m.userData._baseOp * v;
-                    m.transparent = true;
-                    m.needsUpdate = true;
+                    if (!m.transparent) { m.transparent = true; m.needsUpdate = true; }
                 });
             });
         }
@@ -9343,7 +9357,8 @@
                 updateTourCut(r, rmode);
                 setAttractPass('surface');
                 // from afar only the site label marks the place (no outline) — unless a saved tour's spot shows the qanat
-                if (subsurfaceGroup) subsurfaceGroup.visible = r > 0.02 || (!!shot.userTour && params.showQanat);
+                const keepQ = !!shot.userTour && params.showQanat;
+                updateQanatFade(now, r > 0.02 || keepQ, !keepQ);
                 renderer.render(scene, camera);
                 return;
             }
@@ -11071,7 +11086,7 @@
             updateBuildingFade();      // buildings between the camera and its target dissolve
             updateEdgeFade();          // the town context fades into the background at its border
             if (!attract.on) {
-                if (subsurfaceGroup) subsurfaceGroup.visible = params.showQanat;
+                updateQanatFade(now, params.showQanat);
                 if (tourEd.open && skyDome) skyDome.position.copy(camera.position);
             }
             if (attract.on) renderAttractFrame(now); else renderer.render(scene, camera);
