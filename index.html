@@ -1648,7 +1648,7 @@
     <!-- Title screen / kiosk attract mode (see startAttract): title top-right over a corner
          gradient, per-shot caption bottom-left, "touch to explore" prompt. -->
     <div id="loading" role="status" aria-live="polite">
-        <div class="ld-kicker">Walferdange · Luxembourg</div>
+        <div class="ld-kicker">Walfer · Luxembourg</div>
         <h1>RASCHPËTZER</h1>
         <div class="ld-bar"><i id="ld-fill"></i></div>
         <div class="ld-msg" id="ld-msg">Loading the landscape…</div>
@@ -1656,7 +1656,7 @@
     <div id="attract" aria-live="polite">
         <div class="at-scrim"></div>
         <div class="at-title">
-            <div class="at-kicker">Walferdange · Luxembourg</div>
+            <div class="at-kicker">Walfer · Luxembourg</div>
             <h1>RASCHPËTZER</h1>
             <div class="at-sub">Ancient Roman waterway</div>
             <div class="at-subsub" id="at-subsub">Still carrying water after nearly 1,900 years</div>
@@ -8999,7 +8999,7 @@
                 // Start LOW and CLOSE (55 m behind the kiosk, 12 m up: the square, the façades and the
                 // kiosk marker ahead, the hill beyond), then rise and pull back as the flight goes on.
                 const pts = [behind(h, 55, 12), behind(h, 190, 47)];
-                const caps = [{ at: 0, kicker: 'You are here', title: 'Walferdange town centre', text: hd.caption || '',
+                const caps = [{ at: 0, kicker: 'You are here', title: 'Walfer town centre', text: hd.caption || '',
                     image: hd.tourPhoto, imageCredit: hd.tourPhotoCredit, imagePlaceholder: hd.tourPhotoPlaceholder }];
                 const lms = poiGroups.filter(pg => pg.landmark && pg.disc.userData.tour);
                 // Then drifting BACK (still facing the hill) over the town hall and sideways over the
@@ -9063,7 +9063,7 @@
             shots.push({ target: mid, dist: 250, el: 74, az: 8, spin: 1.2, dur: 14, overview: true,
                 qr: TOUR_QR,
                 kicker: 'Overview', title: 'Town, valley and plateau',
-                text: 'Walferdange lies in the Alzette valley; the Raschpëtzer runs under the wooded Pëtschend plateau to the north-east.' });
+                text: 'Walfer lies in the Alzette valley; the Raschpëtzer runs under the wooded Pëtschend plateau to the north-east.' });
             return shots;
         }
         // Great-circle-ish distance (m) and 8-point compass word from geo a to geo b.
@@ -9100,26 +9100,30 @@
             }
             return { pos: orbitPose(target, dist, el, az + shot.spin * secs), target };
         }
-        // THE caption of a shot at `secs` (built-in and saved tours, playback and "Copy" alike):
-        // a station's own caption while it is on, else the shot's (timed) caption. key changes
-        // exactly when the caption does.
+        // THE caption of a shot at `secs` (built-in and saved tours, playback and "Copy" alike).
+        // One rule: the caption that came on LAST is shown, and it stays until the next one comes
+        // on; the tour never falls back to an earlier caption (the shot's opening one). Only a
+        // saved tour's stop can end its caption early (its "keep the caption" option off: its
+        // `until`). key changes exactly when the caption does; `live` = the station is in its
+        // hold (its point of interest is the active one).
         function attractCaptionAt(shot, secs) {
-            let ci = 0;
-            if (shot.caps) {   // captions that change during the shot (the app's own town flight)
+            let ci = 0, cAt = 0;
+            if (shot.caps) {   // captions that change during the shot (the app's own town flight), at eased progress c.at
                 const k = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, secs / shot.dur));
-                shot.caps.forEach((c, i) => { if (k >= c.at) ci = i; });
+                shot.caps.forEach((c, i) => { if (k >= c.at) { ci = i; cAt = shot.dur * Math.acos(1 - 2 * c.at) / Math.PI; } });
             }
-            let si = -1;   // overlapping stations: the one that came on last (as its dot shows)
-            (shot.stations || []).forEach((x, i) => { if (secs >= x.at && secs < x.until && (si < 0 || x.at >= shot.stations[si].at)) si = i; });
-            const st = si >= 0 ? shot.stations[si] : null;
-            if (st && st.cap) return { key: 's' + si, cap: st.cap, st };   // a stop with its own text and photo
-            if (shot.userTour) return { key: 's' + si, cap: {}, st };       // a saved tour between captions: none
-            if (st) {   // a named point the town flight passes: its point of interest's caption
-                const pg = st.poiId && poiGroups.find(p => p.disc.userData.id === st.poiId), d = pg ? pg.disc.userData : {};
-                return { key: 's' + si, st, cap: Object.assign({}, shot, { kicker: 'Walferdange', title: st.label, text: d.caption || '',
-                    image: d.tourPhoto, imageCredit: d.tourPhotoCredit, imagePlaceholder: d.tourPhotoPlaceholder }) };
-            }
-            return { key: 'c' + ci, cap: shot.caps ? Object.assign({}, shot, shot.caps[ci]) : shot, st: null };
+            let si = -1;   // the station that came on last (overlapping ones: the newest, as its dot shows)
+            (shot.stations || []).forEach((x, i) => {
+                if (secs >= x.at && (!shot.userTour || secs < x.until) && (si < 0 || x.at >= shot.stations[si].at)) si = i;
+            });
+            const st = si >= 0 ? shot.stations[si] : null, live = !!st && secs < st.until;
+            if (shot.userTour) return { key: 's' + si, cap: st ? st.cap || {} : {}, st, live };   // between captions: none
+            if (!st || cAt > st.at) return { key: 'c' + ci, cap: shot.caps ? Object.assign({}, shot, shot.caps[ci]) : shot, st: null, live: false };
+            if (st.cap) return { key: 's' + si, cap: st.cap, st, live };   // a stop with its own text (the foot path)
+            // a named point the town flight passes: its point of interest's caption
+            const pg = st.poiId && poiGroups.find(p => p.disc.userData.id === st.poiId), d = pg ? pg.disc.userData : {};
+            return { key: 's' + si, st, live, cap: Object.assign({}, shot, { kicker: 'Walfer', title: st.label, text: d.caption || '',
+                image: d.tourPhoto, imageCredit: d.tourPhotoCredit, imagePlaceholder: d.tourPhotoPlaceholder }) };
         }
         function setAttractCaption(shot) {
             const cap = document.querySelector('#attract .at-caption');
@@ -9302,7 +9306,7 @@
             if (shot.userTour) userTourStep(shot, secs);   // a saved tour: each spot brings its own scene
             const cc = attractCaptionAt(shot, secs);
             // enlarge the POI we're flying past (a station's, during its hold)
-            attract.activePoi = cc.st && cc.st.poiId ? cc.st.poiId : (shot.poiId || null);
+            attract.activePoi = cc.live && cc.st.poiId ? cc.st.poiId : (shot.poiId || null);
             if (cc.key !== attract.capKey) { attract.capKey = cc.key; setAttractCaption(cc.cap); }
             const p = attractPose(shot, secs);
             const k = ATTRACT_TRANSITION_S ? Math.min(1, (now - (attract.blendStart || attract.shotStart)) / 1000 / ATTRACT_TRANSITION_S) : 1;
@@ -10191,7 +10195,7 @@
                 `<div class="te-seg" role="group" aria-label="Spot type"><button type="button" data-a="stop" class="${stop ? 'on' : ''}" aria-pressed="${stop}"${dis} title="Gets a dot, a caption and a photo on the title screen">Tour stop</button>` +
                 `<button type="button" data-a="fly" class="${stop ? '' : 'on'}" aria-pressed="${!stop}"${dis} title="The camera only passes over this point">Fly-over only</button></div>` +
                 (stop ? sec('Caption',
-                    f('Small heading', 'ti-kicker', `<input type="text" id="ti-kicker" data-f="kicker" value="${teEsc(s.kicker)}" placeholder="e.g. Walferdange"${dis}>`) +
+                    f('Small heading', 'ti-kicker', `<input type="text" id="ti-kicker" data-f="kicker" value="${teEsc(s.kicker)}" placeholder="e.g. Walfer"${dis}>`) +
                     f('Title', 'ti-title', `<input type="text" id="ti-title" data-f="title" value="${teEsc(s.title)}" placeholder="Title on the title screen"${dis}>`) +
                     f('Text', 'ti-text', `<textarea id="ti-text" data-f="text" rows="3"${dis}>${teEsc(s.text)}</textarea>`) +
                     `<div class="ti-f"><span class="te-lbl">Photo</span><div class="ti-photo" style="margin-top:4px">${img ? `<img src="${teEsc(img)}" alt="Photo of this stop">` : '<img alt="">'}<div style="flex:1;display:flex;flex-direction:column;gap:5px">` +
