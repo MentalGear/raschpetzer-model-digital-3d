@@ -4642,7 +4642,7 @@ float bDots(vec2 q, float r0, float jit) {
                     ol.renderOrder = 6; subsurfaceGroup.add(ol);
                     if (params.labelPlaces) {
                         const vl = createTextSprite('visitor gallery', '#c2307e', 18);
-                        vl.scale.set(5, 0.95, 1); vl.position.set(b.x, b.y - 0.9, b.z); vl.material.depthTest = false;
+                        vl.scale.set(3.8, 0.72, 1); vl.position.set(b.x, b.y - 1.9, b.z);   // below the P-7A name/depth row, clear of it vl.material.depthTest = false;
                         subsurfaceGroup.add(vl);   // underground: shown and faded with the qanat
                     }
                 }
@@ -4950,7 +4950,9 @@ float bDots(vec2 q, float r0, float jit) {
                 // The assumed water line: from the qanat's outflow (data/poi.json "spring") down to the
                 // house, dashed and labelled — nothing of such a conduit has been found.
                 const wFrom = villaWaterFrom();
-                if (params.showVillaWater && R && R.house && wFrom) {
+                // Not in the panel's board look: there the pink "to the Roman villa" arrow stands in for it, and
+                // the dashed line and its label would cross the P-7A labels (the tour's villa stop keeps it).
+                if (params.showVillaWater && R && R.house && wFrom && !(boardLook && !tourLook())) {
                     const a = geoAt(R.house.lat, R.house.lon), pts = [], N = 80;
                     for (let i = 0; i <= N; i++) {
                         const f = i / N, x = wFrom.x + (a.x - wFrom.x) * f, z = wFrom.z + (a.z - wFrom.z) * f;
