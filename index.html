@@ -2734,6 +2734,7 @@
         // The qanat (shafts, gallery, water) fades in and out instead of popping: k eases towards
         // "shown" (0..1) every frame, and multiplies every subsurface material's opacity.
         const qanatFade = { k: 1, last: 0 };
+        const boardCollars = [];   // the board look's shaft-head collars: surface meshes that fade with the qanat
         // --- Map layers fade instead of popping -------------------------------------------------------
         // A panel toggle that rebuilds the model goes through rebuildFaded(): the old model is kept for a
         // moment; what is new fades in, what is gone fades out, what is unchanged swaps at once. The
@@ -2840,6 +2841,13 @@
                         : m.userData.boardInk ? Math.min(1, v * 2) * qanatFade.k : v);
                     if (!m.transparent) { m.transparent = true; m.needsUpdate = true; }
                 });
+            });
+            // the board look's collars sit on the surface, outside the group: the same fade, so they never pop
+            boardCollars.forEach(o => {
+                const m = o.material;
+                if (m.userData._collarOp == null) m.userData._collarOp = m.opacity;
+                m.opacity = m.userData._collarOp * Math.min(1, v * 2) * qanatFade.k;
+                o.visible = qanatFade.k > 0.001;
             });
         }
         function applyUndergroundOpacity(v) {
@@ -3966,6 +3974,7 @@ float bDots(vec2 q, float r0, float jit) {
             //  ground surface minus gallery floor, so the deepest shafts fall under the
             //  plateau (~36 m). This is now the only layout.
             shaftMeshes.length = 0;
+            shaftCovers.list = []; shaftCovers.stubMat = null; boardCollars.length = 0;
             // Honesty encoding: a shaft whose DEPTH is documented (P5, P3, P1, P-4, P-7A,
             // P-5A) is drawn solid; one whose depth is only inferred from the gallery model
             // is drawn translucent. (Plan POSITIONS are schematic for all — see the caption.)
@@ -4004,6 +4013,7 @@ float bDots(vec2 q, float r0, float jit) {
                 : new THREE.MeshBasicMaterial({
                     color: col, depthTest: dt, depthWrite: false, transparent: true, opacity: op });
             const capSolidMat = mkShaftMat(1.0);          // above-ground cap: always x-ray
+            if (!QD) shaftCovers.stubMat = capSolidMat;   // gives way to the real covers up close (updateShaftCovers)
             const belowFaintMat = mkShaftMat(0.4, ugDT);  // below-ground body: respects the toggle
             const ghostFillMat = mkShaftMat(0.16, false, COL_SHAFT_INFERRED);        // inferred cap ghost fill (x-ray)
             const ghostFillFaintMat = mkShaftMat(0.08, ugDT, COL_SHAFT_INFERRED);    // inferred below-ground ghost fill
@@ -4195,6 +4205,7 @@ float bDots(vec2 q, float r0, float jit) {
                             const cm = add(bsPrism([[x - hw * 1.2, bot], [x + hw * 1.2, bot], [x + hw * 1.2, bot + T * 1.6], [x - hw * 1.2, bot + T * 1.6]],
                                 zAt, bsFill(BS.ink, 0, false, postulated ? 0.55 : 1)), roF + 3);
                             cm.userData = ud; shaftMeshes.push(cm);
+                            boardCollars.push(cm);   // on the surface (modelGroup), but fades with the qanat (applyEffectiveSubsurfaceOpacity)
                             return;
                         } else {
                             const gTop = bot + BS.HG;
@@ -4239,6 +4250,10 @@ float bDots(vec2 q, float r0, float jit) {
                 // ALWAYS built now; the "Underground x-ray" toggle only sets whether the body
                 // is drawn atop the terrain (x-ray) or occluded by it (see ugDT above).
                 addSeg(CAP, sy + CAP / 2, 'cap');
+                // The real shaft head up close: its concrete ring and metal lid, on the ground at true size
+                // (surfaceCase shafts only; not in the panel's board look, which keeps its flat collars — the
+                // tour's section drawing is underground, so the tour shows the covers on its surface).
+                if (hasSurfaceCase && !RS_SHAFTS && (tourLook() || !(params.qanatDetailed || params.geologyDetailed))) addShaftCover(p.x, p.z);
                 // Research status: P-1/P4 carry a real explored (black) depth at the TOP of an
                 // otherwise-unexplored (grey) body — see shaftCollarDepthM (an inferred, low/
                 // medium-confidence estimate, not a documented measurement; pd-fig-6-4-status).
@@ -6335,7 +6350,11 @@ float bDots(vec2 q, float r0, float jit) {
             // camera came close enough for the detailed markers).
             const onScreen = !(v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1);
             const op = !onScreen ? 0 : attract.on ? 1 : siteFar;
-            const sx = (v.x + 1) / 2 * R.width, sy = (1 - v.y) / 2 * R.height;
+            let sx = (v.x + 1) / 2 * R.width, sy = (1 - v.y) / 2 * R.height;
+            if (attract.on) {   // the tour: keep the whole pill on screen near the frame's edge
+                const lw = siteLbl.offsetWidth || 150, lh = siteLbl.offsetHeight || 34;
+                sx = Math.min(R.width - lw / 2 - 8, Math.max(lw / 2 + 8, sx)); sy = Math.max(lh * 1.2 + 8, sy);
+            }
             // never print the label over the big title block, the caption card or the photo
             let covered = false;
             if (attract.on) {
@@ -6347,7 +6366,7 @@ float bDots(vec2 q, float r0, float jit) {
             const goal = covered ? 0 : op * (attract.on && attract.loading ? 0 : 1);
             siteLbl._op = attract.on && siteLbl._op != null ? siteLbl._op + (goal - siteLbl._op) * 0.15 : goal;   // ease (no pop as it slides under a card)
             siteLbl.style.opacity = siteLbl._op < 0.01 ? 0 : siteLbl._op;
-            siteLbl.style.transform = `translate(${(v.x + 1) / 2 * R.width}px, ${(1 - v.y) / 2 * R.height}px) translate(-50%, -120%)`;
+            siteLbl.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -120%)`;
         }
 
         // --- The way to the site: from the town along Rue Jean Mercatoris --------------------------
@@ -7583,7 +7602,7 @@ float bDots(vec2 q, float r0, float jit) {
                 const yearSl = document.getElementById('param-year');
                 if (yearSl) yearSl.value = Math.round(tlT * 1000);
                 updateTimelineReadout();
-                buildParametricModel();
+                rebuildFaded();   // the board look ⇄ the standard look (and every other layer) cross-fade instead of popping
                 updateZoomClamp();
                 preset.cam();
                 scheduleParamsURLWrite();   // el.value/el.checked set programmatically above, no input/change event fires
@@ -8578,6 +8597,53 @@ float bDots(vec2 q, float r0, float jit) {
             const g = new THREE.BufferGeometry();
             g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
             return g;
+        }
+        // --- Shaft-top covers: what you see on the plateau today ---------------------------------
+        // Every shaft with a present-day surface case (data/shafts.json surfaceCase: the excavated ones)
+        // gets its real head: a concrete ring ~1.45 m across standing ~0.35 m out of the ground, closed by a
+        // dark green metal lid. True size (vertical exaggeration respected), so they only read up close:
+        // they fade in by the view's metres per pixel at the nearest cover, and the schematic x-ray stub
+        // caps of those shafts give way to them. Normal look only (the board look has its flat collars).
+        const shaftCovers = { k: 0, last: 0, list: [], stubMat: null, mats: null };
+        function addShaftCover(x, z) {
+            const mH = metersPerUnitH(), yU = metersToYDepth(1), R = 0.72 / mH, r = 0.6 / mH;
+            if (!shaftCovers.mats) shaftCovers.mats = [
+                new THREE.MeshLambertMaterial({ color: 0xa29d92, transparent: true, opacity: 0 }),   // concrete ring
+                new THREE.MeshLambertMaterial({ color: 0x3f5240, transparent: true, opacity: 0 }),   // painted steel lid
+            ];
+            const hs = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => getTerrainHeight(x + a * R, z + b * R));
+            const lo = Math.min(...hs), hi = Math.max(...hs), top = hi + 0.35 * yU, bot = lo - 0.4 * yU;
+            const g = new THREE.Group();
+            const ring = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 1.04, top - bot, 24), shaftCovers.mats[0]);
+            ring.position.set(x, (top + bot) / 2, z);
+            const lid = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.06 * yU, 24), shaftCovers.mats[1]);
+            lid.position.set(x, top + 0.03 * yU, z);
+            g.add(ring, lid); g.renderOrder = 3; g.visible = shaftCovers.k > 0.01;
+            g.traverse(o => { o.raycast = () => {}; o.renderOrder = 3; });
+            g.userData.shaftCover = true; g.userData.at = new THREE.Vector3(x, top, z);
+            modelGroup.add(g); shaftCovers.list.push(g);
+        }
+        function updateShaftCovers(now) {
+            const C = shaftCovers;
+            const dt = Math.min(0.1, (now - (C.last || now)) / 1000); C.last = now;
+            let goal = 0;
+            if (C.list.length && camera && renderer) {
+                const mH = metersPerUnitH();
+                let mpp = Infinity;
+                for (const g of C.list) { const d = worldPerPxAt(g.userData.at) * mH; if (d > 0 && d < mpp) mpp = d; }
+                goal = Math.max(0, Math.min(1, (0.5 - mpp) / 0.2));   // full at ≤ 0.3 m/px (the lid ≥ ~5 px), gone at ≥ 0.5 m/px
+                goal = goal * goal * (3 - 2 * goal);
+            }
+            C.k = REDUCE_MOTION || !C.last ? goal : C.k + (goal - C.k) * (1 - Math.exp(-dt * 5));
+            if (Math.abs(goal - C.k) < 0.005) C.k = goal;
+            const k = C.k, vis = k > 0.01;
+            C.list.forEach(g => { g.visible = vis; });
+            if (C.mats) C.mats.forEach(m => { m.opacity = k; const tr = k < 0.999; if (m.transparent !== tr && m.userData._fadeTr == null) { m.transparent = tr; m.needsUpdate = true; } });
+            if (C.stubMat) {   // the x-ray stub caps of the covered shafts give way
+                const m = C.stubMat;
+                if (m.userData._stubOp == null) m.userData._stubOp = m.opacity;
+                m.opacity = m.userData._stubOp * (1 - k); m.visible = k < 0.99;
+            }
         }
         // Where an assumed water line to the villa would start: the qanat's outflow (data/poi.json "spring").
         function villaWaterFrom() {
@@ -10135,7 +10201,10 @@ float bDots(vec2 q, float r0, float jit) {
             // A wider, cinematic lens for the tour (the explore view's 14° telephoto can't hold
             // the town and the plateau 1.4 km behind it in one frame).
             camera.fov = ATTRACT_FOV; camera.far = 5000; camera.updateProjectionMatrix();
-            buildParametricModel();
+            rebuildFaded();   // into the tour's look (the board look's section drawing): cross-faded, no pop
+            // the explore view's qanat fades out with the old model; the tour's section drawing starts hidden
+            // and fades in with its first reveal (no flash of it at the explore view's fade level)
+            qanatFade.k = 0; applyEffectiveSubsurfaceOpacity(); if (subsurfaceGroup) subsurfaceGroup.visible = false;
             onResize();
             attract.shots = buildAttractShots();
             buildAttractDots();
@@ -10158,7 +10227,7 @@ float bDots(vec2 q, float r0, float jit) {
             controls.enabled = true;
             controls.enableZoom = controls.enableRotate = controls.enablePan = true;
             applyNavMode(); updateZoomClamp();
-            buildParametricModel();
+            rebuildFaded();   // back to the explore view's look: the tour's section drawing fades out
             onResize();
             flyTo(DEFAULT_CAM.pos.clone(), DEFAULT_CAM.target.clone(), 1400);
             document.querySelector('#attract .at-caption').classList.add('hidden');
@@ -10247,6 +10316,7 @@ float bDots(vec2 q, float r0, float jit) {
         function setAttractPass(pass) {
             const bp = pass === 'blueprint';
             surfaceOnly.forEach(o => { o.visible = !bp; });
+            shaftCovers.list.forEach(g => { g.visible = !bp && shaftCovers.k > 0.01; });   // surface features: not in the blueprint half
             blueprintOnly.forEach(o => { o.visible = bp; });
             if (subsurfaceGroup) subsurfaceGroup.visible = bp;   // the qanat is only revealed beneath
             scene.background.set(bp ? BLUEPRINT.bg : ATTRACT_BG);
@@ -11260,7 +11330,7 @@ float bDots(vec2 q, float r0, float jit) {
             camera.fov = ATTRACT_FOV; camera.far = 5000; camera.updateProjectionMatrix();   // the title screen's lens, so framing matches
             scene.background = new THREE.Color(ATTRACT_BG); ensureSky().visible = true;
             document.body.classList.add('tour-editing'); document.body.classList.remove('drawer-open');
-            buildParametricModel();   // the surroundings as the title screen draws them (tourLook)
+            rebuildFaded();   // the surroundings as the title screen draws them (tourLook), cross-faded
             updateZoomClamp();
             try { tourEd.builtin = tourFromBuiltIn(); } catch (e) { console.warn('built-in tour', e); tourEd.builtin = { id: 'builtin', name: 'Built-in tour', spots: [] }; }
             const want = (resume && resume.tourId) || tourEd.tourId || tourEd.lib.activeId || (tourEd.lib.tours[0] && tourEd.lib.tours[0].id) || 'builtin';
@@ -11280,7 +11350,7 @@ float bDots(vec2 q, float r0, float jit) {
             tourEd.camMoved = false;
             teRoutePreview();   // (removes it)
             viewRestore(tourEd.saved);
-            buildParametricModel();   // back to the explore view's surroundings
+            rebuildFaded();   // back to the explore view's surroundings, cross-faded
             applyNavMode(); updateZoomClamp();
             onResize();
         }
@@ -12011,6 +12081,7 @@ float bDots(vec2 q, float r0, float jit) {
             else if (_goodPos.lengthSq()) { cp.copy(_goodPos); ct.copy(_goodTgt); camera.lookAt(ct); }
             camera.updateMatrixWorld();
             updatePoiScales();         // POI markers: constant screen size or model size × slider
+            updateShaftCovers(now);    // the shaft heads' real covers, up close
             if (geodata.ready) updateWalkway();   // visitor routes (title tour, or the panel's "Visitor routes")
             updateSelectionMarker();   // billboard + constant screen size, from this frame's camera
             updateBuildingFade();      // buildings between the camera and its target dissolve
