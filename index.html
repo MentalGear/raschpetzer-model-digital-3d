@@ -6330,10 +6330,23 @@ float bDots(vec2 q, float r0, float jit) {
             const dist = 0;
             const v = p.project(camera);
             const R = renderer.domElement.getBoundingClientRect();
-            const op = v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 ? 0 : siteFar;   // fades out exactly as the detailed markers fade in (site level of detail)
+            // Explore view: fades out exactly as the detailed markers fade in (site level of detail). The title
+            // tour keeps the name on the site at every stop (it used to vanish after the town flight, once the
+            // camera came close enough for the detailed markers).
+            const onScreen = !(v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1);
+            const op = !onScreen ? 0 : attract.on ? 1 : siteFar;
             const sx = (v.x + 1) / 2 * R.width, sy = (1 - v.y) / 2 * R.height;
-            const inTitle = attract.on && sx > R.width * 0.38 && sy < R.height * 0.33;   // the big title block: never print the label over it
-            siteLbl.style.opacity = inTitle ? 0 : op * (attract.on && attract.loading ? 0 : 1);
+            // never print the label over the big title block, the caption card or the photo
+            let covered = false;
+            if (attract.on) {
+                const lw = siteLbl.offsetWidth || 150, lh = siteLbl.offsetHeight || 34, l = R.left + sx - lw / 2, t = R.top + sy - lh * 1.2;
+                covered = ['#attract .at-title', '#attract .at-caption:not(.hidden)', '#at-photo:not(.hidden)'].some(q => {
+                    const e = document.querySelector(q); if (!e) return false;
+                    const b = e.getBoundingClientRect(); return b.width && l < b.right && l + lw > b.left && t < b.bottom && t + lh > b.top; });
+            }
+            const goal = covered ? 0 : op * (attract.on && attract.loading ? 0 : 1);
+            siteLbl._op = attract.on && siteLbl._op != null ? siteLbl._op + (goal - siteLbl._op) * 0.15 : goal;   // ease (no pop as it slides under a card)
+            siteLbl.style.opacity = siteLbl._op < 0.01 ? 0 : siteLbl._op;
             siteLbl.style.transform = `translate(${(v.x + 1) / 2 * R.width}px, ${(1 - v.y) / 2 * R.height}px) translate(-50%, -120%)`;
         }
 
