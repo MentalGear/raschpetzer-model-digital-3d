@@ -6068,6 +6068,7 @@ float bDots(vec2 q, float r0, float jit) {
             if (!params.showPois || !list.length) return;
             const isGeo = params.terrainSource === 'geodata' && geodata.ready;
             list.forEach(poi => {
+                if (poi.floatingMarker === false) return;   // a landmark area only (data/poi.json, e.g. the château): no floating circle / label
                 const DIAM = POI_DIAM * (poi.site ? 1.35 : 1);   // the whole-site marker is a little larger
                 const LIFT = POI_LIFT * (poi.lift || 1);   // optional per-POI stagger (data/poi.json `lift`)
                 let x, z;
