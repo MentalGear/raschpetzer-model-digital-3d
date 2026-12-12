@@ -2683,7 +2683,7 @@
                 quad(x1, x2, Math.min(t1, hY0), b1, Math.min(t2, hY0), b2, c);   // below the slot
             };
 
-            const N = 96;
+            const N = BDx ? 480 : 96;
             const xs = [];
             for (let i = 0; i <= N; i++) xs.push(-halfW + i / N * params.width);
             for (let i = 0; i < N; i++) {
@@ -2705,7 +2705,7 @@
                     kA = Math.max(mA - 0.30, base + 0.3); kB = Math.max(mB - 0.30, base + 0.3);
                 }
                 if (BDx) {
-                    const A = boardBands([sA, wA, gA, mA, kA, base]), B = boardBands([sB, wB, gB, mB, kB, base]);
+                    const A = boardBands([sA, wA, gA, mA, kA, base], xa), B = boardBands([sB, wB, gB, mB, kB, base], xb);
                     A.forEach((a, j) => { curPat = BOARD_BANDS[a[2]].pat; pushSeg(xa, xb, a[0], a[1], B[j][0], B[j][1], new THREE.Color(BOARD_BANDS[a[2]].c).toArray(), xmid); });
                     continue;
                 }
@@ -3380,12 +3380,12 @@
         // The patterns are procedural (world position → cells), so they need no textures.
         const BOARD = { dry: 0xf6e4c8, wet: 0xbfdcf2, marl: 0xc0e5da, ko: 0xecd5cd, km: 0xf2e7cb,
             shaft: 0x6b6b6b, open: 0xf8f5ee, edge: 0x262626, water: 0x1a73e0, waterInf: 0x5a9be0, aux: 0x8d8d8d, visitor: 0xe2569f };
-        // pattern ids: 0 plain · 1 speckle (white dots) · 2 dashes (darker) · 3 stipple (fine dark dots) · 4 sparse dots
+        // pattern ids: 0 plain · 1 speckle (white dots) · 2 dashes (darker) · 3 stipple (fine dark dots) · 4 sparse dots · 5 white dashes
         const BOARD_BANDS = {
             weath:   { c: BOARD.dry,  pat: 0, code: 'cover' },
             sandDry: { c: BOARD.dry,  pat: 0, code: 'li2' },
             sand:    { c: BOARD.wet,  pat: 1, code: 'li2' },
-            marl:    { c: BOARD.marl, pat: 2, code: 'li1' },
+            marl:    { c: BOARD.marl, pat: 5, code: 'li1' },   // white dashes, as on the panel
             ko:      { c: BOARD.ko,   pat: 2, code: 'ko' },
             km:      { c: BOARD.km,   pat: 4, code: 'km3' }
         };
@@ -3394,7 +3394,36 @@
         const BOARD_WT_FRAC = 0.78;
         // A standard strata column [surface, w, g, m, k, base] → the board's bands, top down:
         // [[top, bottom, bandKey], …] (the sandstone split into a dry and a water-bearing part).
-        function boardBands(col) {
+        // The board look's strata at scene x, as the site's information panel draws them (an
+        // ILLUSTRATIVE trace, data/geology.json boardProfile): {cap, teal} depth fractions between
+        // the surface and the gallery floor, the floor's y and the drip parameters. null when the
+        // profile can't be placed (no real terrain), and the data-driven bands are used instead.
+        let _boardGeoPts = null;
+        function boardGeoAt(x) {
+            const T = SSOT.geology && SSOT.geology.boardProfile;
+            if (!T || x == null || !(params.terrainSource === 'geodata' && geodata.ready)) return null;
+            if (!_boardGeoPts) {
+                const lonOf = Object.fromEntries(((SSOT.shafts && SSOT.shafts.shafts) || []).map(r => [r.id, r.geo && r.geo.lon]));
+                _boardGeoPts = T.points.filter(q => lonOf[q.at] != null).map(q => ({ lon: lonOf[q.at], cap: q.cap, teal: q.teal })).sort((a, b) => a.lon - b.lon);
+            }
+            const P = _boardGeoPts, lon = sceneXToLon(x);
+            if (!P.length) return null;
+            let cap = P[0].cap, teal = P[0].teal;
+            if (lon >= P[P.length - 1].lon) { cap = P[P.length - 1].cap; teal = P[P.length - 1].teal; }
+            else for (let i = 0; i < P.length - 1; i++) if (lon >= P[i].lon && lon <= P[i + 1].lon) {
+                const t = (lon - P[i].lon) / ((P[i + 1].lon - P[i].lon) || 1);
+                cap = P[i].cap + (P[i + 1].cap - P[i].cap) * t; teal = P[i].teal + (P[i + 1].teal - P[i].teal) * t; break;
+            }
+            return { cap, teal, floorY: maslToY(floorMaslAtLon(lon)), dripsM: T.dripsM || 45, dripFrac: T.dripFrac || 0 };
+        }
+        function boardBands(col, x) {
+            const Q = boardGeoAt(x);
+            if (Q) {   // three bands, as on the panel: beige cap (scalloped drips), light-blue sandstone, teal marl to the base
+                const s = col[0], b = col[5], D = Math.max(0, s - Q.floorY);
+                const u = ((x * metersPerXUnit()) / Q.dripsM) % 1, drip = D * Q.dripFrac * Math.pow(1 - Math.sin(Math.PI * (u < 0 ? u + 1 : u)), 2);
+                const teal = Math.max(b, Math.min(s, s - D * Q.teal)), cap = Math.max(teal, Math.min(s, s - D * Q.cap - (Q.teal > Q.cap ? drip : 0)));
+                return [[s, cap, 'weath'], [cap, teal, 'sand'], [teal, b, 'marl']];
+            }
             const [s, w, g, m, k, b] = col, wt = g + (w - g) * BOARD_WT_FRAC;
             return [[s, w, 'weath'], [w, wt, 'sandDry'], [wt, g, 'sand'], [g, m, 'marl'], [m, k, 'ko'], [k, b, 'km']];
         }
@@ -3434,6 +3463,12 @@ float bDots(vec2 q, float r0, float jit) {
             ic = diffuseColor.rgb * 0.72;
         }
         else if (pt < 3.5) { ink = bDots(q * 2.4, 0.2, 0.7); ic = diffuseColor.rgb * 0.45; }
+        else if (pt > 4.5) {   // 5: short white dashes (the panel's marl)
+            vec2 g = vec2(q.x * 0.8 + bH(vec2(floor(q.y * 1.6), 2.0)) * 9.0, q.y * 1.6);
+            float fw = max(fwidth(g.y), 1e-4), row = abs(fract(g.y) - 0.5);
+            ink = (1.0 - smoothstep(0.1 - fw, 0.1 + fw, row)) * step(fract(g.x), 0.45);
+            ic = mix(diffuseColor.rgb, vec3(1.0), 0.75);
+        }
         else { ink = bDots(q * 0.9, 0.09, 0.8); ic = diffuseColor.rgb * 0.78; }
         diffuseColor.rgb = mix(diffuseColor.rgb, ic, ink * vis);
     }
@@ -4030,7 +4065,8 @@ float bDots(vec2 q, float r0, float jit) {
             // so they scale like a drawing and stay visible at any pixel ratio).
             const BS = QD ? (() => {
                 const W = sceneRadius(SHAFT_RADIUS_M) * 2.1;   // shaft width
-                return { W, HG: W * 0.78, T: W * 0.14, WT: W * 0.13, grey: 0x9a9a9a, LH: 0.4, ink: 0x111111, water: 0x3181e3, waterInf: 0x6ba5e3, D: W * 0.35, fills: {}, lines: {} };
+                return { W, HG: W * 0.95, T: W * 0.14, WT: W * 0.13, grey: 0x9a9a9a, LH: 0.4, ink: 0x111111, water: 0x3181e3, waterInf: 0x6ba5e3, D: W * 0.35, fills: {}, lines: {},
+                    pickMat: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, transparent: true, opacity: 0 }) };
             })() : null;
             const bsFill = (color, pat, dt, op = 1) => {
                 const k = color + '|' + pat + '|' + dt + '|' + op;
@@ -4213,14 +4249,16 @@ float bDots(vec2 q, float r0, float jit) {
                         } else {
                             const gTop = bot + BS.HG;
                             if (solid) {   // flared foot: concave fillets out to the gallery, down to its floor
-                                const F = BS.W * 0.6, yb = gTop + F, N = 6, L = [], R = [];
+                                // (as on the info board: the shaft runs down into the tunnel, then curves out
+                                // into a low deposit spreading along the floor)
+                                const F = BS.W * 0.85, fb = bot + BS.T * 0.6, yb = bot + BS.HG * 0.9, N = 12, L = [], R = [];
                                 for (let i = 0; i <= N; i++) {
-                                    const s = i / N, u = 1 - s;   // quadratic Bézier (x−hw, yb) → ctrl (x−hw, gTop) → (x−hw−F, gTop)
-                                    const px = u * u * (x - hw) + 2 * u * s * (x - hw) + s * s * (x - hw - F);
-                                    const py = u * u * yb + 2 * u * s * gTop + s * s * gTop;
+                                    // a concave quarter-ellipse centred at (x−hw−F, yb): from the wall at yb out to the floor at x−hw−F
+                                    const th = i / N * Math.PI / 2;
+                                    const px = x - hw - F + F * Math.cos(th), py = yb - (yb - fb) * Math.sin(th);
                                     L.push([px, py]); R.push([2 * x - px, py]);
                                 }
-                                const fy = bot + T * 0.55;
+                                const fy = bot + T * 0.3;
                                 poly = [[x - hw, top], ...L, [x - hw - F, fy], [x + hw + F, fy], ...R.slice().reverse(), [x + hw, top]];
                                 outs = [[[x - hw, top], ...L], [[x + hw, top], ...R]];
                             } else {
@@ -4368,15 +4406,63 @@ float bDots(vec2 q, float r0, float jit) {
                 if (points.length < 2) return;
                 const H = o.height || BS.HG, T = BS.T, zAt = x => pointOnRouteAtX(points, x).z;
                 const bot = points.map(q => [q.x, q.y]), topL = points.map(q => [q.x, q.y + H]);
-                const mm = bsPrism(bot.concat(topL.slice().reverse()), zAt, bsFill(o.color, o.pat, ugDT));
-                mm.renderOrder = 4; mm.userData.vecMode = 'silhouette'; mm.userData.vecLayer = 'tunnel';
+                // o.open: an open tunnel — only its outline is drawn, the geology shows through; the
+                // band stays as an invisible pick target (no colour written)
+                const mm = bsPrism(bot.concat(topL.slice().reverse()), zAt, o.open ? BS.pickMat : bsFill(o.color, o.pat, ugDT));
+                mm.renderOrder = 4; mm.userData.vecMode = o.open ? 'none' : 'silhouette'; mm.userData.vecLayer = 'tunnel';
                 subsurfaceGroup.add(mm);
                 if (o.pickable) { mm.userData.kind = 'qanat'; qanatMeshes.push(mm); }
                 const lm = bsLineMat(o.edge, ugDT), dash = o.dashed ? [BS.W * 2, BS.W * 0.45] : null;
-                const lines = [bot, topL];
-                if (o.capStart) lines.push([bot[0], topL[0]]);
-                if (o.capEnd) lines.push([bot[bot.length - 1], topL[topL.length - 1]]);
-                lines.forEach(l => { const m = bsLine(l, zAt, T, lm, false, dash); m.renderOrder = 5; subsurfaceGroup.add(m); });
+                const lines = [[bot, dash]];
+                // the roof, dashed over o.roofDash x-ranges (as the info board draws some stretches)
+                const rd = o.roofDash || [], inRd = x => rd.some(r => x > r[0] && x < r[1]);
+                const cuts = rd.flat().filter(x => x > topL[0][0] && x < topL[topL.length - 1][0]);
+                const roof = topL.concat(cuts.map(x => [x, pointOnRouteAtX(points, x).y + H])).sort((a, b) => a[0] - b[0]);
+                let run = [roof[0]], runD = null;
+                for (let i = 1; i < roof.length; i++) {
+                    const d = inRd((roof[i - 1][0] + roof[i][0]) / 2);
+                    if (runD !== null && d !== runD) { lines.push([run, runD ? [BS.W * 0.35, BS.W * 0.3] : dash]); run = [roof[i - 1]]; }
+                    runD = d; run.push(roof[i]);
+                }
+                lines.push([run, runD ? [BS.W * 0.35, BS.W * 0.3] : dash]);
+                if (o.capStart) lines.push([[bot[0], topL[0]], dash]);
+                if (o.capEnd) lines.push([[bot[bot.length - 1], topL[topL.length - 1]], dash]);
+                lines.forEach(([l, d]) => { const m = bsLine(l, zAt, d && !dash ? T * 0.6 : T, lm, false, d); m.renderOrder = 5; subsurfaceGroup.add(m); });
+            }
+            // Board look: the floor sediment / spoil in the open tunnel — grey stipple with a dark top
+            // edge — from the ILLUSTRATIVE table data/gallery.json boardSediment (traced from the site's
+            // information panel; no survey of the silt exists). Each segment's profile [[t, h], …] gives
+            // the thickness h (fraction of the tunnel height) at t along the stretch between two shafts.
+            function boardSediment(points) {
+                const segs = (SSOT.gallery.gallery.boardSediment || {}).segments || [];
+                const H = BS.HG, zAt = x => pointOnRouteAtX(points, x).z, xs = points.map(q => q.x);
+                const lo = Math.min(...xs), hi = Math.max(...xs);
+                const sm = u => u * u * (3 - 2 * u);
+                segs.forEach(sg => {
+                    const A = shaftBaseById[sg.from], B = shaftBaseById[sg.to];
+                    if (!A || !B || !sg.prof || sg.prof.length < 2) return;
+                    const pr = sg.prof, hAt = t => {   // smooth (smoothstep) interpolation between control points
+                        if (t <= pr[0][0]) return t < pr[0][0] - 1e-6 ? 0 : pr[0][1];
+                        for (let i = 0; i < pr.length - 1; i++)
+                            if (t <= pr[i + 1][0]) return pr[i][1] + (pr[i + 1][1] - pr[i][1]) * sm((t - pr[i][0]) / Math.max(1e-6, pr[i + 1][0] - pr[i][0]));
+                        return t > pr[pr.length - 1][0] + 1e-6 ? 0 : pr[pr.length - 1][1];
+                    };
+                    const N = 48, runs = []; let cur = null;
+                    for (let i = 0; i <= N; i++) {
+                        const t = i / N, x = A.x + (B.x - A.x) * t;
+                        if (x < lo - 1e-6 || x > hi + 1e-6) { cur = null; continue; }
+                        const fy = pointOnRouteAtX(points, x).y + BS.T * 0.3, h = Math.min(0.95, hAt(t)) * H;
+                        if (h > BS.T * 0.4) { if (!cur) runs.push(cur = []); cur.push([x, fy, h]); } else cur = null;
+                    }
+                    runs.forEach(r => {
+                        if (r.length < 2) return;
+                        const top = r.map(q => [q[0], q[1] + q[2]]), bot = r.map(q => [q[0], q[1]]);
+                        const m = bsPrism(bot.concat(top.slice().reverse()), zAt, bsFill(BS.grey, 3, ugDT));
+                        m.renderOrder = 6; m.raycast = () => {}; subsurfaceGroup.add(m);
+                        const e = bsLine(top, zAt, BS.T * 0.8, bsLineMat(BS.ink, ugDT));
+                        e.renderOrder = 7; subsurfaceGroup.add(e);
+                    });
+                });
             }
             // …and the water: a thin blue line lying on the gallery floor.
             function boardWater(points, color) {
@@ -4529,9 +4615,14 @@ float bDots(vec2 q, float r0, float jit) {
                     s.scale.set(11, 2.3, 1); s.position.set(mid.x, mid.y + 2.2, mid.z);
                     modelGroup.add(s);
                 } else if (QD) {   // board look: explored reach stippled grey, inferred ends light, water line throughout
-                    boardBand(basePts.slice(start, end), { color: BS.grey, pat: 3, edge: BS.ink, pickable: true });
-                    boardBand(basePts.slice(0, start + 1), { color: BOARD.open, pat: 0, edge: 0x4a4a4a, dashed: true, pickable: true, capStart: true });
-                    boardBand(basePts.slice(end - 1), { color: BOARD.open, pat: 0, edge: 0x4a4a4a, dashed: true, pickable: true, capEnd: true });
+                    // an open tunnel (outline only; dashed where inferred) with the drawn floor sediment
+                    const sedT = SSOT.gallery.gallery.boardSediment || {};
+                    const roofDash = (sedT.dashedRoof || []).map(([f, t]) => [shaftBaseById[f], shaftBaseById[t]])
+                        .filter(([a, b]) => a && b).map(([a, b]) => [Math.min(a.x, b.x) + BS.W / 2, Math.max(a.x, b.x) - BS.W / 2]);
+                    boardBand(basePts.slice(start, end), { open: true, edge: BS.ink, pickable: true, roofDash });
+                    boardBand(basePts.slice(0, start + 1), { open: true, edge: 0x4a4a4a, dashed: true, pickable: true, capStart: true });
+                    boardBand(basePts.slice(end - 1), { open: true, edge: 0x4a4a4a, dashed: true, pickable: true, capEnd: true });
+                    boardSediment(basePts);
                     boardWater(basePts.slice(start, end), BS.water);
                     boardWater(basePts.slice(0, start + 1), BS.waterInf);
                     boardWater(basePts.slice(end - 1), BS.waterInf);
@@ -5637,7 +5728,7 @@ float bDots(vec2 q, float r0, float jit) {
         function addGeology(halfW, halfD) {
             if (!params.showGeology) return;
             const zF = halfD - 0.03;
-            const N = 96;
+            const N = geologyDetailedNow() ? 480 : 96;   // the board's scalloped cap needs finer columns
             const base = params.baseY;
             const geoMode = (params.terrainSource === 'geodata' && geodata.ready);
             // GeoData: anchor the sandstone/marl interface (= groundwater table, ≈ gallery
@@ -5684,7 +5775,7 @@ float bDots(vec2 q, float r0, float jit) {
                     kA = Math.max(mA - koThk, base + 0.3); kB = Math.max(mB - koThk, base + 0.3);
                 }
                 if (BD) {   // the board's bands: the sandstone split into dry / water-bearing
-                    const A = boardBands([sA, wA, gA, mA, kA, base]), B = boardBands([sB, wB, gB, mB, kB, base]);
+                    const A = boardBands([sA, wA, gA, mA, kA, base], xa), B = boardBands([sB, wB, gB, mB, kB, base], xb);
                     A.forEach((a, j) => push(a[2], xa, xb, a[0], a[1], B[j][0], B[j][1]));
                 } else {
                 push('weath', xa, xb, sA, wA, sB, wB);   // weathered
@@ -10512,7 +10603,7 @@ float bDots(vec2 q, float r0, float jit) {
             // [[top, bottom, colour, pattern], …] at one point of a wall
             const bandsAt = (x, z) => {
                 const c = strataColumn(x, z, bottom);
-                if (BD) return boardBands(c).map(([t, b, k]) => [t, b, new THREE.Color(BOARD_BANDS[k].c).toArray(), BOARD_BANDS[k].pat]);
+                if (BD) return boardBands(c, x).map(([t, b, k]) => [t, b, new THREE.Color(BOARD_BANDS[k].c).toArray(), BOARD_BANDS[k].pat]);
                 return cols.map((cc, j) => [c[j], c[j + 1], cc, 0]);
             };
             const wall = pts => {   // pts: [{x,z}, ...] along the wall
