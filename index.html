@@ -1432,6 +1432,7 @@
                 <label>Labels</label>
                 <label class="check-row"><input type="checkbox" id="param-label-shafts" checked> Shaft&nbsp;names</label>
                 <label class="check-row"><input type="checkbox" id="param-label-depths"> Shaft&nbsp;depths&nbsp;(↕&nbsp;m)</label>
+                <label class="check-row" title="A pin and a ring on the ground over each shaft head, so the shafts can be found at the site. Orange: documented depth; grey-orange: inferred. Hidden from afar and in the board look."><input type="checkbox" id="param-shaft-markers" checked> Shaft&nbsp;markers&nbsp;(at&nbsp;the&nbsp;site)</label>
                 <label class="check-row"><input type="checkbox" id="param-label-places" checked> Place&nbsp;names</label>
                 <label class="check-row"><input type="checkbox" id="param-label-contours" checked> Contour&nbsp;heights</label>
             </div>
@@ -1860,6 +1861,7 @@
             contourHeights: false,        // contour lines at round heights (every 2 m, index line every 10 m) — "height indication"
             labelShafts: true,            // shaft names (P-7A … P9)
             labelDepths: false,           // shaft depths with the names ("↕ 36 m")
+            showShaftMarkers: true,       // a pin + ground ring over each shaft head, shown when the view is at the site (updateShaftMarkers)
             labelPlaces: true,            // place names (Alzette hillside, Pëtschend, Heedchen) + the way to the villa
             labelContours: true,          // contour heights (numbers on the index lines)
             strataDetailed: false,        // overlay detailed geology (bedding lines, mounded water table, unit labels)
@@ -3975,6 +3977,7 @@ float bDots(vec2 q, float r0, float jit) {
             //  plateau (~36 m). This is now the only layout.
             shaftMeshes.length = 0;
             shaftCovers.list = []; shaftCovers.stubMat = null; boardCollars.length = 0;
+            shaftMarkers.list = []; shaftMarkers.mats = {}; _smGeo = null;   // (the old build's are disposed with it)
             // Honesty encoding: a shaft whose DEPTH is documented (P5, P3, P1, P-4, P-7A,
             // P-5A) is drawn solid; one whose depth is only inferred from the gallery model
             // is drawn translucent. (Plan POSITIONS are schematic for all — see the caption.)
@@ -4254,6 +4257,9 @@ float bDots(vec2 q, float r0, float jit) {
                 // (surfaceCase shafts only; not in the panel's board look, which keeps its flat collars — the
                 // tour's section drawing is underground, so the tour shows the covers on its surface).
                 if (hasSurfaceCase && !RS_SHAFTS && (tourLook() || !(params.qanatDetailed || params.geologyDetailed))) addShaftCover(p.x, p.z);
+                // The site marker over the head (pin + ground ring, screen-sized; updateShaftMarkers fades it):
+                // the documented / inferred colour of the shaft itself (or its research-status colour).
+                const marker = addShaftMarker(p.x, p.z, sy, rsColor != null ? rsColor : bodySolid ? COL.shaft : COL_SHAFT_INFERRED, ud);
                 // Research status: P-1/P4 carry a real explored (black) depth at the TOP of an
                 // otherwise-unexplored (grey) body — see shaftCollarDepthM (an inferred, low/
                 // medium-confidence estimate, not a documented measurement; pd-fig-6-4-status).
@@ -4281,6 +4287,7 @@ float bDots(vec2 q, float r0, float jit) {
                         subsurfaceGroup.add(lbl);   // underground: shown and faded with the qanat
                     } else {
                         lbl.position.set(p.x, sy + CAP + 0.5 + (nl - 1) * 0.6, p.z);
+                        marker.userData.lbl = lbl; marker.userData.lblY = lbl.position.y;   // lifted clear of the pin while it shows
                     }
                     if (!lbl.parent) modelGroup.add(lbl);
                     shaftMeshes.push(lbl);   // the label text is as clickable as the shaft itself
@@ -4288,6 +4295,7 @@ float bDots(vec2 q, float r0, float jit) {
             });
             // Board look: labels that would overlap on screen are hidden (documented shafts first),
             // re-checked whenever the camera moves — see declutterBoardLabels().
+            layoutShaftMarkers();   // the new markers (and lifted names) where the old ones stood
             boardLabelList = boardLabels.sort((a, b) => a.pri - b.pri || a.i - b.i).map(b => b.lbl);
             _boardLabelKey = '';
             maxShaftLenUnits = localMaxLen || 5;          // calibrates metres for non-geo modes
@@ -6879,6 +6887,8 @@ float bDots(vec2 q, float r0, float jit) {
                 grpContours.style.display = params.showContourLines ? '' : 'none';
                 rebuildFaded();
             });
+            // Shaft markers: drawn per frame (updateShaftMarkers), no rebuild
+            document.getElementById('param-shaft-markers').addEventListener('change', e => { params.showShaftMarkers = e.target.checked; });
             // Board look, height indication and labels: each a model rebuild (faded)
             [['param-villa-water', 'showVillaWater'], ['param-contour-heights', 'contourHeights'], ['param-label-shafts', 'labelShafts'], ['param-label-depths', 'labelDepths'],
              ['param-label-places', 'labelPlaces'], ['param-label-contours', 'labelContours'],
@@ -7406,7 +7416,7 @@ float bDots(vec2 q, float r0, float jit) {
                 'param-front-margin': 1, 'param-front-margin-symmetric': false,
                 'param-clip-centerline': 'p3p9', 'param-detailed-gallery': false,
                 'param-villa-water': true, 'param-geology-detailed': false, 'param-qanat-detailed': false, 'param-contour-heights': false,
-                'param-label-shafts': true, 'param-label-depths': false, 'param-label-places': true, 'param-label-contours': true,
+                'param-label-shafts': true, 'param-label-depths': false, 'param-shaft-markers': true, 'param-label-places': true, 'param-label-contours': true,
                 'param-vexag': 1.0
             };
             const PRESET_SETTERS = {
@@ -7447,6 +7457,7 @@ float bDots(vec2 q, float r0, float jit) {
                 'param-contour-heights': v => { params.contourHeights = v; },
                 'param-label-shafts': v => { params.labelShafts = v; },
                 'param-label-depths': v => { params.labelDepths = v; },
+                'param-shaft-markers': v => { params.showShaftMarkers = v; },
                 'param-label-places': v => { params.labelPlaces = v; },
                 'param-label-contours': v => { params.labelContours = v; },
                 'param-vexag': v => { params.vExag = v; }
@@ -7524,6 +7535,7 @@ float bDots(vec2 q, float r0, float jit) {
                 'param-contour-heights': () => params.contourHeights,
                 'param-label-shafts': () => params.labelShafts,
                 'param-label-depths': () => params.labelDepths,
+                'param-shaft-markers': () => params.showShaftMarkers,
                 'param-label-places': () => params.labelPlaces,
                 'param-label-contours': () => params.labelContours,
                 'param-vexag': () => params.vExag,
@@ -8643,6 +8655,118 @@ float bDots(vec2 q, float r0, float jit) {
                 const m = C.stubMat;
                 if (m.userData._stubOp == null) m.userData._stubOp = m.opacity;
                 m.opacity = m.userData._stubOp * (1 - k); m.visible = k < 0.99;
+            }
+        }
+        // --- Shaft markers: where the shafts are, at the site ----------------------------------------
+        // At tour-stop distances the real covers are a few px and the x-ray stubs are small, so each shaft
+        // head gets a marker that reads over the aerial photo: a slim pin rising from the head with a dot on
+        // top, and a ring on the ground around it, each with a dark rim for contrast. Screen-sized (built in
+        // px, scaled by the world size of a px at the head), the ring never smaller than ~1.3 m so it rings
+        // the real cover up close. Coloured like the shaft (documented orange / inferred muted). Depth-tested:
+        // they are things on the surface, so a hill or a building in front hides them like it hides the
+        // ground (the x-ray stubs already show the shafts through everything). Shown when the view is at the
+        // site (by metres per px at the nearest head, as the covers), gone in the far view, at the villa, in
+        // the panel's board look and while the tour's cut shows the section drawing.
+        const shaftMarkers = { k: 0, last: 0, list: [], mats: {} };
+        const SM_PX = { pin: 40, pinR: 1.3, rim: 1.2, head: 4.6, ringIn: 7.5, ringOut: 10.5, fill: 7.5, ringM: 1.3 };
+        let _smGeo = null;
+        function shaftMarkerGeo() {
+            if (_smGeo) return _smGeo;
+            const P = SM_PX, flat = g => g.rotateX(-Math.PI / 2);
+            _smGeo = {
+                pin: new THREE.CylinderGeometry(P.pinR, P.pinR, P.pin, 8, 1, true).translate(0, P.pin / 2, 0),
+                pinRim: new THREE.CylinderGeometry(P.pinR + P.rim, P.pinR + P.rim, P.pin, 8, 1, true).translate(0, P.pin / 2, 0),
+                head: new THREE.SphereGeometry(P.head, 16, 10).translate(0, P.pin, 0),
+                headRim: new THREE.SphereGeometry(P.head + P.rim, 16, 10).translate(0, P.pin, 0),
+                ring: flat(new THREE.RingGeometry(P.ringIn, P.ringOut, 40)),
+                ringRim: flat(new THREE.RingGeometry(P.ringIn - P.rim, P.ringOut + P.rim, 40)),
+                fill: flat(new THREE.CircleGeometry(P.fill, 40)),
+                hit: new THREE.CylinderGeometry(P.ringOut, P.ringOut, P.pin + P.head, 8).translate(0, (P.pin + P.head) / 2, 0),
+            };
+            return _smGeo;
+        }
+        function shaftMarkerMat(key, color, op) {
+            const M = shaftMarkers.mats, k = key + color;
+            if (!M[k]) {
+                M[k] = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthTest: true, depthWrite: false,
+                    side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+                M[k].userData._smOp = op;
+            }
+            return M[k];
+        }
+        function addShaftMarker(x, z, groundY, color, ud) {
+            const G = shaftMarkerGeo(), dark = 0x1b1208;
+            const g = new THREE.Group(), stand = new THREE.Group(), ring = new THREE.Group();
+            const mesh = (geo, mat, ro) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = ro; m.raycast = () => {}; return m; };
+            stand.add(mesh(G.pinRim, shaftMarkerMat('rim', dark, 0.45), 14), mesh(G.headRim, shaftMarkerMat('rim', dark, 0.45), 14),
+                mesh(G.pin, shaftMarkerMat('pin', color, 0.95), 15), mesh(G.head, shaftMarkerMat('pin', color, 0.95), 15));
+            ring.add(mesh(G.fill, shaftMarkerMat('fill', color, 0.22), 13), mesh(G.ringRim, shaftMarkerMat('rim', dark, 0.45), 14),
+                mesh(G.ring, shaftMarkerMat('pin', color, 0.95), 15));
+            // Click-through to the shaft: an invisible hit volume around pin and ring, live only while shown;
+            // the hit point becomes the shaft head, so the selection ring lands on the ground, not on the pin.
+            const hit = new THREE.Mesh(G.hit, shaftMarkerMat('hit', 0, 0)); hit.visible = false; hit.userData = ud;
+            const head = new THREE.Vector3(x, groundY, z);
+            hit.raycast = function (rc, out) {
+                if (!g.visible || shaftMarkers.k < 0.3) return;
+                const n = out.length; THREE.Mesh.prototype.raycast.call(this, rc, out);
+                for (let i = n; i < out.length; i++) { out[i].point.copy(head); out[i].distance = rc.ray.origin.distanceTo(head); }
+            };
+            stand.add(hit); shaftMeshes.push(hit);
+            g.add(stand, ring); g.position.copy(head); g.visible = false;
+            g.userData = { shaftMarker: true, stand, ring, head, yU: metersToYDepth(1) };
+            modelGroup.add(g); shaftMarkers.list.push(g);
+            return g;
+        }
+        function shaftMarkersWanted() {
+            if (!params.showShaftMarkers || !shaftMarkers.list.length) return false;
+            if (!tourLook() && (params.qanatDetailed || params.geologyDetailed)) return false;   // the board look: the section drawing shows them
+            if (attract.on) { const sh = attract.shots[attract.idx]; if (!sh || sh.villa || sh.overview || tourOpening()) return false; }
+            return true;
+        }
+        function updateShaftMarkers(now) {
+            const S = shaftMarkers;
+            const dt = Math.min(0.1, (now - (S.last || now)) / 1000); S.last = now;
+            let goal = 0;
+            if (camera && renderer && shaftMarkersWanted()) {
+                const mH = metersPerUnitH();
+                let mpp = Infinity;
+                for (const g of S.list) { const d = worldPerPxAt(g.userData.head) * mH; if (d > 0 && d < mpp) mpp = d; }
+                goal = Math.max(0, Math.min(1, (1.2 - mpp) / 0.4));   // full at ≤ 0.8 m/px (at the site), gone at ≥ 1.2 m/px (the far view)
+                goal = goal * goal * (3 - 2 * goal);
+                goal *= (1 - siteFar) * (1 - villaLook.k);   // never with the whole-site marker, nor at the villa
+                if (attract.on) goal *= 1 - Math.min(1, (attract.lastReveal || 0) * 2);   // the tour's cut shows the section drawing
+            }
+            S.k = REDUCE_MOTION || !S.k && !goal ? goal : S.k + (goal - S.k) * (1 - Math.exp(-dt * 5));
+            if (Math.abs(goal - S.k) < 0.005) S.k = goal;
+            layoutShaftMarkers();
+        }
+        // Size and place the markers (and lift the shaft names) for this view at the current fade S.k. Also
+        // run right after a model build, so the new pieces match the old ones (a rebuild's cross-fade then
+        // leaves them be instead of fading them out and back in).
+        function layoutShaftMarkers() {
+            const S = shaftMarkers, k = S.k, vis = k > 0.01 && !!camera && !!renderer;
+            Object.values(S.mats).forEach(m => { m.opacity = m.userData._smOp * k; });
+            if (!vis) { S.list.forEach(g => { g.visible = false; if (g.userData.lbl) g.userData.lbl.position.y = g.userData.lblY; }); return; }
+            const mH = metersPerUnitH();
+            for (const g of S.list) {
+                const u = g.userData, w = worldPerPxAt(u.head);
+                if (!(w > 0)) { g.visible = false; continue; }
+                g.visible = true;
+                u.stand.scale.setScalar(w);
+                // the ring: never smaller than ~1.3 m across its middle (it rings the real cover up close),
+                // laid flat just above the highest ground under it, so the terrain does not cut through it
+                const rs = Math.max(w, SM_PX.ringM / mH / ((SM_PX.ringIn + SM_PX.ringOut) / 2)), R = SM_PX.ringOut * rs, h = u.head;
+                if (u.rs == null || Math.abs(rs / u.rs - 1) > 0.05) {
+                    u.rs = rs; let top = h.y;
+                    for (let a = 0; a < 8; a++) top = Math.max(top, getTerrainHeight(h.x + R * Math.cos(a * Math.PI / 4), h.z + R * Math.sin(a * Math.PI / 4)));
+                    u.ringTop = top - h.y;
+                }
+                u.ring.scale.setScalar(rs);
+                u.ring.position.y = u.ringTop + Math.max(0.15 * u.yU, 1.5 * w);
+                if (u.lbl) {   // the shaft's name label: its foot above the pin's dot
+                    const clear = h.y + (SM_PX.pin + SM_PX.head + 3) * w + u.lbl.scale.y * 0.4;
+                    u.lbl.position.y = u.lblY + Math.max(0, clear - u.lblY) * k;
+                }
             }
         }
         // Where an assumed water line to the villa would start: the qanat's outflow (data/poi.json "spring").
@@ -10317,6 +10441,7 @@ float bDots(vec2 q, float r0, float jit) {
             const bp = pass === 'blueprint';
             surfaceOnly.forEach(o => { o.visible = !bp; });
             shaftCovers.list.forEach(g => { g.visible = !bp && shaftCovers.k > 0.01; });   // surface features: not in the blueprint half
+            shaftMarkers.list.forEach(g => { g.visible = !bp && shaftMarkers.k > 0.01; });
             blueprintOnly.forEach(o => { o.visible = bp; });
             if (subsurfaceGroup) subsurfaceGroup.visible = bp;   // the qanat is only revealed beneath
             scene.background.set(bp ? BLUEPRINT.bg : ATTRACT_BG);
@@ -10332,6 +10457,7 @@ float bDots(vec2 q, float r0, float jit) {
         function renderAttractFrame(now) {
             ensureSky().position.copy(camera.position);
             const r = attractRevealAt(now);
+            attract.lastReveal = r;   // (the shaft markers step aside while the cut is open)
             const div = document.getElementById('at-split');
             const el = renderer.domElement, w = el.clientWidth, h = el.clientHeight;
             const shot = attract.shots[attract.idx] || {};
@@ -10663,11 +10789,11 @@ float bDots(vec2 q, float r0, float jit) {
             'showSteps', 'showResearchStatus', 'showPerched', 'showVilla', 'showXsec', 'showSides', 'showGhostApron', 'showBuildings',
             'buildingsSeeThrough', 'otherBuildings', 'contextEdgeFade', 'showHiresInset', 'hiresInsetTint', 'terrainCullBack',
             'frontMarginM', 'frontMarginSymmetric', 'clipCenterline', 'terrainOpacity', 'surround', 'vExag',
-            'showVillaWater', 'geologyDetailed', 'qanatDetailed', 'contourHeights', 'labelShafts', 'labelDepths', 'labelPlaces', 'labelContours'];
+            'showVillaWater', 'geologyDetailed', 'qanatDetailed', 'contourHeights', 'labelShafts', 'labelDepths', 'labelPlaces', 'labelContours', 'showShaftMarkers'];
         // Applied without rebuilding the model (per frame, or by their own appliers).
         const SCENE_LIVE_KEYS = new Set(['poiScale', 'poiScreenSize', 'poiDeclutter', 'mountainName', 'showWalkTown', 'showWalkParking',
             'showQanat', 'xrayUnderground', 'xrayOpacity', 'undergroundOpacity', 'buildingsSeeThrough', 'otherBuildings', 'contextEdgeFade',
-            'terrainOpacity']);
+            'terrainOpacity', 'showShaftMarkers']);
         const TOUR_KEY_CONTROLS = { baseLayer: 'param-baselayer', showContourLines: 'param-contour-lines', contourSpacing: 'param-contours',
             showPaths: 'param-paths', showPois: 'param-pois', poiScale: 'param-poi-size', poiScreenSize: 'param-poi-screen',
             poiDeclutter: 'param-poi-declutter', mountainName: 'param-mountain-name', showWalkTown: 'param-walk-town',
@@ -10682,7 +10808,8 @@ float bDots(vec2 q, float r0, float jit) {
             frontMarginSymmetric: 'param-front-margin-symmetric', clipCenterline: 'param-clip-centerline',
             terrainOpacity: 'param-terrain-opacity', surround: 'param-surround', vExag: 'param-vexag',
             showVillaWater: 'param-villa-water', geologyDetailed: 'param-geology-detailed', qanatDetailed: 'param-qanat-detailed', contourHeights: 'param-contour-heights',
-            labelShafts: 'param-label-shafts', labelDepths: 'param-label-depths', labelPlaces: 'param-label-places', labelContours: 'param-label-contours' };
+            labelShafts: 'param-label-shafts', labelDepths: 'param-label-depths', labelPlaces: 'param-label-places', labelContours: 'param-label-contours',
+            showShaftMarkers: 'param-shaft-markers' };
         const TOUR_REVEALS = [['none', 'Nothing cut away'], ['cut', 'Trench along the qanat'], ['slice', 'Slice through the landscape'], ['split', 'Split screen (surface | beneath)']];
         // The QR codes the tour shows (the built-in overview and any saved stop with "QR codes" on).
         const TOUR_QR = [{ img: 'assets/poi/qr-site.svg', title: 'Raschpëtzer site', sub: 'Walking directions to the visitor gallery', color: '#ffb938' },
@@ -12082,6 +12209,7 @@ float bDots(vec2 q, float r0, float jit) {
             camera.updateMatrixWorld();
             updatePoiScales();         // POI markers: constant screen size or model size × slider
             updateShaftCovers(now);    // the shaft heads' real covers, up close
+            updateShaftMarkers(now);   // the shaft heads' markers, at the site
             if (geodata.ready) updateWalkway();   // visitor routes (title tour, or the panel's "Visitor routes")
             updateSelectionMarker();   // billboard + constant screen size, from this frame's camera
             updateBuildingFade();      // buildings between the camera and its target dissolve
