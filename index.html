@@ -1432,6 +1432,7 @@
                 <label>Labels</label>
                 <label class="check-row"><input type="checkbox" id="param-label-shafts" checked> Shaft&nbsp;names</label>
                 <label class="check-row"><input type="checkbox" id="param-label-depths"> Shaft&nbsp;depths&nbsp;(↕&nbsp;m)</label>
+                <label class="check-row" title="A pin and a ring on the ground over each shaft head, so the shafts can be found at the site. Orange: documented depth; grey-orange: inferred. Hidden from afar and in the board look."><input type="checkbox" id="param-shaft-markers" checked> Shaft&nbsp;markers&nbsp;(at&nbsp;the&nbsp;site)</label>
                 <label class="check-row"><input type="checkbox" id="param-label-places" checked> Place&nbsp;names</label>
                 <label class="check-row"><input type="checkbox" id="param-label-contours" checked> Contour&nbsp;heights</label>
             </div>
@@ -1860,6 +1861,7 @@
             contourHeights: false,        // contour lines at round heights (every 2 m, index line every 10 m) — "height indication"
             labelShafts: true,            // shaft names (P-7A … P9)
             labelDepths: false,           // shaft depths with the names ("↕ 36 m")
+            showShaftMarkers: true,       // a pin + ground ring over each shaft head, shown when the view is at the site (updateShaftMarkers)
             labelPlaces: true,            // place names (Alzette hillside, Pëtschend, Heedchen) + the way to the villa
             labelContours: true,          // contour heights (numbers on the index lines)
             strataDetailed: false,        // overlay detailed geology (bedding lines, mounded water table, unit labels)
@@ -2681,7 +2683,7 @@
                 quad(x1, x2, Math.min(t1, hY0), b1, Math.min(t2, hY0), b2, c);   // below the slot
             };
 
-            const N = 96;
+            const N = BDx ? 480 : 96;
             const xs = [];
             for (let i = 0; i <= N; i++) xs.push(-halfW + i / N * params.width);
             for (let i = 0; i < N; i++) {
@@ -2703,7 +2705,7 @@
                     kA = Math.max(mA - 0.30, base + 0.3); kB = Math.max(mB - 0.30, base + 0.3);
                 }
                 if (BDx) {
-                    const A = boardBands([sA, wA, gA, mA, kA, base]), B = boardBands([sB, wB, gB, mB, kB, base]);
+                    const A = boardBands([sA, wA, gA, mA, kA, base], xa), B = boardBands([sB, wB, gB, mB, kB, base], xb);
                     A.forEach((a, j) => { curPat = BOARD_BANDS[a[2]].pat; pushSeg(xa, xb, a[0], a[1], B[j][0], B[j][1], new THREE.Color(BOARD_BANDS[a[2]].c).toArray(), xmid); });
                     continue;
                 }
@@ -3378,12 +3380,12 @@
         // The patterns are procedural (world position → cells), so they need no textures.
         const BOARD = { dry: 0xf6e4c8, wet: 0xbfdcf2, marl: 0xc0e5da, ko: 0xecd5cd, km: 0xf2e7cb,
             shaft: 0x6b6b6b, open: 0xf8f5ee, edge: 0x262626, water: 0x1a73e0, waterInf: 0x5a9be0, aux: 0x8d8d8d, visitor: 0xe2569f };
-        // pattern ids: 0 plain · 1 speckle (white dots) · 2 dashes (darker) · 3 stipple (fine dark dots) · 4 sparse dots
+        // pattern ids: 0 plain · 1 speckle (white dots) · 2 dashes (darker) · 3 stipple (fine dark dots) · 4 sparse dots · 5 white dashes
         const BOARD_BANDS = {
             weath:   { c: BOARD.dry,  pat: 0, code: 'cover' },
             sandDry: { c: BOARD.dry,  pat: 0, code: 'li2' },
             sand:    { c: BOARD.wet,  pat: 1, code: 'li2' },
-            marl:    { c: BOARD.marl, pat: 2, code: 'li1' },
+            marl:    { c: BOARD.marl, pat: 5, code: 'li1' },   // white dashes, as on the panel
             ko:      { c: BOARD.ko,   pat: 2, code: 'ko' },
             km:      { c: BOARD.km,   pat: 4, code: 'km3' }
         };
@@ -3392,7 +3394,36 @@
         const BOARD_WT_FRAC = 0.78;
         // A standard strata column [surface, w, g, m, k, base] → the board's bands, top down:
         // [[top, bottom, bandKey], …] (the sandstone split into a dry and a water-bearing part).
-        function boardBands(col) {
+        // The board look's strata at scene x, as the site's information panel draws them (an
+        // ILLUSTRATIVE trace, data/geology.json boardProfile): {cap, teal} depth fractions between
+        // the surface and the gallery floor, the floor's y and the drip parameters. null when the
+        // profile can't be placed (no real terrain), and the data-driven bands are used instead.
+        let _boardGeoPts = null;
+        function boardGeoAt(x) {
+            const T = SSOT.geology && SSOT.geology.boardProfile;
+            if (!T || x == null || !(params.terrainSource === 'geodata' && geodata.ready)) return null;
+            if (!_boardGeoPts) {
+                const lonOf = Object.fromEntries(((SSOT.shafts && SSOT.shafts.shafts) || []).map(r => [r.id, r.geo && r.geo.lon]));
+                _boardGeoPts = T.points.filter(q => lonOf[q.at] != null).map(q => ({ lon: lonOf[q.at], cap: q.cap, teal: q.teal })).sort((a, b) => a.lon - b.lon);
+            }
+            const P = _boardGeoPts, lon = sceneXToLon(x);
+            if (!P.length) return null;
+            let cap = P[0].cap, teal = P[0].teal;
+            if (lon >= P[P.length - 1].lon) { cap = P[P.length - 1].cap; teal = P[P.length - 1].teal; }
+            else for (let i = 0; i < P.length - 1; i++) if (lon >= P[i].lon && lon <= P[i + 1].lon) {
+                const t = (lon - P[i].lon) / ((P[i + 1].lon - P[i].lon) || 1);
+                cap = P[i].cap + (P[i + 1].cap - P[i].cap) * t; teal = P[i].teal + (P[i + 1].teal - P[i].teal) * t; break;
+            }
+            return { cap, teal, floorY: maslToY(floorMaslAtLon(lon)), dripsM: T.dripsM || 45, dripFrac: T.dripFrac || 0 };
+        }
+        function boardBands(col, x) {
+            const Q = boardGeoAt(x);
+            if (Q) {   // three bands, as on the panel: beige cap (scalloped drips), light-blue sandstone, teal marl to the base
+                const s = col[0], b = col[5], D = Math.max(0, s - Q.floorY);
+                const u = ((x * metersPerXUnit()) / Q.dripsM) % 1, drip = D * Q.dripFrac * Math.pow(1 - Math.sin(Math.PI * (u < 0 ? u + 1 : u)), 2);
+                const teal = Math.max(b, Math.min(s, s - D * Q.teal)), cap = Math.max(teal, Math.min(s, s - D * Q.cap - (Q.teal > Q.cap ? drip : 0)));
+                return [[s, cap, 'weath'], [cap, teal, 'sand'], [teal, b, 'marl']];
+            }
             const [s, w, g, m, k, b] = col, wt = g + (w - g) * BOARD_WT_FRAC;
             return [[s, w, 'weath'], [w, wt, 'sandDry'], [wt, g, 'sand'], [g, m, 'marl'], [m, k, 'ko'], [k, b, 'km']];
         }
@@ -3432,6 +3463,12 @@ float bDots(vec2 q, float r0, float jit) {
             ic = diffuseColor.rgb * 0.72;
         }
         else if (pt < 3.5) { ink = bDots(q * 2.4, 0.2, 0.7); ic = diffuseColor.rgb * 0.45; }
+        else if (pt > 4.5) {   // 5: short white dashes (the panel's marl)
+            vec2 g = vec2(q.x * 0.8 + bH(vec2(floor(q.y * 1.6), 2.0)) * 9.0, q.y * 1.6);
+            float fw = max(fwidth(g.y), 1e-4), row = abs(fract(g.y) - 0.5);
+            ink = (1.0 - smoothstep(0.1 - fw, 0.1 + fw, row)) * step(fract(g.x), 0.45);
+            ic = mix(diffuseColor.rgb, vec3(1.0), 0.75);
+        }
         else { ink = bDots(q * 0.9, 0.09, 0.8); ic = diffuseColor.rgb * 0.78; }
         diffuseColor.rgb = mix(diffuseColor.rgb, ic, ink * vis);
     }
@@ -3975,6 +4012,7 @@ float bDots(vec2 q, float r0, float jit) {
             //  plateau (~36 m). This is now the only layout.
             shaftMeshes.length = 0;
             shaftCovers.list = []; shaftCovers.stubMat = null; boardCollars.length = 0;
+            shaftMarkers.list = []; shaftMarkers.mats = {}; _smGeo = null;   // (the old build's are disposed with it)
             // Honesty encoding: a shaft whose DEPTH is documented (P5, P3, P1, P-4, P-7A,
             // P-5A) is drawn solid; one whose depth is only inferred from the gallery model
             // is drawn translucent. (Plan POSITIONS are schematic for all — see the caption.)
@@ -4027,7 +4065,8 @@ float bDots(vec2 q, float r0, float jit) {
             // so they scale like a drawing and stay visible at any pixel ratio).
             const BS = QD ? (() => {
                 const W = sceneRadius(SHAFT_RADIUS_M) * 2.1;   // shaft width
-                return { W, HG: W * 0.78, T: W * 0.14, WT: W * 0.13, grey: 0x9a9a9a, LH: 0.4, ink: 0x111111, water: 0x3181e3, waterInf: 0x6ba5e3, D: W * 0.35, fills: {}, lines: {} };
+                return { W, HG: W * 0.95, T: W * 0.14, WT: W * 0.13, grey: 0x9a9a9a, LH: 0.4, ink: 0x111111, water: 0x3181e3, waterInf: 0x6ba5e3, D: W * 0.35, fills: {}, lines: {},
+                    pickMat: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, transparent: true, opacity: 0 }) };
             })() : null;
             const bsFill = (color, pat, dt, op = 1) => {
                 const k = color + '|' + pat + '|' + dt + '|' + op;
@@ -4210,14 +4249,16 @@ float bDots(vec2 q, float r0, float jit) {
                         } else {
                             const gTop = bot + BS.HG;
                             if (solid) {   // flared foot: concave fillets out to the gallery, down to its floor
-                                const F = BS.W * 0.6, yb = gTop + F, N = 6, L = [], R = [];
+                                // (as on the info board: the shaft runs down into the tunnel, then curves out
+                                // into a low deposit spreading along the floor)
+                                const F = BS.W * 0.85, fb = bot + BS.T * 0.6, yb = bot + BS.HG * 0.9, N = 12, L = [], R = [];
                                 for (let i = 0; i <= N; i++) {
-                                    const s = i / N, u = 1 - s;   // quadratic Bézier (x−hw, yb) → ctrl (x−hw, gTop) → (x−hw−F, gTop)
-                                    const px = u * u * (x - hw) + 2 * u * s * (x - hw) + s * s * (x - hw - F);
-                                    const py = u * u * yb + 2 * u * s * gTop + s * s * gTop;
+                                    // a concave quarter-ellipse centred at (x−hw−F, yb): from the wall at yb out to the floor at x−hw−F
+                                    const th = i / N * Math.PI / 2;
+                                    const px = x - hw - F + F * Math.cos(th), py = yb - (yb - fb) * Math.sin(th);
                                     L.push([px, py]); R.push([2 * x - px, py]);
                                 }
-                                const fy = bot + T * 0.55;
+                                const fy = bot + T * 0.3;
                                 poly = [[x - hw, top], ...L, [x - hw - F, fy], [x + hw + F, fy], ...R.slice().reverse(), [x + hw, top]];
                                 outs = [[[x - hw, top], ...L], [[x + hw, top], ...R]];
                             } else {
@@ -4254,6 +4295,9 @@ float bDots(vec2 q, float r0, float jit) {
                 // (surfaceCase shafts only; not in the panel's board look, which keeps its flat collars — the
                 // tour's section drawing is underground, so the tour shows the covers on its surface).
                 if (hasSurfaceCase && !RS_SHAFTS && (tourLook() || !(params.qanatDetailed || params.geologyDetailed))) addShaftCover(p.x, p.z);
+                // The site marker over the head (pin + ground ring, screen-sized; updateShaftMarkers fades it):
+                // the documented / inferred colour of the shaft itself (or its research-status colour).
+                const marker = addShaftMarker(p.x, p.z, sy, rsColor != null ? rsColor : bodySolid ? COL.shaft : COL_SHAFT_INFERRED, ud);
                 // Research status: P-1/P4 carry a real explored (black) depth at the TOP of an
                 // otherwise-unexplored (grey) body — see shaftCollarDepthM (an inferred, low/
                 // medium-confidence estimate, not a documented measurement; pd-fig-6-4-status).
@@ -4281,6 +4325,7 @@ float bDots(vec2 q, float r0, float jit) {
                         subsurfaceGroup.add(lbl);   // underground: shown and faded with the qanat
                     } else {
                         lbl.position.set(p.x, sy + CAP + 0.5 + (nl - 1) * 0.6, p.z);
+                        marker.userData.lbl = lbl; marker.userData.lblY = lbl.position.y;   // lifted clear of the pin while it shows
                     }
                     if (!lbl.parent) modelGroup.add(lbl);
                     shaftMeshes.push(lbl);   // the label text is as clickable as the shaft itself
@@ -4288,6 +4333,7 @@ float bDots(vec2 q, float r0, float jit) {
             });
             // Board look: labels that would overlap on screen are hidden (documented shafts first),
             // re-checked whenever the camera moves — see declutterBoardLabels().
+            layoutShaftMarkers();   // the new markers (and lifted names) where the old ones stood
             boardLabelList = boardLabels.sort((a, b) => a.pri - b.pri || a.i - b.i).map(b => b.lbl);
             _boardLabelKey = '';
             maxShaftLenUnits = localMaxLen || 5;          // calibrates metres for non-geo modes
@@ -4360,15 +4406,63 @@ float bDots(vec2 q, float r0, float jit) {
                 if (points.length < 2) return;
                 const H = o.height || BS.HG, T = BS.T, zAt = x => pointOnRouteAtX(points, x).z;
                 const bot = points.map(q => [q.x, q.y]), topL = points.map(q => [q.x, q.y + H]);
-                const mm = bsPrism(bot.concat(topL.slice().reverse()), zAt, bsFill(o.color, o.pat, ugDT));
-                mm.renderOrder = 4; mm.userData.vecMode = 'silhouette'; mm.userData.vecLayer = 'tunnel';
+                // o.open: an open tunnel — only its outline is drawn, the geology shows through; the
+                // band stays as an invisible pick target (no colour written)
+                const mm = bsPrism(bot.concat(topL.slice().reverse()), zAt, o.open ? BS.pickMat : bsFill(o.color, o.pat, ugDT));
+                mm.renderOrder = 4; mm.userData.vecMode = o.open ? 'none' : 'silhouette'; mm.userData.vecLayer = 'tunnel';
                 subsurfaceGroup.add(mm);
                 if (o.pickable) { mm.userData.kind = 'qanat'; qanatMeshes.push(mm); }
                 const lm = bsLineMat(o.edge, ugDT), dash = o.dashed ? [BS.W * 2, BS.W * 0.45] : null;
-                const lines = [bot, topL];
-                if (o.capStart) lines.push([bot[0], topL[0]]);
-                if (o.capEnd) lines.push([bot[bot.length - 1], topL[topL.length - 1]]);
-                lines.forEach(l => { const m = bsLine(l, zAt, T, lm, false, dash); m.renderOrder = 5; subsurfaceGroup.add(m); });
+                const lines = [[bot, dash]];
+                // the roof, dashed over o.roofDash x-ranges (as the info board draws some stretches)
+                const rd = o.roofDash || [], inRd = x => rd.some(r => x > r[0] && x < r[1]);
+                const cuts = rd.flat().filter(x => x > topL[0][0] && x < topL[topL.length - 1][0]);
+                const roof = topL.concat(cuts.map(x => [x, pointOnRouteAtX(points, x).y + H])).sort((a, b) => a[0] - b[0]);
+                let run = [roof[0]], runD = null;
+                for (let i = 1; i < roof.length; i++) {
+                    const d = inRd((roof[i - 1][0] + roof[i][0]) / 2);
+                    if (runD !== null && d !== runD) { lines.push([run, runD ? [BS.W * 0.35, BS.W * 0.3] : dash]); run = [roof[i - 1]]; }
+                    runD = d; run.push(roof[i]);
+                }
+                lines.push([run, runD ? [BS.W * 0.35, BS.W * 0.3] : dash]);
+                if (o.capStart) lines.push([[bot[0], topL[0]], dash]);
+                if (o.capEnd) lines.push([[bot[bot.length - 1], topL[topL.length - 1]], dash]);
+                lines.forEach(([l, d]) => { const m = bsLine(l, zAt, d && !dash ? T * 0.6 : T, lm, false, d); m.renderOrder = 5; subsurfaceGroup.add(m); });
+            }
+            // Board look: the floor sediment / spoil in the open tunnel — grey stipple with a dark top
+            // edge — from the ILLUSTRATIVE table data/gallery.json boardSediment (traced from the site's
+            // information panel; no survey of the silt exists). Each segment's profile [[t, h], …] gives
+            // the thickness h (fraction of the tunnel height) at t along the stretch between two shafts.
+            function boardSediment(points) {
+                const segs = (SSOT.gallery.gallery.boardSediment || {}).segments || [];
+                const H = BS.HG, zAt = x => pointOnRouteAtX(points, x).z, xs = points.map(q => q.x);
+                const lo = Math.min(...xs), hi = Math.max(...xs);
+                const sm = u => u * u * (3 - 2 * u);
+                segs.forEach(sg => {
+                    const A = shaftBaseById[sg.from], B = shaftBaseById[sg.to];
+                    if (!A || !B || !sg.prof || sg.prof.length < 2) return;
+                    const pr = sg.prof, hAt = t => {   // smooth (smoothstep) interpolation between control points
+                        if (t <= pr[0][0]) return t < pr[0][0] - 1e-6 ? 0 : pr[0][1];
+                        for (let i = 0; i < pr.length - 1; i++)
+                            if (t <= pr[i + 1][0]) return pr[i][1] + (pr[i + 1][1] - pr[i][1]) * sm((t - pr[i][0]) / Math.max(1e-6, pr[i + 1][0] - pr[i][0]));
+                        return t > pr[pr.length - 1][0] + 1e-6 ? 0 : pr[pr.length - 1][1];
+                    };
+                    const N = 48, runs = []; let cur = null;
+                    for (let i = 0; i <= N; i++) {
+                        const t = i / N, x = A.x + (B.x - A.x) * t;
+                        if (x < lo - 1e-6 || x > hi + 1e-6) { cur = null; continue; }
+                        const fy = pointOnRouteAtX(points, x).y + BS.T * 0.3, h = Math.min(0.95, hAt(t)) * H;
+                        if (h > BS.T * 0.4) { if (!cur) runs.push(cur = []); cur.push([x, fy, h]); } else cur = null;
+                    }
+                    runs.forEach(r => {
+                        if (r.length < 2) return;
+                        const top = r.map(q => [q[0], q[1] + q[2]]), bot = r.map(q => [q[0], q[1]]);
+                        const m = bsPrism(bot.concat(top.slice().reverse()), zAt, bsFill(BS.grey, 3, ugDT));
+                        m.renderOrder = 6; m.raycast = () => {}; subsurfaceGroup.add(m);
+                        const e = bsLine(top, zAt, BS.T * 0.8, bsLineMat(BS.ink, ugDT));
+                        e.renderOrder = 7; subsurfaceGroup.add(e);
+                    });
+                });
             }
             // …and the water: a thin blue line lying on the gallery floor.
             function boardWater(points, color) {
@@ -4521,9 +4615,14 @@ float bDots(vec2 q, float r0, float jit) {
                     s.scale.set(11, 2.3, 1); s.position.set(mid.x, mid.y + 2.2, mid.z);
                     modelGroup.add(s);
                 } else if (QD) {   // board look: explored reach stippled grey, inferred ends light, water line throughout
-                    boardBand(basePts.slice(start, end), { color: BS.grey, pat: 3, edge: BS.ink, pickable: true });
-                    boardBand(basePts.slice(0, start + 1), { color: BOARD.open, pat: 0, edge: 0x4a4a4a, dashed: true, pickable: true, capStart: true });
-                    boardBand(basePts.slice(end - 1), { color: BOARD.open, pat: 0, edge: 0x4a4a4a, dashed: true, pickable: true, capEnd: true });
+                    // an open tunnel (outline only; dashed where inferred) with the drawn floor sediment
+                    const sedT = SSOT.gallery.gallery.boardSediment || {};
+                    const roofDash = (sedT.dashedRoof || []).map(([f, t]) => [shaftBaseById[f], shaftBaseById[t]])
+                        .filter(([a, b]) => a && b).map(([a, b]) => [Math.min(a.x, b.x) + BS.W / 2, Math.max(a.x, b.x) - BS.W / 2]);
+                    boardBand(basePts.slice(start, end), { open: true, edge: BS.ink, pickable: true, roofDash });
+                    boardBand(basePts.slice(0, start + 1), { open: true, edge: 0x4a4a4a, dashed: true, pickable: true, capStart: true });
+                    boardBand(basePts.slice(end - 1), { open: true, edge: 0x4a4a4a, dashed: true, pickable: true, capEnd: true });
+                    boardSediment(basePts);
                     boardWater(basePts.slice(start, end), BS.water);
                     boardWater(basePts.slice(0, start + 1), BS.waterInf);
                     boardWater(basePts.slice(end - 1), BS.waterInf);
@@ -5629,7 +5728,7 @@ float bDots(vec2 q, float r0, float jit) {
         function addGeology(halfW, halfD) {
             if (!params.showGeology) return;
             const zF = halfD - 0.03;
-            const N = 96;
+            const N = geologyDetailedNow() ? 480 : 96;   // the board's scalloped cap needs finer columns
             const base = params.baseY;
             const geoMode = (params.terrainSource === 'geodata' && geodata.ready);
             // GeoData: anchor the sandstone/marl interface (= groundwater table, ≈ gallery
@@ -5676,7 +5775,7 @@ float bDots(vec2 q, float r0, float jit) {
                     kA = Math.max(mA - koThk, base + 0.3); kB = Math.max(mB - koThk, base + 0.3);
                 }
                 if (BD) {   // the board's bands: the sandstone split into dry / water-bearing
-                    const A = boardBands([sA, wA, gA, mA, kA, base]), B = boardBands([sB, wB, gB, mB, kB, base]);
+                    const A = boardBands([sA, wA, gA, mA, kA, base], xa), B = boardBands([sB, wB, gB, mB, kB, base], xb);
                     A.forEach((a, j) => push(a[2], xa, xb, a[0], a[1], B[j][0], B[j][1]));
                 } else {
                 push('weath', xa, xb, sA, wA, sB, wB);   // weathered
@@ -6879,6 +6978,8 @@ float bDots(vec2 q, float r0, float jit) {
                 grpContours.style.display = params.showContourLines ? '' : 'none';
                 rebuildFaded();
             });
+            // Shaft markers: drawn per frame (updateShaftMarkers), no rebuild
+            document.getElementById('param-shaft-markers').addEventListener('change', e => { params.showShaftMarkers = e.target.checked; });
             // Board look, height indication and labels: each a model rebuild (faded)
             [['param-villa-water', 'showVillaWater'], ['param-contour-heights', 'contourHeights'], ['param-label-shafts', 'labelShafts'], ['param-label-depths', 'labelDepths'],
              ['param-label-places', 'labelPlaces'], ['param-label-contours', 'labelContours'],
@@ -7406,7 +7507,7 @@ float bDots(vec2 q, float r0, float jit) {
                 'param-front-margin': 1, 'param-front-margin-symmetric': false,
                 'param-clip-centerline': 'p3p9', 'param-detailed-gallery': false,
                 'param-villa-water': true, 'param-geology-detailed': false, 'param-qanat-detailed': false, 'param-contour-heights': false,
-                'param-label-shafts': true, 'param-label-depths': false, 'param-label-places': true, 'param-label-contours': true,
+                'param-label-shafts': true, 'param-label-depths': false, 'param-shaft-markers': true, 'param-label-places': true, 'param-label-contours': true,
                 'param-vexag': 1.0
             };
             const PRESET_SETTERS = {
@@ -7447,6 +7548,7 @@ float bDots(vec2 q, float r0, float jit) {
                 'param-contour-heights': v => { params.contourHeights = v; },
                 'param-label-shafts': v => { params.labelShafts = v; },
                 'param-label-depths': v => { params.labelDepths = v; },
+                'param-shaft-markers': v => { params.showShaftMarkers = v; },
                 'param-label-places': v => { params.labelPlaces = v; },
                 'param-label-contours': v => { params.labelContours = v; },
                 'param-vexag': v => { params.vExag = v; }
@@ -7524,6 +7626,7 @@ float bDots(vec2 q, float r0, float jit) {
                 'param-contour-heights': () => params.contourHeights,
                 'param-label-shafts': () => params.labelShafts,
                 'param-label-depths': () => params.labelDepths,
+                'param-shaft-markers': () => params.showShaftMarkers,
                 'param-label-places': () => params.labelPlaces,
                 'param-label-contours': () => params.labelContours,
                 'param-vexag': () => params.vExag,
@@ -8643,6 +8746,118 @@ float bDots(vec2 q, float r0, float jit) {
                 const m = C.stubMat;
                 if (m.userData._stubOp == null) m.userData._stubOp = m.opacity;
                 m.opacity = m.userData._stubOp * (1 - k); m.visible = k < 0.99;
+            }
+        }
+        // --- Shaft markers: where the shafts are, at the site ----------------------------------------
+        // At tour-stop distances the real covers are a few px and the x-ray stubs are small, so each shaft
+        // head gets a marker that reads over the aerial photo: a slim pin rising from the head with a dot on
+        // top, and a ring on the ground around it, each with a dark rim for contrast. Screen-sized (built in
+        // px, scaled by the world size of a px at the head), the ring never smaller than ~1.3 m so it rings
+        // the real cover up close. Coloured like the shaft (documented orange / inferred muted). Depth-tested:
+        // they are things on the surface, so a hill or a building in front hides them like it hides the
+        // ground (the x-ray stubs already show the shafts through everything). Shown when the view is at the
+        // site (by metres per px at the nearest head, as the covers), gone in the far view, at the villa, in
+        // the panel's board look and while the tour's cut shows the section drawing.
+        const shaftMarkers = { k: 0, last: 0, list: [], mats: {} };
+        const SM_PX = { pin: 40, pinR: 1.3, rim: 1.2, head: 4.6, ringIn: 7.5, ringOut: 10.5, fill: 7.5, ringM: 1.3 };
+        let _smGeo = null;
+        function shaftMarkerGeo() {
+            if (_smGeo) return _smGeo;
+            const P = SM_PX, flat = g => g.rotateX(-Math.PI / 2);
+            _smGeo = {
+                pin: new THREE.CylinderGeometry(P.pinR, P.pinR, P.pin, 8, 1, true).translate(0, P.pin / 2, 0),
+                pinRim: new THREE.CylinderGeometry(P.pinR + P.rim, P.pinR + P.rim, P.pin, 8, 1, true).translate(0, P.pin / 2, 0),
+                head: new THREE.SphereGeometry(P.head, 16, 10).translate(0, P.pin, 0),
+                headRim: new THREE.SphereGeometry(P.head + P.rim, 16, 10).translate(0, P.pin, 0),
+                ring: flat(new THREE.RingGeometry(P.ringIn, P.ringOut, 40)),
+                ringRim: flat(new THREE.RingGeometry(P.ringIn - P.rim, P.ringOut + P.rim, 40)),
+                fill: flat(new THREE.CircleGeometry(P.fill, 40)),
+                hit: new THREE.CylinderGeometry(P.ringOut, P.ringOut, P.pin + P.head, 8).translate(0, (P.pin + P.head) / 2, 0),
+            };
+            return _smGeo;
+        }
+        function shaftMarkerMat(key, color, op) {
+            const M = shaftMarkers.mats, k = key + color;
+            if (!M[k]) {
+                M[k] = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthTest: true, depthWrite: false,
+                    side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+                M[k].userData._smOp = op;
+            }
+            return M[k];
+        }
+        function addShaftMarker(x, z, groundY, color, ud) {
+            const G = shaftMarkerGeo(), dark = 0x1b1208;
+            const g = new THREE.Group(), stand = new THREE.Group(), ring = new THREE.Group();
+            const mesh = (geo, mat, ro) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = ro; m.raycast = () => {}; return m; };
+            stand.add(mesh(G.pinRim, shaftMarkerMat('rim', dark, 0.45), 14), mesh(G.headRim, shaftMarkerMat('rim', dark, 0.45), 14),
+                mesh(G.pin, shaftMarkerMat('pin', color, 0.95), 15), mesh(G.head, shaftMarkerMat('pin', color, 0.95), 15));
+            ring.add(mesh(G.fill, shaftMarkerMat('fill', color, 0.22), 13), mesh(G.ringRim, shaftMarkerMat('rim', dark, 0.45), 14),
+                mesh(G.ring, shaftMarkerMat('pin', color, 0.95), 15));
+            // Click-through to the shaft: an invisible hit volume around pin and ring, live only while shown;
+            // the hit point becomes the shaft head, so the selection ring lands on the ground, not on the pin.
+            const hit = new THREE.Mesh(G.hit, shaftMarkerMat('hit', 0, 0)); hit.visible = false; hit.userData = ud;
+            const head = new THREE.Vector3(x, groundY, z);
+            hit.raycast = function (rc, out) {
+                if (!g.visible || shaftMarkers.k < 0.3) return;
+                const n = out.length; THREE.Mesh.prototype.raycast.call(this, rc, out);
+                for (let i = n; i < out.length; i++) { out[i].point.copy(head); out[i].distance = rc.ray.origin.distanceTo(head); }
+            };
+            stand.add(hit); shaftMeshes.push(hit);
+            g.add(stand, ring); g.position.copy(head); g.visible = false;
+            g.userData = { shaftMarker: true, stand, ring, head, yU: metersToYDepth(1) };
+            modelGroup.add(g); shaftMarkers.list.push(g);
+            return g;
+        }
+        function shaftMarkersWanted() {
+            if (!params.showShaftMarkers || !shaftMarkers.list.length) return false;
+            if (!tourLook() && (params.qanatDetailed || params.geologyDetailed)) return false;   // the board look: the section drawing shows them
+            if (attract.on) { const sh = attract.shots[attract.idx]; if (!sh || sh.villa || sh.overview || tourOpening()) return false; }
+            return true;
+        }
+        function updateShaftMarkers(now) {
+            const S = shaftMarkers;
+            const dt = Math.min(0.1, (now - (S.last || now)) / 1000); S.last = now;
+            let goal = 0;
+            if (camera && renderer && shaftMarkersWanted()) {
+                const mH = metersPerUnitH();
+                let mpp = Infinity;
+                for (const g of S.list) { const d = worldPerPxAt(g.userData.head) * mH; if (d > 0 && d < mpp) mpp = d; }
+                goal = Math.max(0, Math.min(1, (1.2 - mpp) / 0.4));   // full at ≤ 0.8 m/px (at the site), gone at ≥ 1.2 m/px (the far view)
+                goal = goal * goal * (3 - 2 * goal);
+                goal *= (1 - siteFar) * (1 - villaLook.k);   // never with the whole-site marker, nor at the villa
+                if (attract.on) goal *= 1 - Math.min(1, (attract.lastReveal || 0) * 2);   // the tour's cut shows the section drawing
+            }
+            S.k = REDUCE_MOTION || !S.k && !goal ? goal : S.k + (goal - S.k) * (1 - Math.exp(-dt * 5));
+            if (Math.abs(goal - S.k) < 0.005) S.k = goal;
+            layoutShaftMarkers();
+        }
+        // Size and place the markers (and lift the shaft names) for this view at the current fade S.k. Also
+        // run right after a model build, so the new pieces match the old ones (a rebuild's cross-fade then
+        // leaves them be instead of fading them out and back in).
+        function layoutShaftMarkers() {
+            const S = shaftMarkers, k = S.k, vis = k > 0.01 && !!camera && !!renderer;
+            Object.values(S.mats).forEach(m => { m.opacity = m.userData._smOp * k; });
+            if (!vis) { S.list.forEach(g => { g.visible = false; if (g.userData.lbl) g.userData.lbl.position.y = g.userData.lblY; }); return; }
+            const mH = metersPerUnitH();
+            for (const g of S.list) {
+                const u = g.userData, w = worldPerPxAt(u.head);
+                if (!(w > 0)) { g.visible = false; continue; }
+                g.visible = true;
+                u.stand.scale.setScalar(w);
+                // the ring: never smaller than ~1.3 m across its middle (it rings the real cover up close),
+                // laid flat just above the highest ground under it, so the terrain does not cut through it
+                const rs = Math.max(w, SM_PX.ringM / mH / ((SM_PX.ringIn + SM_PX.ringOut) / 2)), R = SM_PX.ringOut * rs, h = u.head;
+                if (u.rs == null || Math.abs(rs / u.rs - 1) > 0.05) {
+                    u.rs = rs; let top = h.y;
+                    for (let a = 0; a < 8; a++) top = Math.max(top, getTerrainHeight(h.x + R * Math.cos(a * Math.PI / 4), h.z + R * Math.sin(a * Math.PI / 4)));
+                    u.ringTop = top - h.y;
+                }
+                u.ring.scale.setScalar(rs);
+                u.ring.position.y = u.ringTop + Math.max(0.15 * u.yU, 1.5 * w);
+                if (u.lbl) {   // the shaft's name label: its foot above the pin's dot
+                    const clear = h.y + (SM_PX.pin + SM_PX.head + 3) * w + u.lbl.scale.y * 0.4;
+                    u.lbl.position.y = u.lblY + Math.max(0, clear - u.lblY) * k;
+                }
             }
         }
         // Where an assumed water line to the villa would start: the qanat's outflow (data/poi.json "spring").
@@ -10317,6 +10532,7 @@ float bDots(vec2 q, float r0, float jit) {
             const bp = pass === 'blueprint';
             surfaceOnly.forEach(o => { o.visible = !bp; });
             shaftCovers.list.forEach(g => { g.visible = !bp && shaftCovers.k > 0.01; });   // surface features: not in the blueprint half
+            shaftMarkers.list.forEach(g => { g.visible = !bp && shaftMarkers.k > 0.01; });
             blueprintOnly.forEach(o => { o.visible = bp; });
             if (subsurfaceGroup) subsurfaceGroup.visible = bp;   // the qanat is only revealed beneath
             scene.background.set(bp ? BLUEPRINT.bg : ATTRACT_BG);
@@ -10332,6 +10548,7 @@ float bDots(vec2 q, float r0, float jit) {
         function renderAttractFrame(now) {
             ensureSky().position.copy(camera.position);
             const r = attractRevealAt(now);
+            attract.lastReveal = r;   // (the shaft markers step aside while the cut is open)
             const div = document.getElementById('at-split');
             const el = renderer.domElement, w = el.clientWidth, h = el.clientHeight;
             const shot = attract.shots[attract.idx] || {};
@@ -10386,7 +10603,7 @@ float bDots(vec2 q, float r0, float jit) {
             // [[top, bottom, colour, pattern], …] at one point of a wall
             const bandsAt = (x, z) => {
                 const c = strataColumn(x, z, bottom);
-                if (BD) return boardBands(c).map(([t, b, k]) => [t, b, new THREE.Color(BOARD_BANDS[k].c).toArray(), BOARD_BANDS[k].pat]);
+                if (BD) return boardBands(c, x).map(([t, b, k]) => [t, b, new THREE.Color(BOARD_BANDS[k].c).toArray(), BOARD_BANDS[k].pat]);
                 return cols.map((cc, j) => [c[j], c[j + 1], cc, 0]);
             };
             const wall = pts => {   // pts: [{x,z}, ...] along the wall
@@ -10663,11 +10880,11 @@ float bDots(vec2 q, float r0, float jit) {
             'showSteps', 'showResearchStatus', 'showPerched', 'showVilla', 'showXsec', 'showSides', 'showGhostApron', 'showBuildings',
             'buildingsSeeThrough', 'otherBuildings', 'contextEdgeFade', 'showHiresInset', 'hiresInsetTint', 'terrainCullBack',
             'frontMarginM', 'frontMarginSymmetric', 'clipCenterline', 'terrainOpacity', 'surround', 'vExag',
-            'showVillaWater', 'geologyDetailed', 'qanatDetailed', 'contourHeights', 'labelShafts', 'labelDepths', 'labelPlaces', 'labelContours'];
+            'showVillaWater', 'geologyDetailed', 'qanatDetailed', 'contourHeights', 'labelShafts', 'labelDepths', 'labelPlaces', 'labelContours', 'showShaftMarkers'];
         // Applied without rebuilding the model (per frame, or by their own appliers).
         const SCENE_LIVE_KEYS = new Set(['poiScale', 'poiScreenSize', 'poiDeclutter', 'mountainName', 'showWalkTown', 'showWalkParking',
             'showQanat', 'xrayUnderground', 'xrayOpacity', 'undergroundOpacity', 'buildingsSeeThrough', 'otherBuildings', 'contextEdgeFade',
-            'terrainOpacity']);
+            'terrainOpacity', 'showShaftMarkers']);
         const TOUR_KEY_CONTROLS = { baseLayer: 'param-baselayer', showContourLines: 'param-contour-lines', contourSpacing: 'param-contours',
             showPaths: 'param-paths', showPois: 'param-pois', poiScale: 'param-poi-size', poiScreenSize: 'param-poi-screen',
             poiDeclutter: 'param-poi-declutter', mountainName: 'param-mountain-name', showWalkTown: 'param-walk-town',
@@ -10682,7 +10899,8 @@ float bDots(vec2 q, float r0, float jit) {
             frontMarginSymmetric: 'param-front-margin-symmetric', clipCenterline: 'param-clip-centerline',
             terrainOpacity: 'param-terrain-opacity', surround: 'param-surround', vExag: 'param-vexag',
             showVillaWater: 'param-villa-water', geologyDetailed: 'param-geology-detailed', qanatDetailed: 'param-qanat-detailed', contourHeights: 'param-contour-heights',
-            labelShafts: 'param-label-shafts', labelDepths: 'param-label-depths', labelPlaces: 'param-label-places', labelContours: 'param-label-contours' };
+            labelShafts: 'param-label-shafts', labelDepths: 'param-label-depths', labelPlaces: 'param-label-places', labelContours: 'param-label-contours',
+            showShaftMarkers: 'param-shaft-markers' };
         const TOUR_REVEALS = [['none', 'Nothing cut away'], ['cut', 'Trench along the qanat'], ['slice', 'Slice through the landscape'], ['split', 'Split screen (surface | beneath)']];
         // The QR codes the tour shows (the built-in overview and any saved stop with "QR codes" on).
         const TOUR_QR = [{ img: 'assets/poi/qr-site.svg', title: 'Raschpëtzer site', sub: 'Walking directions to the visitor gallery', color: '#ffb938' },
@@ -12082,6 +12300,7 @@ float bDots(vec2 q, float r0, float jit) {
             camera.updateMatrixWorld();
             updatePoiScales();         // POI markers: constant screen size or model size × slider
             updateShaftCovers(now);    // the shaft heads' real covers, up close
+            updateShaftMarkers(now);   // the shaft heads' markers, at the site
             if (geodata.ready) updateWalkway();   // visitor routes (title tour, or the panel's "Visitor routes")
             updateSelectionMarker();   // billboard + constant screen size, from this frame's camera
             updateBuildingFade();      // buildings between the camera and its target dissolve
