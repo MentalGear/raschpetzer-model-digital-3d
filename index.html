@@ -2706,7 +2706,7 @@
                 }
                 if (BDx) {
                     const A = boardBands([sA, wA, gA, mA, kA, base], xa), B = boardBands([sB, wB, gB, mB, kB, base], xb);
-                    A.forEach((a, j) => { curPat = BOARD_BANDS[a[2]].pat; pushSeg(xa, xb, a[0], a[1], B[j][0], B[j][1], new THREE.Color(BOARD_BANDS[a[2]].c).toArray(), xmid); });
+                    A.forEach((a, j) => { if (BOARD_BANDS[a[2]].skip) return; curPat = BOARD_BANDS[a[2]].pat; pushSeg(xa, xb, a[0], a[1], B[j][0], B[j][1], new THREE.Color(BOARD_BANDS[a[2]].c).toArray(), xmid); });
                     continue;
                 }
                 pushSeg(xa, xb, sA, wA, sB, wB, C.weath, xmid);
@@ -3387,7 +3387,9 @@
             sand:    { c: BOARD.wet,  pat: 1, code: 'li2' },
             marl:    { c: BOARD.marl, pat: 5, code: 'li1' },   // white dashes, as on the panel
             ko:      { c: BOARD.ko,   pat: 2, code: 'ko' },
-            km:      { c: BOARD.km,   pat: 4, code: 'km3' }
+            km:      { c: BOARD.km,   pat: 4, code: 'km3' },
+            hill:    { c: 0xf4ede0,   pat: 0, code: 'cover' },   // the hillside above the panel's section edge
+            void:    { c: 0xffffff,   pat: 0, code: 'cover', skip: true }   // below the section's bottom edge: not drawn
         };
         // Where the drawn water table sits between the top of the sandstone (w) and its base (g):
         // illustrative, like the info board's (the sandstone is saturated well above the gallery).
@@ -3395,34 +3397,56 @@
         // A standard strata column [surface, w, g, m, k, base] → the board's bands, top down:
         // [[top, bottom, bandKey], …] (the sandstone split into a dry and a water-bearing part).
         // The board look's strata at scene x, as the site's information panel draws them (an
-        // ILLUSTRATIVE trace, data/geology.json boardProfile): {cap, teal} depth fractions between
-        // the surface and the gallery floor, the floor's y and the drip parameters. null when the
-        // profile can't be placed (no real terrain), and the data-driven bands are used instead.
-        let _boardGeoPts = null;
+        // ILLUSTRATIVE trace, data/geology.json boardProfile), registered to the shafts: each
+        // sample sits t of the way between two shafts and gives its boundaries as fractions of the
+        // local shaft frame (0 = gallery floor, 1 = shaft heads). → {ground, cap, teal, base} in
+        // scene y (cap null = no sandstone). null when it can't be placed (no real terrain).
+        function boardShaftFrame(id) {   // a shaft's x, head y and floor y, as the shaft code places it
+            const p = pillarDefs.find(d => d.id === id), rec = shaftById[id];
+            if (!p || !rec || !rec.geo) return null;
+            const head = getTerrainHeight(p.x, p.z), sM = surfaceMeters(head);
+            let floorM = (REAL_FLOOR[id] != null) ? REAL_FLOOR[id] : floorMaslAtLon(rec.geo.lon);
+            if (floorM > sM - 1) floorM = sM - 1;
+            return { x: p.x, head, foot: head - Math.max(0.05, metersToYDepth(sM - floorM)) };
+        }
+        let _boardGeoPts = null, _boardGeoKey = '';
         function boardGeoAt(x) {
             const T = SSOT.geology && SSOT.geology.boardProfile;
-            if (!T || x == null || !(params.terrainSource === 'geodata' && geodata.ready)) return null;
-            if (!_boardGeoPts) {
-                const lonOf = Object.fromEntries(((SSOT.shafts && SSOT.shafts.shafts) || []).map(r => [r.id, r.geo && r.geo.lon]));
-                _boardGeoPts = T.points.filter(q => lonOf[q.at] != null).map(q => ({ lon: lonOf[q.at], cap: q.cap, teal: q.teal })).sort((a, b) => a.lon - b.lon);
+            if (!T || !T.samples || x == null || !(params.terrainSource === 'geodata' && geodata.ready)) return null;
+            const key = pillarDefs.length + ':' + (pillarDefs[0] && pillarDefs[0].x) + ':' + metersToYDepth(1) + ':' + getTerrainHeight(0, 0);
+            if (key !== _boardGeoKey) {
+                _boardGeoKey = key; const F = {};
+                _boardGeoPts = T.samples.map(([fr, to, t, g, c, tl, bs]) => {
+                    const A = F[fr] || (F[fr] = boardShaftFrame(fr)), B = F[to] || (F[to] = boardShaftFrame(to));
+                    if (!A || !B) return null;
+                    const head = A.head + (B.head - A.head) * t, foot = A.foot + (B.foot - A.foot) * t, H = head - foot;
+                    return { x: A.x + (B.x - A.x) * t, H, ground: foot + g * H, cap: c == null ? null : foot + c * H, teal: foot + tl * H, base: foot + bs * H };
+                }).filter(Boolean).sort((a, b) => a.x - b.x);
             }
-            const P = _boardGeoPts, lon = sceneXToLon(x);
+            const P = _boardGeoPts;
             if (!P.length) return null;
-            let cap = P[0].cap, teal = P[0].teal;
-            if (lon >= P[P.length - 1].lon) { cap = P[P.length - 1].cap; teal = P[P.length - 1].teal; }
-            else for (let i = 0; i < P.length - 1; i++) if (lon >= P[i].lon && lon <= P[i + 1].lon) {
-                const t = (lon - P[i].lon) / ((P[i + 1].lon - P[i].lon) || 1);
-                cap = P[i].cap + (P[i + 1].cap - P[i].cap) * t; teal = P[i].teal + (P[i + 1].teal - P[i].teal) * t; break;
-            }
-            return { cap, teal, floorY: maslToY(floorMaslAtLon(lon)), dripsM: T.dripsM || 45, dripFrac: T.dripFrac || 0 };
+            let i = 0;
+            while (i < P.length - 2 && x > P[i + 1].x) i++;
+            const A = P[i], B = P[Math.min(i + 1, P.length - 1)];
+            // west of the trace the panel's section edge keeps falling until it meets the bottom edge
+            // (extrapolated linearly; the face ends there); east of it the last values hold
+            const t = B === A ? 0 : Math.min(1, (x - A.x) / ((B.x - A.x) || 1));
+            const L = (a, b) => a + (b - a) * t;
+            const capA = A.cap == null ? A.teal : A.cap, capB = B.cap == null ? B.teal : B.cap;
+            return { ground: L(A.ground, B.ground), cap: L(capA, capB), teal: L(A.teal, B.teal), base: L(A.base, B.base),
+                     H: Math.max(0.01, L(A.H, B.H)), dripsM: T.dripsM || 45, dripFrac: T.dripFrac || 0 };
         }
         function boardBands(col, x) {
             const Q = boardGeoAt(x);
-            if (Q) {   // three bands, as on the panel: beige cap (scalloped drips), light-blue sandstone, teal marl to the base
-                const s = col[0], b = col[5], D = Math.max(0, s - Q.floorY);
-                const u = ((x * metersPerXUnit()) / Q.dripsM) % 1, drip = D * Q.dripFrac * Math.pow(1 - Math.sin(Math.PI * (u < 0 ? u + 1 : u)), 2);
-                const teal = Math.max(b, Math.min(s, s - D * Q.teal)), cap = Math.max(teal, Math.min(s, s - D * Q.cap - (Q.teal > Q.cap ? drip : 0)));
-                return [[s, cap, 'weath'], [cap, teal, 'sand'], [teal, b, 'marl']];
+            if (Q) {   // as on the panel: hillside above the section edge, beige cap (scalloped drips), light-blue sandstone, teal marl
+                const s = col[0], b = col[5];
+                const u = ((x * metersPerXUnit()) / Q.dripsM) % 1, drip = Q.H * Q.dripFrac * Math.pow(1 - Math.sin(Math.PI * (u < 0 ? u + 1 : u)), 2);
+                // the section edge may stand a little proud of the front terrain line (the panel's edge
+                // runs higher than this cut plane's on the western slope)
+                const ground = Math.max(b, Math.min(s + Q.H * 0.6, Q.ground)), top = Math.max(s, ground);
+                const base = Math.min(ground, Math.max(b, Q.base)), teal = Math.max(base, Math.min(ground, Q.teal));
+                const cap = Math.max(teal, Math.min(ground, Q.cap - (Q.cap > teal + 1e-4 ? drip : 0)));
+                return [[top, ground, 'hill'], [ground, cap, 'weath'], [cap, teal, 'sand'], [teal, base, 'marl'], [base, b, 'void']];
             }
             const [s, w, g, m, k, b] = col, wt = g + (w - g) * BOARD_WT_FRAC;
             return [[s, w, 'weath'], [w, wt, 'sandDry'], [wt, g, 'sand'], [g, m, 'marl'], [m, k, 'ko'], [k, b, 'km']];
@@ -5745,7 +5769,7 @@ float bDots(vec2 q, float r0, float jit) {
             // pickable object — clicking a band opens its inspector info (name/thickness/source
             // from data/geology.json), the same way shafts/springs/xsec hotspots already do.
             const BD = geologyDetailedNow();
-            const bandPos = { weath: [], sandDry: [], sand: [], marl: [], ko: [], km: [] };
+            const bandPos = { weath: [], sandDry: [], sand: [], marl: [], ko: [], km: [], hill: [] };
             const gwPts = [];
             const depthPos = [];   // full-height (surface→base) opaque depth-only backdrop, see below
             const push = (band, x1, x2, t1, b1, t2, b2) => {
@@ -5776,7 +5800,7 @@ float bDots(vec2 q, float r0, float jit) {
                 }
                 if (BD) {   // the board's bands: the sandstone split into dry / water-bearing
                     const A = boardBands([sA, wA, gA, mA, kA, base], xa), B = boardBands([sB, wB, gB, mB, kB, base], xb);
-                    A.forEach((a, j) => push(a[2], xa, xb, a[0], a[1], B[j][0], B[j][1]));
+                    A.forEach((a, j) => { if (!BOARD_BANDS[a[2]].skip) push(a[2], xa, xb, a[0], a[1], B[j][0], B[j][1]); });
                 } else {
                 push('weath', xa, xb, sA, wA, sB, wB);   // weathered
                 push('sand', xa, xb, wA, gA, wB, gB);    // sandstone
@@ -5789,7 +5813,7 @@ float bDots(vec2 q, float r0, float jit) {
                 if (i === N - 1) gwPts.push(new THREE.Vector3(xb, gB, zF));
             }
             // band key -> data/geology.json `code`, so a click can look up its SSOT record.
-            const BAND_CODE = { weath: 'cover', sandDry: 'li2', sand: 'li2', marl: 'li1', ko: 'ko', km: 'km3' };
+            const BAND_CODE = { weath: 'cover', sandDry: 'li2', sand: 'li2', marl: 'li1', ko: 'ko', km: 'km3', hill: 'cover' };
             Object.entries(bandPos).forEach(([band, posArr]) => {
                 if (!posArr.length) return;
                 const g = new THREE.BufferGeometry();
@@ -7683,7 +7707,7 @@ float bDots(vec2 q, float r0, float jit) {
                 // The info board at the site: the section along the gallery, everything labelled
                 board: { year: 2025, controls: { 'param-geology-detailed': true, 'param-qanat-detailed': true, 'param-contour-heights': true,
                     'param-label-depths': true, 'param-aux': true, 'param-sounding': true, 'param-overflow': true, 'param-xsec': false,
-                    'param-pois': false, 'param-ghost-apron': false, 'param-realistic-diameters': 3, 'param-vexag': 2.5 },
+                    'param-pois': false, 'param-ghost-apron': false, 'param-realistic-diameters': 3, 'param-vexag': 1.5 },
                     cam: () => boardView() }
             };
             function applyPreset(key) {
@@ -7967,8 +7991,8 @@ float bDots(vec2 q, float r0, float jit) {
             if (!P || !P.length) return presetView('north');
             const cx = P.reduce((a, q) => a + q.x, 0) / P.length, cy = P.reduce((a, q) => a + q.y, 0) / P.length;
             // a near-level, slightly diagonal view like the board's drawing; from the west like the board; the qanat fills ~3/4 of the width (at fov 14)
-            const t = new THREE.Vector3(cx + (params.flipWE ? 3 : -3), cy + 2.5, xsecRouteZ), az = THREE.MathUtils.degToRad(params.flipWE ? 24 : -24), el = THREE.MathUtils.degToRad(9);
-            const d = 43 * Math.tan(THREE.MathUtils.degToRad(7)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.aspect < 2 ? 2 / Math.max(0.5, camera.aspect) : 1);
+            const t = new THREE.Vector3(cx + (params.flipWE ? 3 : -3), cy + 1, xsecRouteZ), az = THREE.MathUtils.degToRad(params.flipWE ? 24 : -24), el = THREE.MathUtils.degToRad(11);
+            const d = 46 * Math.tan(THREE.MathUtils.degToRad(7)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.aspect < 2 ? 2 / Math.max(0.5, camera.aspect) : 1);
             flyTo(new THREE.Vector3(t.x + Math.sin(az) * Math.cos(el) * d, t.y + Math.sin(el) * d, t.z + Math.cos(az) * Math.cos(el) * d), t, 900);
         }
         function presetView(kind) {
@@ -10603,7 +10627,7 @@ float bDots(vec2 q, float r0, float jit) {
             // [[top, bottom, colour, pattern], …] at one point of a wall
             const bandsAt = (x, z) => {
                 const c = strataColumn(x, z, bottom);
-                if (BD) return boardBands(c, x).map(([t, b, k]) => [t, b, new THREE.Color(BOARD_BANDS[k].c).toArray(), BOARD_BANDS[k].pat]);
+                if (BD) return boardBands(c).filter(([, , k]) => !BOARD_BANDS[k].skip).map(([t, b, k]) => [t, b, new THREE.Color(BOARD_BANDS[k].c).toArray(), BOARD_BANDS[k].pat]);
                 return cols.map((cc, j) => [c[j], c[j + 1], cc, 0]);
             };
             const wall = pts => {   // pts: [{x,z}, ...] along the wall
