@@ -4267,7 +4267,7 @@ float bDots(vec2 q, float r0, float jit) {
                     // with a dark outline and a flared foot into the gallery, inferred ones light
                     // with a grey outline, postulated ones only a dashed outline; a collar on top.
                     if (QD) {
-                        const x = p.x, zAt = () => p.z, top = cyY + h / 2, bot = cyY - h / 2, hw = BS.W * 0.85 / 2, T = BS.T;   // the board's shafts are a little narrower than its gallery is tall
+                        const x = p.x, zAt = () => p.z, top = cyY + h / 2, bot = cyY - h / 2, hw = BS.W * 0.62 / 2, T = BS.T;   // the board's shafts are a little narrower than its gallery is tall
                         const dt = isCap ? false : ugDT, postulated = !!(rec && rec.role === 'postulated');
                         const fm = bsFill(solid ? BS.grey : BOARD.open, solid ? 3 : 0, dt, postulated ? 0.55 : 1);
                         const lm = bsLineMat(solid ? BS.ink : 0x5e5e5e, dt), dash = postulated ? [BS.W * 0.7, BS.W * 0.45] : null;
@@ -5864,6 +5864,7 @@ float bDots(vec2 q, float r0, float jit) {
             // from data/geology.json), the same way shafts/springs/xsec hotspots already do.
             const BD = geologyDetailedNow();
             const bandPos = { weath: [], sandDry: [], sand: [], marl: [], ko: [], km: [], hill: [] };
+            const secEdge = [];   // board profile: [x, top edge, bottom edge] of the drawn section, for its ink outline
             const gwPts = [];
             const depthPos = [];   // full-height (surface→base) opaque depth-only backdrop, see below
             const push = (band, x1, x2, t1, b1, t2, b2) => {
@@ -5895,6 +5896,7 @@ float bDots(vec2 q, float r0, float jit) {
                 if (BD) {   // the board's bands: the sandstone split into dry / water-bearing
                     const A = boardBands([sA, wA, gA, mA, kA, base], xa), B = boardBands([sB, wB, gB, mB, kB, base], xb);
                     A.forEach((a, j) => { if (!BOARD_BANDS[a[2]].skip) push(a[2], xa, xb, a[0], a[1], B[j][0], B[j][1]); });
+                    if (A[0][2] === 'hill') { secEdge.push([xa, A[0][1], A[3][1]]); if (i === N - 1) secEdge.push([xb, B[0][1], B[3][1]]); }
                 } else {
                 push('weath', xa, xb, sA, wA, sB, wB);   // weathered
                 push('sand', xa, xb, wA, gA, wB, gB);    // sandstone
@@ -5926,6 +5928,25 @@ float bDots(vec2 q, float r0, float jit) {
                 strataMeshes.push(mesh);
             });
 
+            // Board look: the panel outlines its section — a thin dark line along its top edge and its
+            // bottom edge, wherever the section is drawn (a strip in the face plane, world-unit width).
+            if (BD && secEdge.length > 1) {
+                const lw = sceneRadius(SHAFT_RADIUS_M) * 2.1 * 0.12, ep = [];
+                const strip = (k) => {
+                    for (let i = 0; i < secEdge.length - 1; i++) {
+                        const a = secEdge[i], b = secEdge[i + 1];
+                        if (a[1] - a[2] < 0.01 || b[1] - b[2] < 0.01) continue;
+                        const ya = a[k], yb = b[k], o = k === 1 ? -lw : lw;   // inside the section
+                        ep.push(a[0], ya, zF, a[0], ya + o, zF, b[0], yb, zF,  b[0], yb, zF, a[0], ya + o, zF, b[0], yb + o, zF);
+                    }
+                };
+                strip(1); strip(2);
+                const eg = new THREE.BufferGeometry();
+                eg.setAttribute('position', new THREE.Float32BufferAttribute(ep, 3));
+                const em = new THREE.Mesh(eg, new THREE.MeshBasicMaterial({ color: 0x262626, side: THREE.DoubleSide, depthWrite: false, transparent: true }));
+                em.position.z = 0.005; em.renderOrder = 3; em.raycast = () => {};
+                modelGroup.add(em); xsecClipMats.push(em.material);
+            }
             // Opaque depth-only backdrop, spanning the full surface→base height at the front
             // cut face. The strata bands above are deliberately depthWrite:false (so shafts and
             // gallery read in front of them) — but that also means nothing stops a background
