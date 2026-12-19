@@ -12,10 +12,9 @@ const abs = rel => fileURLToPath(new URL(rel, ROOT));
 const run = cmd => execSync(cmd, { stdio: 'inherit', cwd: abs('.') });
 
 // 1. Validate the SSOT (fails the build on error), then bake the runtime bundle + docs.
-//    bake.mjs runs validate.mjs itself; we also invoke it up-front so the gate is
-//    explicit and the build stops immediately on invalid data.
+//    bake.mjs runs validate.mjs first and stops there on invalid data, so nothing is
+//    written or deployed from a dataset that fails its checks.
 console.log('› validate + bake');
-run('node ' + abs('scripts/validate.mjs'));
 run('node ' + abs('scripts/bake.mjs'));
 
 // 2. Fresh dist/ each run.
@@ -42,7 +41,7 @@ const copyDir = (rel) => {
 copyFile('index.html');
 copyFile('manifest.json');
 copyDir('vendor');   // three.min.js (three.js + OrbitControls, npm run vendor:three)
-copyDir('assets');   // data.bundle.js (generated), geodata-walferdange.js, reference-fig2.jpg
+copyDir('assets');   // data.bundle.js (generated), terrain + building data, images
 copyDir('docs');     // human-readable knowledge base (optional)
 
 // 3b. Cache-busting: every <script src> in dist/index.html is a fixed filename that never

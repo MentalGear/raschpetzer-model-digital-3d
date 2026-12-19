@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Interactive 3D visualization of the Raschp\u00ebtzer Roman qanat (Walferdange, Luxembourg), driven by a cited Single Source of Truth.",
+  "description": "Interactive 3D visualization of the Raschpëtzer Roman qanat (Walferdange, Luxembourg), driven by a cited Single Source of Truth.",
   "scripts": {
     "dev": "vite",
     "predev": "node scripts/bake.mjs",
@@ -19,7 +19,9 @@
     "bake:overlays": "node scripts/bake-overlays.mjs",
     "bake:paths": "node scripts/bake-paths.mjs",
     "build": "node scripts/build.mjs",
-    "prebuild": "node scripts/validate.mjs",
+    "test": "playwright test --grep-invert @visual",
+    "test:visual": "playwright test --grep @visual",
+    "test:visual:baseline": "node tests/visual-baseline.mjs",
     "serve": "vite preview",
     "bake:context": "node scripts/bake-context.mjs",
     "bake:buildings": "node scripts/bake-buildings.mjs",
@@ -27,8 +29,9 @@
     "vendor:three": "esbuild scripts/three-entry.js --bundle --minify --format=iife --legal-comments=inline --outfile=vendor/three.min.js"
   },
   "devDependencies": {
-    "vite": "^5.4.11",
+    "@playwright/test": "^1.63.0",
+    "esbuild": "^0.25.0",
     "three": "0.187.0",
-    "esbuild": "^0.25.0"
+    "vite": "^5.4.11"
   }
 }
