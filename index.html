@@ -4089,7 +4089,7 @@ float bDots(vec2 q, float r0, float jit) {
             // so they scale like a drawing and stay visible at any pixel ratio).
             const BS = QD ? (() => {
                 const W = sceneRadius(SHAFT_RADIUS_M) * 2.1;   // shaft width
-                return { W, HG: W * 0.95, T: W * 0.14, WT: W * 0.25, grey: 0x9a9a9a, LH: 0.4, ink: 0x111111, water: 0x3181e3, waterInf: 0x6ba5e3, D: W * 0.35, fills: {}, lines: {},
+                return { W, HG: W * 0.95, T: W * 0.14, WT: W * 0.25, grey: 0x9a9a9a, LH: 0.34, ink: 0x111111, water: 0x3181e3, waterInf: 0x6ba5e3, D: W * 0.35, fills: {}, lines: {},
                     pickMat: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, transparent: true, opacity: 0 }) };
             })() : null;
             const bsFill = (color, pat, dt, op = 1, side = THREE.DoubleSide) => {
@@ -4392,10 +4392,10 @@ float bDots(vec2 q, float r0, float jit) {
             if (QD) ((SSOT.gallery.gallery.boardShafts || {}).postulated || []).forEach(q => {
                 const A = shaftBaseById[q.from], B = shaftBaseById[q.to];
                 if (!A || !B || shaftHeadY[q.from] == null || shaftHeadY[q.to] == null) return;
-                const x = A.x + (B.x - A.x) * q.t, z = A.z + (B.z - A.z) * q.t, hw = BS.W / 2;
+                const x = A.x + (B.x - A.x) * q.t, z = A.z + (B.z - A.z) * q.t, hw = BS.W * 0.62 / 2;
                 const top = shaftHeadY[q.from] + (shaftHeadY[q.to] - shaftHeadY[q.from]) * q.t, gTop = A.y + (B.y - A.y) * q.t + BS.HG;
                 if (top <= gTop) return;
-                const zAt = () => z, dash = [BS.W * 0.7, BS.W * 0.45], lm = bsLineMat(0x5e5e5e, ugDT);
+                const zAt = () => z, dash = [BS.W * 0.7, BS.W * 0.45], lm = bsLineMat(0x333333, ugDT);
                 const m = bsPrism([[x - hw, gTop], [x + hw, gTop], [x + hw, top], [x - hw, top]], zAt, BS.pickMat);
                 m.renderOrder = 6; m.userData = { name: q.id, depthUnits: top - gTop, topY: top, x, z, documented: false, vecMode: 'none', vecLayer: 'shaft' };
                 subsurfaceGroup.add(m); shaftMeshes.push(m);
@@ -4771,14 +4771,17 @@ float bDots(vec2 q, float r0, float jit) {
                     const a = new THREE.Vector3(p1.x - halfLen, y, p1.z);
                     const b = new THREE.Vector3(p1.x + halfLen, y, p1.z);
                     if (QD) {
-                        const ah = BS.HG * 0.8;
+                        const ah = BS.HG * 0.7;
                         boardBand([a, b], { color: BOARD.open, pat: 0, edge: BS.ink, height: ah, capStart: true, capEnd: true });
-                        // as on the panel: grey stippled spoil wedges in both arms, deepest at the far ends
+                        // as on the panel: grey stippled spoil in both arms, filling them at the far ends and
+                        // thinning (concave) toward the shaft — on the floor in the west arm, under the roof in the east
                         [-1, 1].forEach(sg => {
-                            const xe = p1.x + sg * halfLen, xs = p1.x + sg * BS.W * 0.75, yb = y + BS.T * 0.4;
-                            const poly = [[xe, yb], [xs, yb], [xs, yb + ah * 0.12], [xe, yb + ah * 0.62]];
+                            const xe = p1.x + sg * halfLen, xs = p1.x + sg * BS.W * 0.45, flip = sg > 0 ? (sg === (params.flipWE ? -1 : 1)) : (params.flipWE);
+                            const y0 = flip ? y + ah - BS.T * 0.4 : y + BS.T * 0.4, dir = flip ? -1 : 1, edge = [];
+                            for (let k = 0; k <= 10; k++) { const u = k / 10; edge.push([xs + (xe - xs) * u, y0 + dir * ah * (0.1 + 0.8 * (1 - (1 - u) * (1 - u)))]); }
+                            const poly = [[xe, y0], [xs, y0], ...edge];
                             const w = bsPrism(poly, () => p1.z, bsFill(BS.grey, 3, ugDT)); w.renderOrder = 6; w.raycast = () => {}; subsurfaceGroup.add(w);
-                            const e = bsLine([poly[3], poly[2]], () => p1.z, BS.T * 0.8, bsLineMat(BS.ink, ugDT)); e.renderOrder = 7; subsurfaceGroup.add(e);
+                            const e = bsLine(edge, () => p1.z, BS.T * 0.6, bsLineMat(BS.ink, ugDT)); e.renderOrder = 7; subsurfaceGroup.add(e);
                         });
                     } else tunnelDashed([a, b], COL.qanatDry);
                     const s = createTextSprite('Sounding gallery (P1) — no channel', '#8a7a5d', 13);
@@ -4873,7 +4876,7 @@ float bDots(vec2 q, float r0, float jit) {
                     ol.renderOrder = 6; subsurfaceGroup.add(ol);
                     if (params.labelPlaces) {
                         const vl = createTextSprite('visitor gallery', '#c2307e', 18);
-                        vl.scale.set(3.8, 0.72, 1); vl.position.set(b.x, b.y - 1.9, b.z);   // below the P-7A name/depth row, clear of it vl.material.depthTest = false;
+                        vl.scale.set(3.8, 0.72, 1); vl.position.set(b.x, b.y - 0.55, b.z); vl.material.depthTest = false;   // just under its far end
                         subsurfaceGroup.add(vl);   // underground: shown and faded with the qanat
                     }
                 }
