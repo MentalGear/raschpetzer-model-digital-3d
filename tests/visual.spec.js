@@ -22,8 +22,9 @@ async function shot(page, name, slack = 0) {
   await waitNetworkQuiet(page);
   await page.waitForTimeout(400);   // a few more frames at the held instant (late texture uploads)
   // soft: a difference in one picture does not hide the others. Masked: the title's rotating fact
-  // line, the one thing on screen that changes on a real-time timer.
-  await expect.soft(page).toHaveScreenshot(name + '.png', { mask: [page.locator('#at-subsub')], maxDiffPixels: slack });
+  // line, the one thing on screen that changes on a real-time timer. The long timeout is for slow
+  // machines: the picture is taken until two in a row agree.
+  await expect.soft(page).toHaveScreenshot(name + '.png', { mask: [page.locator('#at-subsub')], maxDiffPixels: slack, timeout: 120_000 });
 }
 
 test('explore view and every quick-view preset', TAG, async ({ page }) => {

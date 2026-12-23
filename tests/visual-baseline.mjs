@@ -17,7 +17,7 @@ try {
   console.log(`› baseline from ${ref} (${sha.slice(0, 9)})`);
   execSync(`git archive ${sha} | tar -x -C ${JSON.stringify(dir)}`, { cwd: REPO, stdio: 'inherit' });
   rmSync(join(REPO, 'tests/__screenshots__'), { recursive: true, force: true });
-  const r = spawnSync('npx', ['playwright', 'test', '--grep', '@visual', '--update-snapshots'],
+  const r = spawnSync('npx', ['playwright', 'test', '--grep', '@visual', '--workers=1', '--update-snapshots'],
     { cwd: REPO, stdio: 'inherit', env: { ...process.env, APP_ROOT: dir } });
   process.exitCode = r.status ?? 1;
 } finally {

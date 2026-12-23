@@ -20,7 +20,7 @@
     "bake:paths": "node scripts/bake-paths.mjs",
     "build": "node scripts/build.mjs",
     "test": "playwright test --grep-invert @visual",
-    "test:visual": "playwright test --grep @visual",
+    "test:visual": "playwright test --grep @visual --workers=1",
     "test:visual:baseline": "node tests/visual-baseline.mjs",
     "serve": "vite preview",
     "bake:context": "node scripts/bake-context.mjs",
