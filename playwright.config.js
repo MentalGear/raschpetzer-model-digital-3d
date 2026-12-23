@@ -14,7 +14,7 @@ export default defineConfig({
   // Visual baselines are not committed (fonts and GL differ between machines): they are made
   // from a reference checkout on the same machine, see tests/visual.spec.js.
   snapshotPathTemplate: 'tests/__screenshots__/{arg}{ext}',
-  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0, threshold: 0.1, animations: 'disabled' } },
+  expect: { toHaveScreenshot: { threshold: 0.1, animations: 'disabled' } },
   use: {
     viewport: { width: 900, height: 560 },   // small: software WebGL is fill-rate bound (the visual spec sets its own size)
     deviceScaleFactor: 1,

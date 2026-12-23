@@ -46,6 +46,11 @@ export async function openApp(page, opts = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 300)); });
+  // requests in flight, for waitNetworkQuiet (Playwright's own 'networkidle' never settles with routed requests)
+  const net = page.__net = { inflight: 0, last: Date.now() };
+  page.on('request', () => { net.inflight++; net.last = Date.now(); });
+  const done = () => { net.inflight = Math.max(0, net.inflight - 1); net.last = Date.now(); };
+  page.on('requestfinished', done); page.on('requestfailed', done);
   await page.route(ORIGIN + '/**', route => {
     const u = new URL(route.request().url());
     const file = path.join(APP_ROOT, decodeURIComponent(u.pathname));
@@ -94,11 +99,14 @@ export function releaseSim(page) {
   return page.evaluate(() => { window.__simHoldAt = null; });
 }
 
-/** Wait until the page has made no network request for `quietMs` (textures and lazy scripts are in). */
-export async function waitNetworkQuiet(page, quietMs = 1500) {
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(quietMs);
-  await page.waitForLoadState('networkidle');
+/** Wait until the page has had no request in flight for `quietMs` (textures and lazy scripts are in). */
+export async function waitNetworkQuiet(page, quietMs = 1200) {
+  const net = page.__net;
+  for (let t0 = Date.now(); Date.now() - t0 < 120_000;) {
+    if (net.inflight === 0 && Date.now() - net.last >= quietMs) return;
+    await page.waitForTimeout(100);
+  }
+  throw new Error('the page never stopped loading (' + net.inflight + ' requests in flight)');
 }
 
 /** Flip a panel checkbox the way a click does (fires its change listener). */

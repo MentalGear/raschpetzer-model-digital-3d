@@ -13,21 +13,27 @@ import { openApp, holdSim, releaseSim, waitNetworkQuiet, expectNoErrors } from '
 
 const TAG = { tag: '@visual' };
 test.use({ viewport: { width: 1200, height: 760 } });
+test.setTimeout(900_000);   // several held frames per test, at full size, in software WebGL
 
-async function shot(page, name) {
+// `slack`: pixels allowed to differ. 0 in the explore view (it settles completely). The tour
+// shots start from a moving camera, so easing values a frame apart leave a few dozen of the
+// 912,000 pixels different between two runs of the same commit; they get a small allowance.
+async function shot(page, name, slack = 0) {
   await waitNetworkQuiet(page);
   await page.waitForTimeout(400);   // a few more frames at the held instant (late texture uploads)
-  await expect(page).toHaveScreenshot(name + '.png');
+  // soft: a difference in one picture does not hide the others. Masked: the title's rotating fact
+  // line, the one thing on screen that changes on a real-time timer.
+  await expect.soft(page).toHaveScreenshot(name + '.png', { mask: [page.locator('#at-subsub')], maxDiffPixels: slack });
 }
 
 test('explore view and every quick-view preset', TAG, async ({ page }) => {
   const { errors } = await openApp(page);
-  await holdSim(page, 3000);
+  await holdSim(page, 1500);
   await shot(page, 'explore-default');
   const presets = await page.$$eval('.preset-card', els => els.map(e => e.dataset.preset));
   for (const key of presets) {
     await releaseSim(page);
-    await holdSim(page, 4000, key => document.querySelector(`.preset-card[data-preset="${key}"]`).click(), key);
+    await holdSim(page, 2500, key => document.querySelector(`.preset-card[data-preset="${key}"]`).click(), key);
     await shot(page, 'preset-' + key);
   }
   expectNoErrors(errors);
@@ -36,7 +42,7 @@ test('explore view and every quick-view preset', TAG, async ({ page }) => {
 test('explore view with the map layers on', TAG, async ({ page }) => {
   const { errors } = await openApp(page, { ui: { baseLayer: 'satellite', showPaths: true, showOverflow: true, showAux: true, showSounding: true,
     showSteps: true, showResearchStatus: true, showPerched: true, showDip: true, labelDepths: true, contourHeights: true, overlay: { aquifer: true } } });
-  await holdSim(page, 3000);
+  await holdSim(page, 1500);
   await shot(page, 'explore-layers');
   expectNoErrors(errors);
 });
@@ -64,7 +70,7 @@ test('title-screen tour: start, the cut at P5, the villa stop, the final overvie
     expect(j, name).toBeGreaterThanOrEqual(0);
     await releaseSim(page);
     await holdSim(page, ms, j => attractGotoDot(j), j);
-    await shot(page, name);
+    await shot(page, name, 300);
   }
   expectNoErrors(errors);
 });

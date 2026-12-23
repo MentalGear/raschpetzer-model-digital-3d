@@ -36,9 +36,16 @@ jobs:
       - name: Visual baseline from the base commit
         if: github.event_name == 'pull_request'
         run: npm run test:visual:baseline -- ${{ github.event.pull_request.base.sha }}
+      # Not blocking: a pull request that is meant to look different fails here by design. The
+      # step's result and the report show whether, and where, the pictures differ.
       - name: Visual comparison
+        id: visual
         if: github.event_name == 'pull_request'
+        continue-on-error: true
         run: npm run test:visual
+      - name: Note a visual difference
+        if: steps.visual.outcome == 'failure'
+        run: echo "::warning::The page looks different from the base commit. See the 'Visual comparison' step and the playwright-report artifact."
       - name: Upload the report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
