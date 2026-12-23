@@ -422,13 +422,12 @@
         .btn-row button:hover { background: var(--panel-surface-hover); }
         .btn-row button.active { background: var(--accent-blue); border-color: var(--accent-blue); color: #fff; font-weight: 600; }
         /* Camera controls: compact 2x2 grid + N/E/S/W segmented control + a tools cluster */
-        .btn-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-        .btn-grid button, .btn-tools button {
+        .btn-tools button {
             background: var(--panel-surface); color: var(--panel-text); border: 1px solid rgba(var(--panel-fg-rgb), 0.12);
             border-radius: 6px; padding: 8px 2px; font-size: 0.72rem; cursor: pointer; transition: background 0.12s; }
         .btn-tools button { padding: 8px 6px; font-size: 0.76rem; }
-        .btn-grid button:hover, .btn-tools button:hover { background: var(--panel-surface-hover); }
-        .btn-grid button.active, .btn-tools button.active {
+        .btn-tools button:hover { background: var(--panel-surface-hover); }
+        .btn-tools button.active {
             background: var(--accent-blue); border-color: var(--accent-blue); color: #fff; font-weight: 600; }
         .dev-toggle { width: 100%; background: var(--panel-surface); color: var(--panel-text-dim); border: 1px solid rgba(var(--panel-fg-rgb), 0.12);
             border-radius: 6px; padding: 9px 6px; font-size: 0.76rem; cursor: pointer; transition: background 0.12s; }
@@ -591,7 +590,7 @@
             #param-year::-moz-range-thumb { width: 44px; height: 44px; }
             #tl-playhead { width: 26px; height: 26px; border-width: 4px; }
             /* Close buttons → 44px tap targets. */
-            #info-close, #drawer-close { width: 44px; height: 44px; display: flex;
+            #drawer-close { width: 44px; height: 44px; display: flex;
                 align-items: center; justify-content: center; font-size: 1.7rem; }
             #compass { width: 56px; height: 56px; }
         }
@@ -823,11 +822,6 @@
                 radial-gradient(ellipse 75% 85% at 100% 0%, rgba(var(--at-dark),0.92) 0%, rgba(var(--at-dark),0.66) 32%, rgba(var(--at-dark),0.20) 62%, rgba(var(--at-dark),0) 80%),
                 radial-gradient(ellipse 60% 45% at 0% 100%, rgba(var(--at-dark),0.74) 0%, rgba(var(--at-dark),0.36) 45%, rgba(var(--at-dark),0) 75%),
                 linear-gradient(to top, rgba(12,14,20,0.45) 0%, rgba(12,14,20,0) 22%); }
-        /* Faint fresco/plaster grain over the red corner only (SVG turbulence, masked). */
-        #attract .at-grain { position: absolute; inset: 0; opacity: 0.22; mix-blend-mode: overlay;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-            -webkit-mask-image: radial-gradient(ellipse 70% 80% at 100% 0%, #000 0%, rgba(0,0,0,0.6) 40%, transparent 70%);
-            mask-image: radial-gradient(ellipse 70% 80% at 100% 0%, #000 0%, rgba(0,0,0,0.6) 40%, transparent 70%); }
         /* Optional (Settings → "Blur behind title & captions", off by default): a plain
            backdrop blur on a lightly tinted panel behind the title and the caption, for
            legibility over busy shots. Off = the corner gradient + text shadows alone. */
@@ -1888,8 +1882,6 @@
             showQanat: true,              // the subsurface (shafts, gallery, water); off = only the ground surface
             showWalkTown: false,          // visitor route: on foot from the town centre (data/tour.json walkway)
             showWalkParking: false,       // visitor route: from the car park (data/tour.json walkwayParking)
-            buildingsGhostTown: true,     // only landmark buildings (data/poi.json buildingRadius) solid; the rest faint ghosts
-            hqBuildings: /[?&]hq=0\b/.test(location.search) ? false : (/[?&]hq=1\b/.test(location.search) || Math.max(innerWidth, innerHeight) * (window.devicePixelRatio || 1) >= 1900),   // HQ building atlases (big screens / ?hq=1)
             hqAssets: /[?&]hq=0\b/.test(location.search) ? false : (/[?&]hq=1\b/.test(location.search) || Math.max(innerWidth, innerHeight) * (window.devicePixelRatio || 1) >= 1900),   // high-quality textures: HQ building atlases + finer context aerial; on by itself on big screens (?hq=0 / ?hq=1 override)
             attractReveal: 'mixed',       // how the tour reveals the qanat: 'mixed' (slice for the wide shot, trench for close-ups) | 'cut' (terrain trench) | 'slice' (whole landscape cut along the qanat) | 'split' (split screen)
             attractBlur: false,           // frosted-glass (backdrop blur) panels and captions everywhere — GPU-heavy, so off by default
@@ -2013,7 +2005,7 @@
 
         // --- Single Source of Truth (data.bundle.js -> window.SSOT) ---
         const SSOT = window.SSOT;
-        const MODEL_CONFIG = SSOT.modelConfig || SSOT['model-config'] || {};
+        const MODEL_CONFIG = SSOT['model-config'] || {};
 
         // Visualization colours (single source: model-config.json), with safe fallbacks.
         const COL = Object.assign({
@@ -2058,7 +2050,6 @@
         // scales params.width/depth by `surround` so the core stays constant scale while
         // the terrain grows outward.
         const BASE_WIDTH = params.width;
-        const BASE_DEPTH = params.depth;
 
         const SHAFTS = SSOT.shafts.shafts;
         const shaftById = Object.fromEntries(SHAFTS.map(s => [s.id, s]));
@@ -2111,9 +2102,6 @@
         // by the "Qanat at front edge" debug mode to pin the cross-section right at the qanat.
         const _shaftLats = SHAFTS.filter(s => s.geo).map(s => s.geo.lat);
         const QANAT_LAT_S = _shaftLats.length ? Math.min(..._shaftLats) : 49.6659;
-        // Northernmost georeferenced shaft latitude — the qanat's back (-Z/north) edge, used
-        // by the "Symmetric" front-gap option to mirror the same margin on that side too.
-        const QANAT_LAT_N = _shaftLats.length ? Math.max(..._shaftLats) : 49.6659;
         // The qanat is NOT one straight line: shaft notes document a real bend at P1 ("at the
         // bend in the route") — P-7A/P-5A/P-5/P-4 sit on a separate west leg, 40-80 m off the
         // P-1..P9 run (confirmed by fitting both). QANAT_LAT_S/N above span BOTH legs, so their
@@ -5369,7 +5357,7 @@ float bDots(vec2 q, float r0, float jit) {
             for (let i = 0, acc = 0; i < t.length; i++) { start[i] = t[i] ? acc : -1; if (t[i]) acc += B3.r[i] & 0x3fff; }
             return { atlases: S.atlases, t, uv, start, tex: [] };
         }
-        const wantHqBuildings = () => !!(params.hqAssets || params.hqBuildings);
+        const wantHqBuildings = () => !!params.hqAssets;
         function act3d() {
             if (B3 || !window.RASCH_BUILDINGS3D) return B3;
             const D = window.RASCH_BUILDINGS3D;
@@ -6622,7 +6610,6 @@ float bDots(vec2 q, float r0, float jit) {
             }
             if (!params.mountainName || !sitePg || !camera || !renderer) { siteLbl.style.opacity = 0; return; }
             const p = sitePg.group.getWorldPosition(_poiTmp).clone();
-            const dist = 0;
             const v = p.project(camera);
             const R = renderer.domElement.getBoundingClientRect();
             // Explore view: fades out exactly as the detailed markers fade in (site level of detail). The title
@@ -7536,7 +7523,6 @@ float bDots(vec2 q, float r0, float jit) {
             });
             document.getElementById('param-other-buildings').addEventListener('change', e => {
                 params.otherBuildings = e.target.value;
-                params.buildingsGhostTown = params.otherBuildings !== 'full';
             });
             document.getElementById('param-mountain-name').addEventListener('change', e => { params.mountainName = e.target.checked; });
             // Live, no rebuild: the subsurface group's visibility and the route ribbons are set per frame.
@@ -7897,7 +7883,6 @@ float bDots(vec2 q, float r0, float jit) {
 
             hydrateControlsFromParams();   // reflect any ?ui=-restored params into the controls
             setupShaftInteraction();
-            updateControlVisibility();
         }
 
         // --- Timeline slider: colour bands per era + a live year/period readout ------
@@ -7905,10 +7890,7 @@ float bDots(vec2 q, float r0, float jit) {
             build: '#e08a2b', use: '#2f7fd6', dormant: '#7c8794',
             rediscovery: '#2fae66', investigation: '#22b8b0', exploration: '#8b5cf6'
         };
-        const TL_KIND_LABEL = { build: 'Built', use: 'In service', dormant: 'Dormant',
-            rediscovery: 'Rediscovery', investigation: 'Investigation', exploration: 'Exploration' };
         // Two macro-phases: the ancient aqueduct life-cycle vs. the modern research campaigns.
-        const TL_ANCIENT = ['build', 'use', 'dormant'];
         const TL_MODERN = ['rediscovery', 'investigation', 'exploration'];
         const TL_DORMANT_START = 350;   // antiquity | modern boundary (start of the dormant gap)
         // Which macro-era + colour a given year sits in (drives the big header pill).
@@ -8074,13 +8056,6 @@ float bDots(vec2 q, float r0, float jit) {
             document.getElementById('tl-play').addEventListener('click', () => tlPlaying ? tlPause() : tlPlay());
             document.getElementById('tl-present').addEventListener('click', () => { tlPause(); tlSetT(1, true); });
             updateTimelineReadout();
-        }
-
-        // Show only the controls that affect the current view.
-        function updateControlVisibility() {
-            // Reserved for future conditional control visibility (the schematic qanat
-            // layout — the only thing this used to gate — has been removed; the faithful
-            // georeferenced layout is now the only mode).
         }
 
         // --- Camera helpers: default view + smooth fly-to ---
@@ -8302,20 +8277,6 @@ float bDots(vec2 q, float r0, float jit) {
                 const dir = new THREE.Vector3().subVectors(camera.position, controls.target).setLength(clamped);
                 camera.position.copy(controls.target).add(dir);
             }
-        }
-
-        // Re-anchor the orbit pivot on the qanat when the terrain size (surround) or framing
-        // changes. Zoom-to-cursor and panning drift controls.target away from the qanat; after
-        // a resize that stale pivot makes rotation feel off-centre. Snap the pivot back to the
-        // qanat centre (DEFAULT_CAM.target, recomputed by buildParametricModel) while shifting
-        // the camera by the same delta, so the view direction and distance are preserved.
-        function recenterPivotOnQanat() {
-            if (!controls || !camera || !initialViewSet) return;
-            const delta = DEFAULT_CAM.target.clone().sub(controls.target);
-            if (delta.lengthSq() < 1e-9) return;
-            controls.target.add(delta);
-            camera.position.add(delta);
-            controls.update();
         }
 
         function setupZoomToCursor() {
@@ -10438,16 +10399,6 @@ float bDots(vec2 q, float r0, float jit) {
                 text: 'Walfer lies in the Alzette valley; the Raschpëtzer runs under the wooded Pëtschend plateau to the north-east.' });
             return shots;
         }
-        // Great-circle-ish distance (m) and 8-point compass word from geo a to geo b.
-        function geoDistM(a, b) {
-            const k = 111320, c = Math.cos((a.lat + b.lat) / 2 * Math.PI / 180);
-            return Math.hypot((b.lon - a.lon) * k * c, (b.lat - a.lat) * k);
-        }
-        function compassWord(a, b) {
-            const c = Math.cos((a.lat + b.lat) / 2 * Math.PI / 180);
-            const deg = (Math.atan2((b.lon - a.lon) * c, b.lat - a.lat) * 180 / Math.PI + 360) % 360;
-            return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(deg / 45) % 8];
-        }
         function attractPose(shot, secs) {
             if (shot.sampleT) return shot.sampleT(secs);   // a user-authored path (camera path editor), with holds
             if (shot.sample) {   // the built-in flight
@@ -11130,7 +11081,6 @@ float bDots(vec2 q, float r0, float jit) {
                 if (params[k] && typeof params[k] === 'object') Object.assign(params[k], sceneClone(sc[k])); else params[k] = sc[k];
                 if (!SCENE_LIVE_KEYS.has(k)) rebuild = true;
             }
-            params.buildingsGhostTown = params.otherBuildings !== 'full';
             if (hydrateControlsHook) hydrateControlsHook();
             const show = (id, on) => { const e = document.getElementById(id); if (e) e.style.display = on ? '' : 'none'; };
             show('grp-contours', params.showContourLines); show('grp-poi-opts', params.showPois);

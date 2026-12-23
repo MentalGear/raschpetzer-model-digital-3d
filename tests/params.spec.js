@@ -29,7 +29,7 @@ const CONTROLS = {
 // options without a control of that kind: constants, derived values, the nav-mode buttons,
 // the timeline (its slider is a position, not the year), the overlay group (four checkboxes), dev mode
 const NO_CONTROL = ['plateauHeight', 'width', 'depth', 'baseY', 'terrainSource', 'navMode', 'year', 'overlay',
-  'buildingsGhostTown', 'hqBuildings', 'qanatFront', 'devMode'];
+  'qanatFront', 'devMode'];
 const OVERLAY_CONTROLS = { aquifer: 'ov-aquifer', contours: 'ov-contours', spot: 'ov-spot', break: 'ov-break' };
 // KNOWN BUG (cleanup plan S1): this checkbox is not re-synced from `params`. Remove the entry when fixed.
 const NOT_HYDRATED = ['showContourLines'];
