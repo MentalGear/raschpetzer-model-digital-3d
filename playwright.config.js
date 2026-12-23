@@ -5,8 +5,10 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: 'tests',
   testMatch: /.*\.spec\.js$/,
-  timeout: 300_000,            // software WebGL is slow: a page load alone takes many seconds
-  fullyParallel: false,
+  // software WebGL is slow (a page load alone takes many seconds), and a CI runner is several
+  // times slower again than a workstation
+  timeout: process.env.CI ? 1_500_000 : 300_000,
+  fullyParallel: true,         // every test opens its own page; CI also splits them over shards
   workers: process.env.PW_WORKERS ? +process.env.PW_WORKERS : 2,
   retries: 0,
   forbidOnly: !!process.env.CI,

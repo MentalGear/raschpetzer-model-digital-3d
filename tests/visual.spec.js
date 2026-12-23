@@ -13,7 +13,7 @@ import { openApp, holdSim, releaseSim, waitNetworkQuiet, expectNoErrors } from '
 
 const TAG = { tag: '@visual' };
 test.use({ viewport: { width: 1200, height: 760 } });
-test.setTimeout(900_000);   // several held frames per test, at full size, in software WebGL
+test.setTimeout(process.env.CI ? 2_400_000 : 900_000);   // several held frames per test, at full size, in software WebGL
 
 // `slack`: pixels allowed to differ. 0 in the explore view (it settles completely). The tour
 // shots start from a moving camera, so easing values a frame apart leave a few dozen of the

@@ -14,9 +14,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The functional tests, split over four runners (software WebGL on a runner is slow).
   test:
+    name: Functional tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Functional tests
+        run: npm test -- --shard=${{ matrix.shard }}/4
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # The pictures of this commit against pictures of the base commit, made on this same runner.
+  # A refactor must be pixel-identical. Not blocking: a pull request that is meant to look
+  # different fails the comparison by design; the step's result and the report show whether,
+  # and where, the pictures differ.
+  visual:
+    name: Visual comparison with the base commit
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,29 +65,20 @@ jobs:
         run: npm ci
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Functional tests
-        run: npm test
-      # The pictures of this commit against pictures of the base commit, made on this same runner.
-      # A refactor must be pixel-identical; a change that is meant to look different shows up here
-      # (the report with the differences is uploaded) and is for the reviewer to accept.
       - name: Visual baseline from the base commit
-        if: github.event_name == 'pull_request'
         run: npm run test:visual:baseline -- ${{ github.event.pull_request.base.sha }}
-      # Not blocking: a pull request that is meant to look different fails here by design. The
-      # step's result and the report show whether, and where, the pictures differ.
       - name: Visual comparison
         id: visual
-        if: github.event_name == 'pull_request'
         continue-on-error: true
         run: npm run test:visual
       - name: Note a visual difference
         if: steps.visual.outcome == 'failure'
-        run: echo "::warning::The page looks different from the base commit. See the 'Visual comparison' step and the playwright-report artifact."
+        run: echo "::warning::The page looks different from the base commit. See the 'Visual comparison' step and the visual-report artifact."
       - name: Upload the report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: visual-report
           path: |
             playwright-report/
             test-results/
