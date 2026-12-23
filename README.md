@@ -110,7 +110,10 @@ python3 -m http.server 8000  # then open http://localhost:8000/
 ## Project structure
 
 ```
-index.html                 # the app (Three.js r187, single file)
+index.html                 # the page: markup, and the list of scripts in loading order
+css/app.css                # the styles
+src/                       # the app (Three.js r187): classic scripts sharing one global scope,
+                           #   loaded in the order index.html lists them (params → data → … → main)
 vendor/three.min.js        # three.js + OrbitControls as the global THREE (npm run vendor:three)
 assets/                    # baked terrain, buildings, map drapes, photos; data.bundle.js (generated)
 data/                      # ── Single Source of Truth (edit here) ──
@@ -238,7 +241,7 @@ npm run test:visual                   # the working tree must match them pixel f
 ## Deploy (static / GitHub Pages)
 
 `npm run build` validates the SSOT, bakes the data, and assembles a clean,
-self-contained static site into `dist/` (index.html + `vendor/`, `assets/`,
+self-contained static site into `dist/` (index.html + `css/`, `src/`, `vendor/`, `assets/`,
 `docs/`). Because every asset reference is relative, the output works from any
 base path, so any static host will serve it — just point it at `dist/`.
 

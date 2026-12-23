@@ -41,10 +41,12 @@ const copyDir = (rel) => {
 copyFile('index.html');
 copyFile('manifest.json');
 copyDir('vendor');   // three.min.js (three.js + OrbitControls, npm run vendor:three)
+copyDir('css');      // the page's styles
+copyDir('src');      // the app's scripts (classic scripts, loaded in order by index.html)
 copyDir('assets');   // data.bundle.js (generated), terrain + building data, images
 copyDir('docs');     // human-readable knowledge base (optional)
 
-// 3b. Cache-busting: every <script src> in dist/index.html is a fixed filename that never
+// 3b. Cache-busting: every <script src> and stylesheet in dist/index.html is a fixed filename that never
 // changes between deploys (vendor/three.min.js, assets/data.bundle.js, ...), so a browser or
 // the GitHub Pages CDN caching one under its old headers has no signal that a new deploy
 // happened — it can keep serving stale JS/data indefinitely. GitHub Pages doesn't let us set
@@ -60,9 +62,12 @@ const indexPath = abs('dist/index.html');
 const busted = readFileSync(indexPath, 'utf8').replace(
   /<script src="([^"]+)"><\/script>/g,
   (whole, src) => /^https?:\/\//.test(src) ? whole : `<script src="${src}?v=${version}"></script>`
+).replace(
+  /<link rel="stylesheet" href="([^"]+)">/g,
+  (whole, href) => /^https?:\/\//.test(href) ? whole : `<link rel="stylesheet" href="${href}?v=${version}">`
 );
 writeFileSync(indexPath, busted);
-console.log('› cache-busted <script src> refs with ?v=' + version);
+console.log('› cache-busted <script src> and stylesheet refs with ?v=' + version);
 
 // 4. Report.
 console.log('› copied into dist/:');

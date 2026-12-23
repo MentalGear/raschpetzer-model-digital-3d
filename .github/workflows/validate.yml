@@ -11,6 +11,8 @@ on:
       - 'assets/data.bundle.js'
       - 'docs/RASCHPETZER_DATA.md'
       - 'package.json'
+      - 'index.html'
+      - 'src/**'
       - '.github/workflows/validate.yml'
   pull_request:
     paths:
@@ -19,6 +21,8 @@ on:
       - 'assets/data.bundle.js'
       - 'docs/RASCHPETZER_DATA.md'
       - 'package.json'
+      - 'index.html'
+      - 'src/**'
       - '.github/workflows/validate.yml'
 
 jobs:
