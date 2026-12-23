@@ -1842,7 +1842,6 @@
             width: 70,
             depth: 40,
             baseY: -2,
-            terrainSource: 'geodata',     // GeoData (LiDAR) is the only terrain source
             vExag: 1.0,                   // TRUE vertical exaggeration (1.0 = true scale)
             surround: 1.0,                // how much surrounding DEM to show — default to max (full window)
             navMode: 'normal',            // camera navigation: 'normal' (map-like, default) | 'power' (free orbit)
@@ -1934,9 +1933,9 @@
         //   from the real geodata extent on every build (see the `params.width = ...` /
         //   `params.depth = ...` lines), so they'd differ from their hardcoded defaults on
         //   every single load regardless of anything the user touched, polluting every ?ui=
-        //   with noise. plateauHeight/baseY/terrainSource are never reassigned at all (kept
+        //   with noise. plateauHeight/baseY are never reassigned at all (kept
         //   here only as documentation of the same "not a real option" category).
-        const PARAMS_URL_EXCLUDE = new Set(['devMode', 'showHitboxes', 'plateauHeight', 'width', 'depth', 'baseY', 'terrainSource']);
+        const PARAMS_URL_EXCLUDE = new Set(['devMode', 'showHitboxes', 'plateauHeight', 'width', 'depth', 'baseY']);
         function paramsDiff() {
             const diff = {};
             for (const k in DEFAULT_PARAMS) {
@@ -2147,10 +2146,9 @@
         // In GeoData mode shafts sit at their real geo coords on the LiDAR terrain; otherwise
         // they fall back to the schematic modelPos (scaled by QSCALE).
         function applyQanatScale() {
-            const geo = (params.terrainSource === 'geodata');
             pillarDefs = SHAFT_BASE.map(p => {
                 const rec = shaftById[p.id];
-                if (geo && rec && rec.geo) {
+                if (rec && rec.geo) {
                     const s = geoToScene(rec.geo.lat, rec.geo.lon);
                     return { id: p.id, x: s.x, z: s.z };
                 }
@@ -2645,7 +2643,7 @@
             }
             if (!params.xsecCutaway || !modelGroup || !lastBasePts.length) return;
             const halfW = params.width / 2, base = params.baseY;
-            const geoMode = (params.terrainSource === 'geodata' && geodata.ready);
+            const geoMode = geodata.ready;
             const C = strataColors();
             const cutZ = xsecRouteZ;
             const HOLE_H = metersToYDepth(1.9);   // matches buildDetailedGallery's fixed profile
@@ -2853,7 +2851,7 @@
         //     (Walferdange / Helmsange, Luxembourg). Fetched client-side at runtime;
         //     falls back to a baked morphological grid if the network is unavailable. ---
         // grid: normalized 0..1 elevation, `cols` west->east, `rows` north->south.
-        const geodata = { ready: false, loading: false, source: '', data: null,
+        const geodata = { ready: false, source: '', data: null,
                           cols: 0, rows: 0, minM: 0, maxM: 0 };
 
         // --- Optional hi-res inset: a small, denser LiDAR patch over just the immediate
@@ -3000,7 +2998,6 @@
         // plateau (~440 m). Matches geodata-walferdange.js.
         // LiDAR corridor grid (ACT 2019 0.5 m DTM, re-baked). Full sampled extent:
         const GEO_BBOX = { west: 6.138, east: 6.162, south: 49.6618, north: 49.6708 };
-        const GEO_COLS = 40, GEO_ROWS = 22;
 
         // Default rendered window = a 1000 m SQUARE patch of ground centred on the grid at
         // "Surrounding area" = 1x, framing the ~300 m qanat. `lon` sets the E–W span; the N–S
@@ -3075,7 +3072,7 @@
                 south = cLat - spanLat / 2; north = cLat + spanLat / 2;
             }
             geoView = { west: cLon - spanLon / 2, east: cLon + spanLon / 2, south, north };
-            QSCALE = (params.terrainSource === 'geodata') ? (GEO_VIEW_SPAN.lon / spanLon) : 1;
+            QSCALE = GEO_VIEW_SPAN.lon / spanLon;
             // Mesh grows with the window: width tracks spanLon so metersPerXUnit =
             // (spanLon × mPerDegLon) / width stays CONSTANT (the qanat keeps its on-screen
             // size/position). depth tracks spanLat via the SAME real-world scale (not just set
@@ -3094,74 +3091,6 @@
             if (el) el.textContent = msg || '';
         }
 
-        // Baked morphological fallback (used when no network): approximates the real
-        // Alzette-valley -> plateau -> depression relief so GeoData still renders offline.
-        function buildFallbackGeo() {
-            const C = GEO_COLS, R = GEO_ROWS, d = new Float32Array(C * R);
-            const ss = t => { t = Math.min(Math.max(t, 0), 1); return t * t * (3 - 2 * t); };
-            let mn = Infinity, mx = -Infinity; const m = new Float32Array(C * R);
-            for (let j = 0; j < R; j++) {
-                for (let i = 0; i < C; i++) {
-                    const fx = i / (C - 1), fy = j / (R - 1);
-                    let e;
-                    if (fx < 0.34) e = 286 + ss(fx / 0.34) * (400 - 286);          // valley -> plateau rim
-                    else if (fx < 0.60) e = 400 + Math.sin((fx - 0.34) / 0.26 * Math.PI) * 6; // plateau top
-                    else e = 400 - ss((fx - 0.60) / 0.40) * (400 - 344);            // -> Haedchen depression
-                    // N-S undulation + knolls
-                    e += Math.sin(fy * Math.PI * 1.4 + fx * 2.0) * 6;
-                    e += Math.sin(fx * 22.0) * Math.cos(fy * 9.0) * 3.0;
-                    m[j * C + i] = e; if (e < mn) mn = e; if (e > mx) mx = e;
-                }
-            }
-            for (let k = 0; k < C * R; k++) d[k] = (m[k] - mn) / (mx - mn);
-            geodata.data = d; geodata.cols = C; geodata.rows = R;
-            geodata.minM = mn; geodata.maxM = mx; geodata.ready = true;
-            geodata.source = 'approximate (offline fallback)';
-        }
-
-        const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-        // Fetch a real DEM grid client-side from OpenTopoData (EU-DEM 25 m).
-        // Rows north->south, cols west->east. 100 pts/request, 1 request/second.
-        async function fetchDemGrid() {
-            const C = GEO_COLS, R = GEO_ROWS;
-            const { west, east, south, north } = GEO_BBOX;
-            const pts = [];
-            for (let j = 0; j < R; j++) {
-                const lat = north - (j / (R - 1)) * (north - south);
-                for (let i = 0; i < C; i++) {
-                    const lon = west + (i / (C - 1)) * (east - west);
-                    pts.push(lat.toFixed(6) + ',' + lon.toFixed(6));
-                }
-            }
-            const meters = new Float32Array(C * R);
-            const BATCH = 100;
-            let idx = 0;
-            for (let b = 0; b < pts.length; b += BATCH) {
-                const locs = pts.slice(b, b + BATCH).join('|');
-                const url = 'https://api.opentopodata.org/v1/eudem25m?locations=' +
-                            locs + '&interpolation=cubic';
-                const resp = await fetch(url);
-                if (!resp.ok) throw new Error('HTTP ' + resp.status);
-                const json = await resp.json();
-                if (json.status !== 'OK' || !json.results) throw new Error('API status ' + json.status);
-                for (let k = 0; k < json.results.length; k++) {
-                    const e = json.results[k].elevation;
-                    meters[idx++] = (e === null || e === undefined) ? NaN : e;
-                }
-                setGeoStatus('Fetching elevation data… ' +
-                             Math.min(b + BATCH, pts.length) + '/' + pts.length);
-                if (b + BATCH < pts.length) await sleep(1100); // respect 1 req/s
-            }
-            // Fill EU-DEM voids (null) with the mean of valid samples
-            let sum = 0, cnt = 0;
-            for (const e of meters) if (!isNaN(e)) { sum += e; cnt++; }
-            if (cnt === 0) throw new Error('all-void grid');
-            const mean = sum / cnt;
-            for (let k = 0; k < meters.length; k++) if (isNaN(meters[k])) meters[k] = mean;
-            return { meters, cols: C, rows: R };
-        }
-
         // Adopt a {cols,rows,minM,maxM,meters[]} grid (meters) as the active geodata,
         // normalizing to 0..1 from its own min/max.
         function adoptMeterGrid(g, source) {
@@ -3173,52 +3102,19 @@
             geodata.minM = g.minM; geodata.maxM = g.maxM; geodata.ready = true; geodata.source = source;
         }
 
-        async function loadGeoData(cb) {
+        // The terrain is the baked ACT LiDAR grid shipped with the page
+        // (assets/geodata-walferdange.js → window.BAKED_GEODATA): instant, offline, the same for
+        // everyone. Without it there is no model to show.
+        function loadGeoData(cb) {
             if (geodata.ready) { if (cb) cb(true); return; }
-            if (geodata.loading) return;
-            geodata.loading = true;
-
-            // 1) Baked real DEM shipped with the page => instant, offline, no API risk.
-            if (window.BAKED_GEODATA && window.BAKED_GEODATA.meters) {
-                adoptMeterGrid(window.BAKED_GEODATA, 'baked ACT LiDAR 0.5 m');
-                geodata.loading = false;
-                setGeoStatus('ACT LiDAR 2019 (0.5 m) · ' +
-                             Math.round(geodata.minM) + '–' + Math.round(geodata.maxM) + ' m');
-                if (cb) cb(true); return;
+            if (!(window.BAKED_GEODATA && window.BAKED_GEODATA.meters)) {
+                console.error('Terrain data (assets/geodata-walferdange.js) did not load.');
+                setGeoStatus('The terrain data could not be loaded. Reload the page.');
+                return;
             }
-
-            // 2) Previously cached live fetch.
-            const cached = (() => { try { return JSON.parse(localStorage.getItem('geodata_v1')); } catch (e) { return null; } })();
-            if (cached && cached.cols === GEO_COLS && cached.rows === GEO_ROWS) {
-                geodata.data = Float32Array.from(cached.data);
-                geodata.cols = cached.cols; geodata.rows = cached.rows;
-                geodata.minM = cached.minM; geodata.maxM = cached.maxM;
-                geodata.ready = true; geodata.source = 'cached DEM';
-                geodata.loading = false;
-                setGeoStatus('Cached EU-DEM · ' + Math.round(cached.minM) + '–' + Math.round(cached.maxM) + ' m');
-                if (cb) cb(true); return;
-            }
-
-            // 3) Live fetch (only if no baked data present).
-            setGeoStatus('Fetching elevation data…');
-            try {
-                const grid = await fetchDemGrid();   // returns {meters:Float32Array, cols, rows}
-                let mn = Infinity, mx = -Infinity;
-                for (const e of grid.meters) { if (e < mn) mn = e; if (e > mx) mx = e; }
-                const d = new Float32Array(grid.meters.length);
-                for (let k = 0; k < d.length; k++) d[k] = (grid.meters[k] - mn) / (mx - mn);
-                geodata.data = d; geodata.cols = grid.cols; geodata.rows = grid.rows;
-                geodata.minM = mn; geodata.maxM = mx; geodata.ready = true; geodata.source = 'live DEM';
-                try { localStorage.setItem('geodata_v1', JSON.stringify({
-                    cols: grid.cols, rows: grid.rows, minM: mn, maxM: mx, data: Array.from(d) })); } catch (e) {}
-                setGeoStatus('Source: live DEM  (' + Math.round(mn) + '–' + Math.round(mx) + ' m)');
-            } catch (err) {
-                console.warn('GeoData fetch failed, using fallback:', err);
-                buildFallbackGeo();
-                setGeoStatus('Offline — showing approximate relief (' +
-                             Math.round(geodata.minM) + '–' + Math.round(geodata.maxM) + ' m)');
-            }
-            geodata.loading = false;
+            adoptMeterGrid(window.BAKED_GEODATA, 'baked ACT LiDAR 0.5 m');
+            setGeoStatus('ACT LiDAR 2019 (0.5 m) · ' +
+                         Math.round(geodata.minM) + '–' + Math.round(geodata.maxM) + ' m');
             if (cb) cb(true);
         }
 
@@ -3251,7 +3147,7 @@
         // Vertical model-units -> real metres, for honest depth read-outs & exaggeration.
         // GeoData knows real metres; other sources are calibrated so the deepest shaft ~36 m.
         function metersPerYUnit() {
-            if (params.terrainSource === 'geodata' && geodata.ready) {
+            if (geodata.ready) {
                 return metersPerXUnit() / params.vExag;   // exag = mpx/mpy = vExag
             }
             // calibrate so the tallest shaft maps to QANAT.maxDepthM
@@ -3265,7 +3161,7 @@
         const DATUM = MODEL_CONFIG.datum || { nominalValleyMasl: 340, nominalPlateauMasl: 385 };
         const NOMINAL_RANGE_M = DATUM.nominalPlateauMasl - DATUM.nominalValleyMasl;
         function surfaceMeters(surfaceY) {
-            if (params.terrainSource === 'geodata' && geodata.ready)
+            if (geodata.ready)
                 return geodata.minM + (surfaceY / geoVMul()) * ((geodata.maxM - geodata.minM) || 1);
             return DATUM.nominalValleyMasl + (surfaceY / params.plateauHeight) * NOMINAL_RANGE_M;
         }
@@ -3300,7 +3196,7 @@
         }
         // Convert a real depth (m) into model Y-units under the current vertical scale.
         function metersToYDepth(depthM) {
-            if (params.terrainSource === 'geodata' && geodata.ready)
+            if (geodata.ready)
                 return depthM / metersPerYUnit();     // consistent with the terrain vertical scale
             return depthM * params.plateauHeight / NOMINAL_RANGE_M;
         }
@@ -3400,7 +3296,7 @@
         let _boardGeoPts = null, _boardGeoKey = '';
         function boardGeoAt(x) {
             const T = SSOT.geology && SSOT.geology.boardProfile;
-            if (!T || !T.samples || x == null || !(params.terrainSource === 'geodata' && geodata.ready)) return null;
+            if (!T || !T.samples || x == null || !geodata.ready) return null;
             const key = pillarDefs.length + ':' + (pillarDefs[0] && pillarDefs[0].x) + ':' + metersToYDepth(1) + ':' + getTerrainHeight(0, 0);
             if (key !== _boardGeoKey) {
                 _boardGeoKey = key; const F = {};
@@ -3832,7 +3728,7 @@ float bDots(vec2 q, float r0, float jit) {
             }
             const sp = params.contourSpacing;
             const linePos = [], idxPos = [];           // regular vs bold "index" contours
-            const isGeo = (params.terrainSource === 'geodata' && geodata.ready);
+            const isGeo = geodata.ready;
             const mpu = metersPerYUnit();
             const labelTargetX = -halfW * 0.32;        // column where elevation labels stack
             const idxLabel = {};                       // level -> {x,y,z,dist}
@@ -4190,7 +4086,7 @@ float bDots(vec2 q, float r0, float jit) {
                 // Timeline: skip shafts not yet built at the selected year.
                 const st = rec ? shaftTimeState(rec, params.year) : { show: true, solid: true };
                 if (!st.show) return;
-                if (params.terrainSource === 'geodata' && rec && rec.geo) {
+                if (rec && rec.geo) {
                     // Georeferenced: the gallery floor is the near-level documented profile
                     // (or the surveyed floor); depth = LiDAR surface − floor. This makes the
                     // tunnel near-level by construction and reproduces the documented depths.
@@ -5601,7 +5497,7 @@ float bDots(vec2 q, float r0, float jit) {
             const OSM = window.RASCH_BUILDINGS, A = act3d();
             if (!buildingsGroup) { buildingsGroup = new THREE.Group(); scene.add(buildingsGroup); }
             const show = params.showBuildings && params.showGhostApron && (A || OSM) && geodataContext.ready &&
-                params.terrainSource === 'geodata' && geodata.ready;
+                geodata.ready;
             if (!buildingsGroup.userData.fadingOut) buildingsGroup.visible = !!show;
             if (!show) return;
             const wantHq = wantHqBuildings();
@@ -5790,7 +5686,7 @@ float bDots(vec2 q, float r0, float jit) {
 
         // Real ground metres per model X-unit (GeoData uses the bbox; else nominal ~1 km block).
         function metersPerXUnit() {
-            if (params.terrainSource === 'geodata' && geodata.ready) {
+            if (geodata.ready) {
                 const mPerDegLon = 111320 * Math.cos(geoView.south * Math.PI / 180);
                 return ((geoView.east - geoView.west) * mPerDegLon) / params.width;
             }
@@ -5832,7 +5728,7 @@ float bDots(vec2 q, float r0, float jit) {
             // N–S axis (∓z: +z = South, −z = North) once the camera orbits to look ALONG the
             // qanat. That's why the labels can now read North/South, not only West/East.
             if (!camera || !controls) { w.innerHTML = '<em>West</em>'; e.innerHTML = '<em>East</em>'; return; }
-            const flip = params.flipWE && params.terrainSource === 'geodata';
+            const flip = params.flipWE;
             const t = controls.target, eastX = flip ? -1 : 1;
             const proj = (dx, dz) => new THREE.Vector3(t.x + dx, t.y, t.z + dz).project(camera);
             const pEast = proj(eastX, 0), pWest = proj(-eastX, 0);
@@ -5878,7 +5774,7 @@ float bDots(vec2 q, float r0, float jit) {
             const zF = halfD - 0.03;
             const N = geologyDetailedNow() ? 480 : 96;   // the board's scalloped cap needs finer columns
             const base = params.baseY;
-            const geoMode = (params.terrainSource === 'geodata' && geodata.ready);
+            const geoMode = geodata.ready;
             // GeoData: anchor the sandstone/marl interface (= groundwater table, ≈ gallery
             // floor per fig.5-24) to REAL elevation; weathered cover ~2 m (cited [2,10]);
             // marl+keuper below. Non-geo: keep the schematic scene-unit bands.
@@ -6348,7 +6244,7 @@ float bDots(vec2 q, float r0, float jit) {
             poiGroups = [];
             const list = (SSOT.poi && SSOT.poi.pois) || [];
             if (!params.showPois || !list.length) return;
-            const isGeo = params.terrainSource === 'geodata' && geodata.ready;
+            const isGeo = geodata.ready;
             list.forEach(poi => {
                 if (poi.floatingMarker === false) return;   // a landmark area only (data/poi.json, e.g. the château): no floating circle / label
                 const DIAM = POI_DIAM * (poi.site ? 1.35 : 1);   // the whole-site marker is a little larger
@@ -6452,7 +6348,7 @@ float bDots(vec2 q, float r0, float jit) {
         let siteFar = 0, siteLodGoal = 0;   // 0 = detailed POIs, 1 = one whole-site marker
         // Horizontal metres per scene unit (GeoData; ~10 m/unit otherwise).
         function metersPerUnitH() {
-            if (!(params.terrainSource === 'geodata' && geodata.ready)) return 10;
+            if (!geodata.ready) return 10;
             const lat = (geoView.north + geoView.south) / 2;
             return (geoView.east - geoView.west) * 111320 * Math.cos(lat * Math.PI / 180) / params.width;
         }
@@ -6809,7 +6705,7 @@ float bDots(vec2 q, float r0, float jit) {
 
         function addPaths(halfW, halfD) {
             const P = window.RASCH_PATHS;
-            if (!params.showPaths || !P || !(params.terrainSource === 'geodata' && geodata.ready)) return;
+            if (!params.showPaths || !P || !geodata.ready) return;
             // Draped as tubes (not hairline THREE.Line, which ignores linewidth in WebGL) so
             // the paths read clearly; a bright tan over any base layer. Normal depth-testing
             // (the 0.15 lift above the terrain surface is enough to avoid z-fighting) so a
@@ -6841,7 +6737,7 @@ float bDots(vec2 q, float r0, float jit) {
         const OVERLAY_ORDER = ['aquifer', 'break', 'contours', 'spot'];
         const OVERLAY_OPACITY = { aquifer: 0.38, break: 0.85, contours: 0.9, spot: 0.95 };
         function addOverlays(halfW, halfD) {
-            if (!(params.terrainSource === 'geodata' && geodata.ready)) return;
+            if (!geodata.ready) return;
             const bboxLon = GEO_BBOX.east - GEO_BBOX.west, bboxLat = GEO_BBOX.north - GEO_BBOX.south;
             let lift = 0.05, order = 2;
             for (const key of OVERLAY_ORDER) {
@@ -8385,7 +8281,7 @@ float bDots(vec2 q, float r0, float jit) {
             if (!rose || !camera || !controls) return;
             const off = new THREE.Vector3().subVectors(camera.position, controls.target);
             let azimuthDeg = THREE.MathUtils.radToDeg(Math.atan2(off.x, off.z));
-            if (params.flipWE && params.terrainSource === 'geodata') azimuthDeg = -azimuthDeg;
+            if (params.flipWE) azimuthDeg = -azimuthDeg;
             rose.style.transform = 'rotate(' + azimuthDeg.toFixed(1) + 'deg)';
         }
         // "Level horizon": keep azimuth + distance, set elevation/pitch to 0° (camera.y ==
@@ -9401,7 +9297,7 @@ float bDots(vec2 q, float r0, float jit) {
         let tourShafts = [];
         const TOUR_DWELL_MS = 5000;
         function tourFlyTo(rec) {
-            const p = (params.terrainSource === 'geodata' && rec.geo)
+            const p = rec.geo
                 ? geoToScene(rec.geo.lat, rec.geo.lon)
                 : { x: rec.modelPos.x * QSCALE, z: rec.modelPos.z * QSCALE };
             const sy = getTerrainHeight(p.x, p.z);
@@ -9903,7 +9799,7 @@ float bDots(vec2 q, float r0, float jit) {
             URL.revokeObjectURL(url);
         }
         function exportAnnotations() {
-            const data = { site: 'Raschpëtzer Qanat', terrainSource: params.terrainSource,
+            const data = { site: 'Raschpëtzer Qanat', terrainSource: 'geodata',
                 annotations: annotations.map(a => ({ x: +a.x.toFixed(3), z: +a.z.toFixed(3),
                     title: a.title, note: a.note, feature: a.feature })) };
             const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -9935,7 +9831,7 @@ float bDots(vec2 q, float r0, float jit) {
         // --- Measurement tool -------------------------------------------------
         let measureMode = false, measureGroup = null, measurePts = [];
         function metersPerZUnit() {
-            if (params.terrainSource === 'geodata' && geodata.ready) {
+            if (geodata.ready) {
                 const mPerDegLat = 111320;
                 return ((geoView.north - geoView.south) * mPerDegLat) / params.depth;
             }
@@ -10889,7 +10785,7 @@ float bDots(vec2 q, float r0, float jit) {
         // Build a tour shot from a stored path (null if there is none / it's too short).
         function tourPathShot(name, sitePos) {
             const P = tourPathData(name);
-            if (!P || !P.keys || P.keys.length < 2 || !(params.terrainSource === 'geodata' && geodata.ready)) return null;
+            if (!P || !P.keys || P.keys.length < 2 || !geodata.ready) return null;
             const pts = P.keys.map(geoKeyToScene);
             const curve = buildPathCurve(pts, P.style);
             // Look targets: the site, or per key (via points borrow their neighbours').
@@ -11183,7 +11079,7 @@ float bDots(vec2 q, float r0, float jit) {
         }
         function userTourShot(T) {
             const S = T && T.spots;
-            if (!S || !S.length || !(params.terrainSource === 'geodata' && geodata.ready)) return null;
+            if (!S || !S.length || !geodata.ready) return null;
             const P = S.map(spotCamScene), n = S.length - 1;
             const posC = n ? new THREE.CatmullRomCurve3(P.map(p => p.pos), false, 'centripetal') : null;
             const lookC = n ? new THREE.CatmullRomCurve3(P.map(p => p.look), false, 'centripetal') : null;
@@ -11666,7 +11562,7 @@ float bDots(vec2 q, float r0, float jit) {
 
         // --- Open / close / play ------------------------------------------------------------------------
         function tourEdOpen(resume) {
-            if (tourEd.open || !camera || !(params.terrainSource === 'geodata' && geodata.ready)) {
+            if (tourEd.open || !camera || !geodata.ready) {
                 if (!tourEd.open) showToast('The terrain is still loading — try again in a moment');
                 return;
             }
