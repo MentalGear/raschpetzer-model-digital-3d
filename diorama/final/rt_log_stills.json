@@ -1,0 +1,202 @@
+{
+  "hero": {
+    "frameMs_1600x1000_dpr2": [
+      17209,
+      17836,
+      16846
+    ]
+  },
+  "cut": {
+    "frameMs_1600x1000_dpr2": [
+      23438,
+      20839,
+      20125
+    ]
+  },
+  "close": {
+    "frameMs_1600x1000_dpr2": [
+      25271,
+      24043,
+      24881
+    ]
+  },
+  "stats": {
+    "meshes": 1872,
+    "drawCallsAfterMerge": 45,
+    "tris": 424657,
+    "materials": 45,
+    "engineBuildMs": 271,
+    "shaft": "P5",
+    "depth": 36,
+    "depthEstimated": false,
+    "platforms": "auto",
+    "platformsShown": true,
+    "platformNotes": [
+      "half-landing on the 33 m ring (possible)"
+    ],
+    "rings": [
+      3,
+      8,
+      13,
+      18,
+      23,
+      28,
+      33
+    ],
+    "figcheck": {
+      "crank_0": {
+        "support": "ground",
+        "foot_gap_m": -0.004,
+        "settled_m": 0,
+        "feet_sunk": "0/104",
+        "body_in_ground": "0/464",
+        "body_through_walls": "-",
+        "ok": true
+      },
+      "crank_1": {
+        "support": "ground",
+        "foot_gap_m": 0.004,
+        "settled_m": 0,
+        "feet_sunk": "0/104",
+        "body_in_ground": "0/596",
+        "body_through_walls": "-",
+        "ok": true
+      },
+      "carrier": {
+        "support": "ground",
+        "foot_gap_m": 0.004,
+        "settled_m": 0,
+        "feet_sunk": "0/93",
+        "body_in_ground": "0/472",
+        "body_through_walls": "-",
+        "ok": true
+      },
+      "tipper": {
+        "support": "ground",
+        "foot_gap_m": 0.004,
+        "settled_m": 0,
+        "feet_sunk": "0/101",
+        "body_in_ground": "0/458",
+        "body_through_walls": "-",
+        "ok": true
+      },
+      "receiver": {
+        "support": "ground",
+        "foot_gap_m": 0.004,
+        "settled_m": 0,
+        "feet_sunk": "0/90",
+        "body_in_ground": "0/597",
+        "body_through_walls": "-",
+        "ok": true
+      },
+      "surveyor": {
+        "support": "ground",
+        "foot_gap_m": 0.003,
+        "settled_m": -0.001,
+        "feet_sunk": "0/92",
+        "body_in_ground": "0/465",
+        "body_through_walls": "-",
+        "ok": true
+      },
+      "foreman": {
+        "support": "ground",
+        "foot_gap_m": 0.004,
+        "settled_m": 0,
+        "feet_sunk": "0/92",
+        "body_in_ground": "0/456",
+        "body_through_walls": "-",
+        "ok": true
+      },
+      "water_boy": {
+        "support": "ground",
+        "foot_gap_m": 0.003,
+        "settled_m": 0,
+        "feet_sunk": "0/98",
+        "body_in_ground": "0/458",
+        "body_through_walls": "-",
+        "ok": true
+      },
+      "loader": {
+        "support": "floor",
+        "foot_gap_m": 0.004,
+        "settled_m": 0,
+        "feet_sunk": "0/101",
+        "body_in_ground": "0/461",
+        "body_through_walls": "0/461",
+        "ok": true
+      },
+      "digger": {
+        "support": "floor",
+        "foot_gap_m": 0.004,
+        "settled_m": 0,
+        "feet_sunk": "0/91",
+        "body_in_ground": "0/458",
+        "body_through_walls": "0/458",
+        "ok": true
+      },
+      "digger_w": {
+        "support": "floor",
+        "foot_gap_m": 0.005,
+        "settled_m": 0,
+        "feet_sunk": "0/100",
+        "body_in_ground": "0/459",
+        "body_through_walls": "0/459",
+        "ok": true
+      }
+    },
+    "gripErrors": {
+      "crank_0": {
+        "armL": 0,
+        "armR": 0
+      },
+      "crank_1": {
+        "armL": 0,
+        "armR": 0
+      },
+      "carrier": {
+        "armL": 0
+      },
+      "tipper": {
+        "armL": 0,
+        "armR": 0
+      },
+      "receiver": {
+        "armL": 0,
+        "armR": 0
+      },
+      "surveyor": {
+        "armL": 0
+      },
+      "water_boy": {
+        "armL": 0
+      },
+      "loader": {
+        "armL": 0,
+        "armR": 0
+      },
+      "digger": {
+        "armL": 0,
+        "armR": 0
+      },
+      "digger_w": {
+        "armL": 0,
+        "armR": 0
+      }
+    },
+    "scatter": {
+      "nGravel": 8500,
+      "nFloor": 6000,
+      "nTuft": 26000,
+      "nToe": 1500,
+      "nScrub": 2500,
+      "nCrumb": 26000
+    }
+  },
+  "hero_frameMs_1600x1000_dpr1": [
+    7050,
+    7367,
+    7386,
+    8706,
+    6774
+  ]
+}

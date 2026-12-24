@@ -1,0 +1,68 @@
+{
+ "crank_0": {
+  "foot_gap_m": 0.021,
+  "feet_verts_sunk": "0/404",
+  "body_samples_inside": "0/1139",
+  "ok": true
+ },
+ "crank_1": {
+  "foot_gap_m": 0.012,
+  "feet_verts_sunk": "0/404",
+  "body_samples_inside": "0/1273",
+  "ok": true
+ },
+ "carrier": {
+  "foot_gap_m": 0.002,
+  "feet_verts_sunk": "0/360",
+  "body_samples_inside": "0/1171",
+  "ok": true
+ },
+ "tipper": {
+  "foot_gap_m": 0.005,
+  "feet_verts_sunk": "0/392",
+  "body_samples_inside": "0/1133",
+  "ok": true
+ },
+ "receiver": {
+  "foot_gap_m": 0.006,
+  "feet_verts_sunk": "0/356",
+  "body_samples_inside": "0/1274",
+  "ok": true
+ },
+ "surveyor": {
+  "foot_gap_m": 0.008,
+  "feet_verts_sunk": "0/356",
+  "body_samples_inside": "0/1138",
+  "ok": true
+ },
+ "foreman": {
+  "foot_gap_m": 0.004,
+  "feet_verts_sunk": "0/356",
+  "body_samples_inside": "0/1128",
+  "ok": true
+ },
+ "water_boy": {
+  "foot_gap_m": 0.004,
+  "feet_verts_sunk": "0/382",
+  "body_samples_inside": "0/1132",
+  "ok": true
+ },
+ "loader": {
+  "foot_gap_m": 0.005,
+  "feet_verts_sunk": "0/392",
+  "body_samples_inside": "0/1142",
+  "ok": true
+ },
+ "digger": {
+  "foot_gap_m": 0.004,
+  "feet_verts_sunk": "0/354",
+  "body_samples_inside": "0/1132",
+  "ok": true
+ },
+ "digger_w": {
+  "foot_gap_m": 0.005,
+  "feet_verts_sunk": "0/390",
+  "body_samples_inside": "0/1135",
+  "ok": true
+ }
+}

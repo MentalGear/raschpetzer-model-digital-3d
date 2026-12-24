@@ -1,0 +1,351 @@
+{
+ "_doc": "Single config for the P5 diorama (round 6). Read by diorama-build.js (engine) AND build_diorama.py (Blender kit) where both need the same value. Depths are metres below the surface at the reference shaft; for another shaft they are converted through elevation (horizontal beds = labelled simplification). shafts.json is a verbatim copy of the repo's data/shafts.json.",
+ "refShaft": "P5",
+ "defaultShaft": "P5",
+ "compression": {
+  "trueTopM": 2.5,
+  "trueBottomM": 3.0,
+  "k": 5.0,
+  "_note": "top 2.5 m and bottom 3 m at true scale, the middle drawn k times shorter"
+ },
+ "STRATA": [
+  {
+   "name": "soil",
+   "topM": 0.0,
+   "baseM": 1.5,
+   "color": "#f6e4c8",
+   "pattern": "soil",
+   "relativeTo": "surface",
+   "baseFrom": "coverAtShaftM",
+   "source": "main geology.json strata.cover.thicknessAtShaftM (P5 1.5 m, P6 11.1 m), else plateau value thicknessRangeM[0] = 2 m"
+  },
+  {
+   "name": "Luxembourg sandstone",
+   "topM": 1.5,
+   "baseM": 22.5,
+   "color": "#bfdcf2",
+   "pattern": "sandstone",
+   "label": "Luxembourg sandstone",
+   "labelDepthM": 12.0,
+   "source": "GEOLOGY_INVESTIGATION.md: li2 base ~370 m a.s.l. at P5 (B p.14, fig.4-2, fig.5-5, p.16; trail panel); baseM is only the P5 fallback, the engine uses li2BaseMasl",
+   "baseFrom": "li2BaseMasl"
+  },
+  {
+   "name": "layered marl / sandstone / limestone",
+   "topM": 22.5,
+   "baseM": 34.1,
+   "color": "#c0e5da",
+   "pattern": "layered",
+   "limestoneBedsM": [
+    23.5,
+    28.8
+   ],
+   "marlBedsM": [
+    26.6,
+    27.5,
+    30.2
+   ],
+   "label": "Layers of marl, sandstone and limestone",
+   "labelDepthM": 27.5,
+   "source": "B p.18, p.23, fig.5-24; marl beds: fig.5-5 projected to P5 (26.1-27.2, 29.9-30.6 m), science r4",
+   "topFrom": "li2BaseMasl",
+   "marlBedsFrom": "marlBedsMasl",
+   "_marlBedsM": "P5 fallback only; the engine derives depths from marlBedsMasl per shaft (surface elevation minus bed mid-elevation)"
+  },
+  {
+   "name": "marl skin",
+   "topM": 34.1,
+   "baseM": 34.3,
+   "color": "#7fa89e",
+   "pattern": "marlbed"
+  },
+  {
+   "name": "limestone band",
+   "topM": 34.3,
+   "baseM": 35.6,
+   "color": "#ede5cf",
+   "pattern": "limestone",
+   "source": "gallery level, B p.23"
+  },
+  {
+   "name": "watertight marl",
+   "topM": 35.6,
+   "baseM": 60.0,
+   "color": "#c0e5da",
+   "pattern": "marl",
+   "label": "Watertight marl: the water can't sink further",
+   "labelDepthM": 37.4
+  }
+ ],
+ "block": {
+  "x0": -9.0,
+  "x1": 9.0,
+  "y0": 0.0,
+  "y1": 12.0,
+  "belowFloorM": 2.6
+ },
+ "terrain": {
+  "slopeX": -0.06,
+  "slopeY": 0.03,
+  "noise": [
+   [
+    0.1,
+    0.18,
+    0.3
+   ],
+   [
+    0.04,
+    0.6,
+    2.0
+   ]
+  ],
+  "mouthFlatR": [
+   1.2,
+   2.8
+  ],
+  "scarp": {
+   "P5": {
+    "x0": 5.5,
+    "x1": 9.0,
+    "h": 2.8,
+    "source": "S3: plateau scarp towards P6"
+   }
+  }
+ },
+ "heap": {
+  "r0": 1.5,
+  "r1": 5.6,
+  "height": 2.0,
+  "reposeDeg": 35,
+  "gapPhi": [
+   0.3,
+   0.13
+  ],
+  "platform": [
+   0.0,
+   0.75,
+   2.85,
+   1.2,
+   0.7
+  ],
+  "pads": [
+   [
+    -3.05,
+    2.75,
+    0.42
+   ]
+  ]
+ },
+ "shaft": {
+  "defaultDiameterM": 1.2,
+  "ringSpacingM": 5.0,
+  "ringSpacingNote": "assumption: 'regularly distributed' (B p.18); one ladder length",
+  "breakouts": {
+   "P5": [
+    {
+     "onMarlBed": 0,
+     "heightM": 0.8,
+     "extraM": 0.22
+    },
+    {
+     "onMarlBed": 2,
+     "heightM": 0.7,
+     "extraM": 0.18
+    }
+   ]
+  },
+  "breakoutsSource": "science S6: marl breakouts; depth taken from the marl bed they break out of (STRATA marlBedsM), so they can never disagree"
+ },
+ "gallery": {
+  "heightM": 1.9,
+  "floorWidthM": 1.2,
+  "crownWidthM": 1.08,
+  "eastEndX": 4.05,
+  "septum": [
+   -1.1,
+   -0.75
+  ],
+  "westWiderM": 0.15,
+  "westBlockyM": 0.22,
+  "westFadeM": 5.5,
+  "hole": {
+   "y": 0.1,
+   "z": 0.9,
+   "ry": 0.23,
+   "rz": 0.27
+  },
+  "shapesSource": "science r2: P6->P5 trapezoidal; P5->P4 wider with whole limestone blocks broken out",
+  "westEndInsetM": 0.3
+ },
+ "platforms": {
+  "_doc": "Per PLATFORMS.md (science advisor). Auto = show where narrowings.platforms == 'possible'; On = also every rock-cut main shaft that is not 'none' (tag 'illustrative'); Off = none. Always half-landings (hoist path clear); never in the compressed middle.",
+  "label": "maybe a ladder landing",
+  "byShaft": {
+   "P5": {
+    "documented": true,
+    "form": "torus",
+    "diameterM": 0.85,
+    "platforms": "possible",
+    "source": "brochure2018 p.18; p.26; fig.6-7"
+   },
+   "P6": {
+    "documented": false,
+    "form": "breakout",
+    "platforms": "none",
+    "source": "brochure2018 fig.5-5"
+   },
+   "P-4": {
+    "documented": false,
+    "form": "masonry",
+    "platforms": "none",
+    "source": "brochure2018 p.21; p.32; fig.6-8"
+   }
+  },
+  "defaultEntry": {
+   "documented": null,
+   "form": null,
+   "platforms": "unknown",
+   "source": null
+  },
+  "labelIllustrative": "illustrative only: no evidence at this shaft",
+  "plaqueSource": "brochure 2018 p.18: no wood or beam holes found"
+ },
+ "galleryFloorElevFallbackM": 356.5,
+ "li2BaseMasl": {
+  "_doc": "Base of the Luxembourg sandstone (li2/li1 contact), m a.s.l., per shaft. Elevation, not depth: depth at a shaft = surfaceElevM - value. Missing shaft -> P5 value shifted by elevation (labelled simplification).",
+  "masl": {
+   "P1": 370,
+   "P2": 372,
+   "P3": 372,
+   "P4": 371,
+   "P5": 370.0,
+   "P6": 367,
+   "P7": 368,
+   "P8": 368,
+   "P9": 367
+  },
+  "source": "main geology.json li2Base (brochure2018 p.14; fig.4-2; fig.5-5; p.16); GEOLOGY_INVESTIGATION.md section 2",
+  "uncertaintyM": 3
+ },
+ "water": {
+  "_doc": "Two different water levels, named as in the main app's geology.json groundwater block; do not 'fix' one to match the other.",
+  "drainedLevel": "gallery floor",
+  "_drainedLevel": "OPERATING state (main app): the qanat drains the water down to its channel (p.28; fig.5-24).",
+  "seepageLevel": "top of the watertight marl just above the gallery floor",
+  "_seepageLevel": "CONSTRUCTION-TIME state, what the diorama shows: water seeping into the workings, held up on the marl (p.23; p.28; fig.5-18). Schematic.",
+  "seepageLevelAboveFloorM": 0.4,
+  "source": "main geology.json groundwater"
+ },
+ "story": {
+  "_doc": "Per-shaft story strings and story geometry (critic r4 issue 8, science r4 section 3). Neighbours and distances are computed from shafts.json (LUREF, else lat/lon). Anything missing falls back to 'default'. The ?shaft= parameter stays undocumented in the UI.",
+  "default": {
+   "caption": "First all the shafts were dug. Then each team tunnelled toward the next shaft.",
+   "breakthrough": null,
+   "incoming": null,
+   "outgoing": "east",
+   "features": []
+  },
+  "byShaft": {
+   "P5": {
+    "caption": "First all the shafts were dug. Then each team tunnelled east → to the next shaft.",
+    "incoming": {
+     "fromShaft": "P4",
+     "status": "illustrative",
+     "_note": "the meeting of the P4 and P5 teams is the diorama's teaching scene; B p.23 describes this section (P5->P4: rock crown, fissured limestone walls)"
+    },
+    "breakthrough": {
+     "caption": "Here the team from shaft {from} breaks through.",
+     "source": "illustrative, B p.23"
+    },
+    "outgoing": "east",
+    "features": []
+   },
+   "P1": {
+    "incoming": null,
+    "breakthrough": null,
+    "features": [
+     {
+      "type": "intermediateGallery",
+      "depthM": 20,
+      "caption": "Special here: a higher 'sounding' gallery about 10 m above the floor",
+      "source": "B p.15-16, fig.5-1 to 5-3"
+     }
+    ]
+   },
+   "P4": {
+    "features": [
+     {
+      "type": "floorStep",
+      "heightM": 1.0,
+      "caption": "Special here: a 1 m step in the gallery floor",
+      "source": "B p.23"
+     }
+    ]
+   },
+   "P6": {
+    "features": [
+     {
+      "type": "floorStep",
+      "heightM": 1.2,
+      "caption": "Special here: a 1.2 m step in the gallery floor",
+      "source": "B p.26-27"
+     }
+    ]
+   },
+   "P-4": {
+    "features": [
+     {
+      "type": "masonry",
+      "caption": "Special here: a masonry-lined shaft with an overflow weir",
+      "source": "B p.21, p.32, fig.6-8"
+     }
+    ]
+   },
+   "P9": {
+    "outgoing": null,
+    "features": [
+     {
+      "type": "galleryEnd",
+      "caption": "Special here: the tunnel ends 6 m east of this shaft",
+      "source": "B p.19"
+     }
+    ]
+   }
+  },
+  "genericNoData": "Each team tunnelled toward the next shaft."
+ },
+ "_alignedWith": "main app data/geology.json @ e3447b8 (PR #106): li2Base.masl, uncertaintyM 3, li1.marlBedsMasl, cover.thicknessAtShaftM, groundwater.drainedLevel / seepageLevel / seepageLevelAboveFloorM. Copied values, not a live link (SSOT backlog).",
+ "coverAtShaftM": {
+  "_doc": "Weathered cover / soft ground thickness below the surface, m, per shaft (main app geology.json strata.cover).",
+  "byShaft": {
+   "P5": 1.5,
+   "P6": 11.1
+  },
+  "plateauDefaultM": 2.0,
+  "source": "brochure2018 p.18, p.31, fig.5-5 (via main geology.json)"
+ },
+ "marlBedsMasl": {
+  "_doc": "Marl beds [top, base] m a.s.l. from the measured P6 log (fig.5-5), near-level; depth at a shaft = surfaceElevM - bed mid. Same values as main geology.json strata.li1.marlBedsMasl.",
+  "beds": [
+   [
+    366.42,
+    365.29
+   ],
+   [
+    365.09,
+    364.9
+   ],
+   [
+    362.62,
+    361.92
+   ]
+  ],
+  "source": "brochure2018 fig.5-5 (via main geology.json)"
+ },
+ "signs": {
+  "_doc": "Ranging poles with direction signs (kit builds the poles/boards, the engine writes the per-shaft text). East pole at the top of the scarp so the board is not buried by the slope (critic r5).",
+  "westX": -8.55,
+  "eastX": 5.7,
+  "y": 0.55
+ }
+}

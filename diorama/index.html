@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shaft diorama (three.js r187, data-driven)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #cfc8bc; overflow: hidden; font: 13px system-ui, sans-serif; }
+  canvas { display: block; }
+  #ui { position: fixed; left: 10px; top: 10px; background: rgba(255,255,255,.85); padding: 6px 10px; border-radius: 6px; display: flex; gap: 8px; align-items: center; }
+  #ui label { display: inline-flex; gap: 4px; align-items: center; }
+  body.headless #ui { display: none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/jsm/" } }
+</script>
+</head>
+<body>
+<div id="ui">
+  <span><button data-v="hero">hero</button><button data-v="cut">cut face</button><button data-v="close">windlass</button></span>
+  <label><input type="checkbox" id="mini" checked> miniature look</label>
+  <label title="Half-landings at the rock rings. Auto: only where the data documents narrowings (brochure p.18).">Shaft platforms
+    <select id="platforms"><option value="auto">Auto</option><option value="on">On</option><option value="off">Off</option></select></label>
+  <span id="stat"></span>
+</div>
+<script type="module" src="./diorama-rt.js"></script>
+</body>
+</html>
