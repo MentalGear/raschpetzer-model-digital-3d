@@ -473,21 +473,20 @@
         // and gallery read against the back wall. `r` (0..1) slides the back wall from the
         // front edge to the qanat line, so the ground is "cut away" towards it.
         const tourCut = { planes: null, on: false, mats: [], walls: null, lastKey: '' };
-        function strataColumn(x, z, bottom) {
+        // [surface, w, g, m, k, base] at (x, z): the standard strata (strataColumnYs, from
+        // data/geology.json). board: g is the water line instead (the board draws the
+        // water-bearing sandstone down to it).
+        function strataColumn(x, z, bottom, board) {
             const base = bottom != null ? bottom : params.baseY;
-            const sT = getTerrainHeight(x, z);
-            const w = sT - metersToYDepth(COVER_M);
-            const g = Math.min(maslToY(interfaceMasl(x)), w - 0.02);
-            const m = Math.max(g - metersToYDepth(MARL_M), base + 0.6);
-            const k = Math.max(m - metersToYDepth(KO_M), base + 0.3);
-            return [sT, w, g, m, k, base].map(v => Math.max(v, base));
+            const sT = getTerrainHeight(x, z), C = strataColumnYs(x, sT, base);
+            return [sT, C.w, board ? C.wl : C.g, C.m, C.k, base].map(v => Math.max(v, base));
         }
         function buildTrenchWalls(xmin, xmax, cutZ, zFront, bottom, slice) {
             const C = strataColors(), cols = [C.weath, C.sand, C.marl, C.ko, C.km], BD = geologyDetailedNow();
             const pos = [], col = [], pats = [];
             // [[top, bottom, colour, pattern], …] at one point of a wall
             const bandsAt = (x, z) => {
-                const c = strataColumn(x, z, bottom);
+                const c = strataColumn(x, z, bottom, BD);
                 if (BD) return boardBands(c).filter(([, , k]) => !BOARD_BANDS[k].skip).map(([t, b, k]) => [t, b, new THREE.Color(BOARD_BANDS[k].c).toArray(), BOARD_BANDS[k].pat]);
                 return cols.map((cc, j) => [c[j], c[j + 1], cc, 0]);
             };

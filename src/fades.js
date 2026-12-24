@@ -294,23 +294,19 @@
             for (let i = 0; i < N; i++) {
                 const xa = xs[i], xb = xs[i + 1], xmid = (xa + xb) / 2;
                 const sA = getTerrainHeight(xa, cutZ), sB = getTerrainHeight(xb, cutZ);
-                let wA, wB, gA, gB, mA, mB, kA, kB;
-                if (geoMode) {
-                    wA = sA - metersToYDepth(COVER_M); wB = sB - metersToYDepth(COVER_M);
-                    gA = Math.min(maslToY(interfaceMasl(xa)), wA - 0.02);
-                    gB = Math.min(maslToY(interfaceMasl(xb)), wB - 0.02);
-                    mA = Math.max(gA - metersToYDepth(MARL_M), base + 0.6);
-                    mB = Math.max(gB - metersToYDepth(MARL_M), base + 0.6);
-                    kA = Math.max(mA - metersToYDepth(KO_M), base + 0.3);
-                    kB = Math.max(mB - metersToYDepth(KO_M), base + 0.3);
+                let wA, wB, gA, gB, lA, lB, mA, mB, kA, kB;
+                if (geoMode) {   // the standard strata, from data/geology.json (see strataColumnYs)
+                    const A = strataColumnYs(xa, sA, base), B = strataColumnYs(xb, sB, base);
+                    ({ w: wA, g: gA, wl: lA, m: mA, k: kA } = A); ({ w: wB, g: gB, wl: lB, m: mB, k: kB } = B);
                 } else {
                     wA = sA - 0.45; wB = sB - 0.45;
                     gA = Math.min(2.7 - xa * 0.02, wA - 0.05); gB = Math.min(2.7 - xb * 0.02, wB - 0.05);
+                    lA = gA; lB = gB;
                     mA = Math.max(gA - 2.6, base + 0.6); mB = Math.max(gB - 2.6, base + 0.6);
                     kA = Math.max(mA - 0.30, base + 0.3); kB = Math.max(mB - 0.30, base + 0.3);
                 }
-                if (BDx) {
-                    const A = boardBands([sA, wA, gA, mA, kA, base], xa), B = boardBands([sB, wB, gB, mB, kB, base], xb);
+                if (BDx) {   // the board draws the water-bearing sandstone down to the water line
+                    const A = boardBands([sA, wA, lA, mA, kA, base], xa), B = boardBands([sB, wB, lB, mB, kB, base], xb);
                     A.forEach((a, j) => { if (BOARD_BANDS[a[2]].skip) return; curPat = BOARD_BANDS[a[2]].pat; pushSeg(xa, xb, a[0], a[1], B[j][0], B[j][1], new THREE.Color(BOARD_BANDS[a[2]].c).toArray(), xmid); });
                     continue;
                 }

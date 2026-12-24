@@ -40,11 +40,38 @@
         function sceneRadius(realRadiusM) {
             return (realRadiusM / metersPerXUnit()) * params.diameterRealism;
         }
-        // Real strata thicknesses (m), shared by the longitudinal geology cross-section
-        // (addGeology) and the qanat cross-section cutaway's transverse strata cut, so both
-        // agree on where the documented boundaries sit.
-        const COVER_M = 2, MARL_M = 15, KO_M = 5;
-        const interfaceMasl = x => floorMaslAtLon(sceneXToLon(x)) - 2;   // sandstone/marl boundary
+        // The standard look's strata, all read from data/geology.json (no geology numbers here).
+        // Shared by the longitudinal geology cross-section (addGeology), the qanat cross-section
+        // cutaway's strata cut and the title tour's trench walls, so all agree on the boundaries.
+        const GEO = SSOT.geology.geology;
+        const geoStratum = code => GEO.strata.find(s => s.code === code);
+        const COVER_M = geoStratum('cover').thicknessRangeM[0];   // weathered cover on the plateau
+        const KO_M = geoStratum('ko').thicknessM;                 // Keuper mudstone
+        // Base of the Luxembourg sandstone (m a.s.l.): geology.li2Base per shaft, interpolated by
+        // longitude, held at the end values beyond the first / last shaft.
+        const LI2_BASE = Object.entries(GEO.li2Base.masl)
+            .map(([id, masl]) => ({ lon: shaftById[id].geo.lon, masl })).sort((a, b) => a.lon - b.lon);
+        function li2BaseMaslAtLon(lon) {
+            const P = LI2_BASE;
+            if (lon <= P[0].lon) return P[0].masl;
+            for (let i = 1; i < P.length; i++)
+                if (lon <= P[i].lon) return P[i - 1].masl + (P[i].masl - P[i - 1].masl) * (lon - P[i - 1].lon) / (P[i].lon - P[i - 1].lon);
+            return P[P.length - 1].masl;
+        }
+        // One column of the standard section at scene x under the surface y s (scene units):
+        //   w  base of the weathered cover
+        //   g  base of the Luxembourg sandstone (clipped under the cover: none where the hillside drops below it)
+        //   wl the water line: the drained table at the gallery floor (geology.section display offset)
+        //   m  base of the marly sandstone / marl / limestone beds, anchored to the floor (so the Keuper
+        //      keeps its digitised depth), k base of the Keuper mudstone
+        function strataColumnYs(x, s, base) {
+            const S = GEO.section, floorM = floorMaslAtLon(sceneXToLon(x)), w = s - metersToYDepth(COVER_M);
+            const wl = Math.min(maslToY(floorM - S.waterLineBelowFloorM), w - 0.02);
+            const g = Math.min(maslToY(li2BaseMaslAtLon(sceneXToLon(x))), w - 0.02);
+            const m = Math.max(wl - metersToYDepth(S.li1BaseBelowFloorM - S.waterLineBelowFloorM), base + 0.6);
+            const k = Math.max(m - metersToYDepth(KO_M), base + 0.3);
+            return { w, g, wl, m, k };
+        }
         // --- Info-board look ("Detailed qanat" / "Detailed geology"), after the Raschpëtzer site
         // panel's block diagram: pastel strata with drawn patterns (dry ground plain beige, the
         // water-bearing sandstone light blue with white speckles, the marl teal with dashes), grey
@@ -66,7 +93,8 @@
         // Where the drawn water table sits between the top of the sandstone (w) and its base (g):
         // illustrative, like the info board's (the sandstone is saturated well above the gallery).
         const BOARD_WT_FRAC = 0.78;
-        // A standard strata column [surface, w, g, m, k, base] → the board's bands, top down:
+        // A strata column [surface, w, g, m, k, base] → the board's bands, top down (callers pass the
+        // water line as g: the board draws the water-bearing sandstone down to it):
         // [[top, bottom, bandKey], …] (the sandstone split into a dry and a water-bearing part).
         // The board look's strata at scene x, as the site's information panel draws them (an
         // ILLUSTRATIVE trace, data/geology.json boardProfile), registered to the shafts: each

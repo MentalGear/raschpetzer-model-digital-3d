@@ -349,9 +349,14 @@
             if (code === 'li2' || code === 'li1') {
                 h += detailRow('Bedding dip', `${geo.strataDipPct}% ${geo.dipDirection}`, provOf(geo, 'strataDipPct'), 'Bedding dip');
             }
+            if (code === 'li2' && geo.li2Base) {   // its sourced base, per shaft (data/geology.json li2Base)
+                const B = geo.li2Base, v = Object.values(B.masl);
+                h += detailRow('Base along the qanat', `${Math.min(...v)}–${Math.max(...v)} m a.s.l. (±${B.uncertaintyM} m), above the gallery`, provOf(B, 'masl'), 'li2Base');
+            }
             if (code === 'li2' && geo.groundwater) {
                 h += `<div class="ip-note">This is the aquifer: groundwater accumulates at the ` +
-                    `${geo.groundwater.accumulatesAt}, flowing ${geo.groundwater.flowDirection}.</div>` +
+                    `${geo.groundwater.accumulatesAt}, flowing ${geo.groundwater.flowDirection}.` +
+                    (geo.groundwater.drainedLevel ? ` The qanat drains it down to the ${geo.groundwater.drainedLevel}, in the marl beds below.` : '') + `</div>` +
                     citeChip(provOf(geo.groundwater, 'accumulatesAt'));
             }
             body.innerHTML = h;
