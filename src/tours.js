@@ -163,22 +163,9 @@
         const SCENE_LIVE_KEYS = new Set(['poiScale', 'poiScreenSize', 'poiDeclutter', 'mountainName', 'showWalkTown', 'showWalkParking',
             'showQanat', 'xrayUnderground', 'xrayOpacity', 'undergroundOpacity', 'buildingsSeeThrough', 'otherBuildings', 'contextEdgeFade',
             'terrainOpacity', 'showShaftMarkers']);
-        const TOUR_KEY_CONTROLS = { baseLayer: 'param-baselayer', showContourLines: 'param-contour-lines', contourSpacing: 'param-contours',
-            showPaths: 'param-paths', showPois: 'param-pois', poiScale: 'param-poi-size', poiScreenSize: 'param-poi-screen',
-            poiDeclutter: 'param-poi-declutter', mountainName: 'param-mountain-name', showWalkTown: 'param-walk-town',
-            showWalkParking: 'param-walk-parking', showQanat: 'param-show-qanat', showGeology: 'param-geology', showDip: 'param-dip',
-            xrayUnderground: 'param-underground', xrayOpacity: 'param-xray-opacity', diameterRealism: 'param-realistic-diameters',
-            undergroundOpacity: 'param-underground-opacity', showAux: 'param-aux', showSounding: 'param-sounding',
-            showOverflow: 'param-overflow', showSteps: 'param-steps', showResearchStatus: 'param-research-status',
-            showPerched: 'param-perched', showVilla: 'param-villa', showXsec: 'param-xsec', showSides: 'param-sides',
-            showGhostApron: 'param-ghost-apron', showBuildings: 'param-buildings', buildingsSeeThrough: 'param-buildings-see',
-            otherBuildings: 'param-other-buildings', contextEdgeFade: 'param-edge-fade', showHiresInset: 'param-hires-inset',
-            hiresInsetTint: 'param-hires-inset-tint', terrainCullBack: 'param-terrain-cullback', frontMarginM: 'param-front-margin',
-            frontMarginSymmetric: 'param-front-margin-symmetric', clipCenterline: 'param-clip-centerline',
-            terrainOpacity: 'param-terrain-opacity', surround: 'param-surround', vExag: 'param-vexag',
-            showVillaWater: 'param-villa-water', geologyDetailed: 'param-geology-detailed', qanatDetailed: 'param-qanat-detailed', contourHeights: 'param-contour-heights',
-            labelShafts: 'param-label-shafts', labelDepths: 'param-label-depths', labelPlaces: 'param-label-places', labelContours: 'param-label-contours',
-            showShaftMarkers: 'param-shaft-markers' };
+        // The control that shows each scene option (from the option registry), for the editor's marks.
+        const TOUR_KEY_CONTROLS = Object.fromEntries(Object.entries(PARAM_CONTROLS)
+            .filter(([, key]) => TOUR_SCENE_KEYS.includes(key)).map(([id, key]) => [key, id]));
         const TOUR_REVEALS = [['none', 'Nothing cut away'], ['cut', 'Trench along the qanat'], ['slice', 'Slice through the landscape'], ['split', 'Split screen (surface | beneath)']];
         // The QR codes the tour shows (the built-in overview and any saved stop with "QR codes" on).
         const TOUR_QR = [{ img: 'assets/poi/qr-site.svg', title: 'Raschpëtzer site', sub: 'Walking directions to the visitor gallery', color: '#ffb938' },

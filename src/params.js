@@ -99,6 +99,46 @@
         // settled (see scheduleParamsURLWrite): never on every keystroke or slider-drag tick,
         // so this never pollutes browser history or spams the History API.
         const DEFAULT_PARAMS = JSON.parse(JSON.stringify(params));   // clone before any mutation
+// The panel's controls and the option each one shows: control id → key in `params`
+        // ('overlay.aquifer' = params.overlay.aquifer). The one list behind the re-sync of the panel
+        // from the options (a shared link, a tour scene), the quick views' reset, and the tour
+        // editor's "changed here" marks. A new control goes here once, next to its own listener.
+        const PARAM_CONTROLS = {
+            'param-baselayer': 'baseLayer', 'param-clip-centerline': 'clipCenterline', 'param-geology': 'showGeology',
+            'param-dip': 'showDip', 'param-underground': 'xrayUnderground', 'param-realistic-diameters': 'diameterRealism',
+            'param-underground-opacity': 'undergroundOpacity', 'param-villa': 'showVilla', 'param-xsec': 'showXsec',
+            'param-aux': 'showAux', 'param-sounding': 'showSounding', 'param-overflow': 'showOverflow',
+            'param-steps': 'showSteps', 'param-research-status': 'showResearchStatus', 'param-perched': 'showPerched',
+            'param-paths': 'showPaths', 'param-pois': 'showPois', 'param-attract': 'attractMode',
+            'param-buildings': 'showBuildings', 'param-buildings-see': 'buildingsSeeThrough',
+            'param-other-buildings': 'otherBuildings', 'param-mountain-name': 'mountainName', 'param-show-qanat': 'showQanat',
+            'param-walk-town': 'showWalkTown', 'param-walk-parking': 'showWalkParking', 'param-xray-opacity': 'xrayOpacity',
+            'param-hq-assets': 'hqAssets', 'param-attract-reveal': 'attractReveal', 'param-attract-blur': 'attractBlur',
+            'param-edge-fade': 'contextEdgeFade', 'param-poi-size': 'poiScale', 'param-poi-screen': 'poiScreenSize',
+            'param-poi-declutter': 'poiDeclutter', 'ov-aquifer': 'overlay.aquifer', 'ov-contours': 'overlay.contours',
+            'ov-spot': 'overlay.spot', 'ov-break': 'overlay.break', 'param-sides': 'showSides',
+            'param-ghost-apron': 'showGhostApron', 'param-hires-inset': 'showHiresInset',
+            'param-hires-inset-tint': 'hiresInsetTint', 'param-terrain-cullback': 'terrainCullBack',
+            'param-terrain-opacity': 'terrainOpacity', 'param-surround': 'surround', 'param-front-margin': 'frontMarginM',
+            'param-front-margin-symmetric': 'frontMarginSymmetric', 'param-detailed-gallery': 'detailedGallery',
+            'param-villa-water': 'showVillaWater', 'param-geology-detailed': 'geologyDetailed',
+            'param-qanat-detailed': 'qanatDetailed', 'param-contour-heights': 'contourHeights',
+            'param-label-shafts': 'labelShafts', 'param-label-depths': 'labelDepths', 'param-shaft-markers': 'showShaftMarkers',
+            'param-label-places': 'labelPlaces', 'param-label-contours': 'labelContours', 'param-vexag': 'vExag',
+            'param-flip': 'flipWE', 'param-density': 'terrainDensity', 'param-pbr': 'pbr',
+            'param-strata-detail': 'strataDetailed', 'param-see-inside': 'seeInside', 'param-shaft-cutaway': 'shaftCutaway',
+            'param-xsec-cutaway': 'xsecCutaway', 'param-xsec-fullroute': 'xsecCutawayFullRoute',
+            'param-side-cullback': 'sideCullBack', 'param-hires-inset-native': 'hiresInsetNativeRes',
+            'param-presets-compact': 'presetsCompact', 'param-show-hitboxes': 'showHitboxes',
+            'param-contours': 'contourSpacing', 'param-contour-lines': 'showContourLines'
+        };
+        // Preferences of this device or session, not part of a view: a quick view leaves them alone.
+        const PRESET_KEEP = new Set(['attractMode', 'attractReveal', 'attractBlur', 'hqAssets', 'presetsCompact', 'showHitboxes']);
+        const getParam = (key, from = params) => key.split('.').reduce((o, k) => o[k], from);
+        function setParam(key, v) {
+            const path = key.split('.'), last = path.pop();
+            path.reduce((o, k) => o[k], params)[last] = v;
+        }
         let hydrateControlsHook = null;   // set by setupUI: re-sync every panel control from `params`
         // Tour editor state (declared early: the zoom clamp, the idle timer and the render loop read it).
         const tourEd = { open: false, lib: null, tourId: null, sel: 0, past: [], future: [], lastTag: '', saved: null,
