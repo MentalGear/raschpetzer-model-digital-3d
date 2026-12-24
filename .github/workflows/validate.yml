@@ -7,6 +7,7 @@ on:
   push:
     paths:
       - 'data/**'
+      - 'diorama/data/**'
       - 'scripts/**'
       - 'assets/data.bundle.js'
       - 'docs/RASCHPETZER_DATA.md'
@@ -17,6 +18,7 @@ on:
   pull_request:
     paths:
       - 'data/**'
+      - 'diorama/data/**'
       - 'scripts/**'
       - 'assets/data.bundle.js'
       - 'docs/RASCHPETZER_DATA.md'
