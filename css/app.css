@@ -705,6 +705,22 @@
         body.presets-compact .preset-card .pc-ico { font-size: 1rem; }
         body.presets-compact .preset-card .pc-label { font-size: 0.72rem; }
         body.presets-compact .preset-card .pc-desc { display: none; }   /* icon + label only */
+        /* A card-styled link that leaves the app (the miniature diorama page): looks like a wide
+           .preset-card, but is not one, so the preset handlers and tests never pick it up. */
+        .link-card { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 6px;
+            padding: 10px 8px; text-align: center; text-decoration: none; cursor: pointer;
+            background: rgba(var(--panel-fg-rgb), 0.05); border: 1px solid rgba(var(--panel-fg-rgb), 0.09);
+            border-radius: 10px; transition: background 0.12s, border-color 0.12s, transform 0.08s; }
+        .link-card:hover { background: rgba(var(--panel-fg-rgb), 0.10); border-color: rgba(var(--panel-fg-rgb), 0.2); }
+        .link-card:active { transform: scale(0.97); }
+        .link-card:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+        .link-card .pc-ico { font-size: 1.25rem; line-height: 1; }
+        .link-card .pc-label { font-size: 0.78rem; font-weight: 600; color: var(--panel-text); line-height: 1.3; }
+        .link-card .pc-tag { flex: none; font-size: 0.6rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+            color: var(--accent-orange); border: 1px solid currentColor; border-radius: 999px; padding: 1px 6px; }
+        body.presets-compact .link-card { justify-content: flex-start; gap: 7px; padding: 7px 9px; text-align: left; }
+        body.presets-compact .link-card .pc-ico { font-size: 1rem; }
+        body.presets-compact .link-card .pc-label { font-size: 0.72rem; }
         /* Three mutually exclusive panes (Views / Inspector / Settings), selected by a body
            class the panel-mode tablist toggles. #panel-camera-buttons (the Level/Side/Top/Iso +
            N/E/S/W reframe row) carries .pane-views — it lives in the Views pane specifically,

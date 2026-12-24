@@ -1,0 +1,70 @@
+// The miniature diorama page (diorama/, its own ES-module three.js scene) and its link in the
+// app's main panel. The diorama runs with ?quality=low here: software WebGL is slow, and low
+// quality drops the ambient-occlusion pass (see diorama/README.md, "Quality fallback").
+import { test, expect } from '@playwright/test';
+import { openApp, serveApp, APP_ORIGIN, expectNoErrors } from './harness.js';
+
+const DIORAMA = APP_ORIGIN + '/diorama/index.html';
+const READY_MS = 240_000;
+
+function collectErrors(page) {
+  const errors = [];
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 300)); });
+  return errors;
+}
+
+test('the main panel links to the miniature diorama', async ({ page }) => {
+  const { errors } = await openApp(page);
+  const btn = page.locator('#btn-diorama');
+  await expect(btn).toBeVisible();
+  await expect(btn).toContainText('Miniature Diorama: Shaft P5 (AD 131–140)');
+  await expect(btn.locator('.pc-tag')).toHaveText('Preview');
+  expect(await btn.getAttribute('href')).toBe('diorama/index.html?platforms=auto');
+  expect(await btn.getAttribute('target')).toBeNull();   // same tab
+  expect(await btn.evaluate(el => !!el.closest('.pane-views'))).toBe(true);   // in the Views pane, the panel's front door
+  expect(await page.locator('.preset-card#btn-diorama').count()).toBe(0);   // not a quick-view preset
+  expectNoErrors(errors);
+  await btn.click();
+  await page.waitForURL(DIORAMA + '?platforms=auto', { timeout: 60_000 });
+  await expect(page.locator('#back')).toHaveText('← Back to the 3D Model');
+});
+
+test('the diorama page builds its scene without errors', async ({ page }) => {
+  const errors = collectErrors(page);
+  await serveApp(page);
+  await page.goto(DIORAMA + '?platforms=auto&quality=low');
+  await expect(page.locator('#loading')).toBeAttached();   // the loading message is up while the 5.4 MB kit loads
+  await page.waitForFunction(() => window.diorama && window.diorama.ready(), null, { timeout: READY_MS, polling: 500 });
+  await expect(page.locator('canvas')).toHaveCount(1);
+  await expect(page.locator('#loading')).toHaveCount(0);
+  await expect(page.locator('#error')).toBeHidden();
+  const s = await page.evaluate(() => { const s = window.diorama.stats(); return { quality: s.quality, pixelRatio: s.pixelRatio, shaft: s.shaft, platforms: s.platforms,
+    meshes: s.meshes, figuresOK: Object.values(s.figcheck || {}).every(f => f.ok) }; });
+  expect(s).toMatchObject({ quality: 'low', shaft: 'P5', platforms: 'auto', figuresOK: true });
+  expect(s.pixelRatio).toBeLessThanOrEqual(1.5);
+  expect(s.meshes).toBeGreaterThan(0);
+  // the back link and the one-line intro
+  const back = page.locator('#back');
+  await expect(back).toHaveText('← Back to the 3D Model');
+  expect(await back.evaluate(a => a.href)).toBe(APP_ORIGIN + '/');
+  await expect(page.locator('#intro')).toHaveText('Art-style preview: shaft P5 as it may have looked while being dug, around AD 131–140.');
+  // the developer-only ?shaft= preview stays out of the UI
+  expect(await page.locator('#top').evaluate(el => /\bshaft=|select[^>]*shaft/i.test(el.innerHTML))).toBe(false);
+  expectNoErrors(errors);
+});
+
+test('without WebGL2 the diorama page says so', async ({ page }) => {
+  const errors = collectErrors(page);
+  await serveApp(page);
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return type === 'webgl2' ? null : get.call(this, type, ...rest); };
+  });
+  await page.goto(DIORAMA + '?platforms=auto&quality=low');
+  await expect(page.locator('#error')).toBeVisible();
+  await expect(page.locator('#error')).toContainText('WebGL2');
+  await expect(page.locator('#error a')).toHaveAttribute('href', '../');
+  await expect(page.locator('#loading')).toBeHidden();
+  expectNoErrors(errors);
+});
