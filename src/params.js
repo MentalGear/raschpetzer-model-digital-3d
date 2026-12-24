@@ -139,6 +139,17 @@
             const path = key.split('.'), last = path.pop();
             path.reduce((o, k) => o[k], params)[last] = v;
         }
+        // --- The frame clock. animate() sets frameNow once per frame; everything that eases over
+        // time takes its step from it, so all of a frame's animations agree on the time.
+        let frameNow = 0;
+        // Seconds since `state` was last stepped (0 the first time, at most 0.1 after a pause).
+        function frameDt(state, now = frameNow || performance.now()) {
+            const dt = Math.min(0.1, (now - (state.last || now)) / 1000);
+            state.last = now;
+            return dt;
+        }
+        // One step of an exponential ease of `cur` towards `goal` (rate per second).
+        const easeTo = (cur, goal, rate, dt) => cur + (goal - cur) * (1 - Math.exp(-dt * rate));
         let hydrateControlsHook = null;   // set by setupUI: re-sync every panel control from `params`
         // Tour editor state (declared early: the zoom clamp, the idle timer and the render loop read it).
         const tourEd = { open: false, lib: null, tourId: null, sel: 0, past: [], future: [], lastTag: '', saved: null,

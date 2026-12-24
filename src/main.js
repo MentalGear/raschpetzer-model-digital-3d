@@ -1,8 +1,10 @@
         // A view of 0 × 0 (a background tab, a minimised window, a collapsing layout) is ignored: it
         // would make the camera's aspect NaN and leave only the background colour on screen until the
         // next resize. animate() re-syncs whenever the canvas and its container disagree.
+        let _canvasBox = null;
+        const canvasBox = () => _canvasBox || (_canvasBox = document.getElementById('canvas-container'));
         function onResize() {
-            const c = document.getElementById('canvas-container'), w = c.clientWidth, h = c.clientHeight;
+            const c = canvasBox(), w = c.clientWidth, h = c.clientHeight;
             if (w < 2 || h < 2) return;
             camera.aspect = w / h;
             camera.updateProjectionMatrix();
@@ -10,7 +12,7 @@
         }
         const _rsSize = new THREE.Vector2();
         function keepCanvasSized() {
-            const c = document.getElementById('canvas-container');
+            const c = canvasBox();
             renderer.getSize(_rsSize);
             if ((c.clientWidth !== _rsSize.x || c.clientHeight !== _rsSize.y || !isFinite(camera.aspect)) && c.clientWidth >= 2 && c.clientHeight >= 2) onResize();
         }
@@ -22,7 +24,9 @@
             const now = performance.now();
             if (_lastFrameAt && now - _lastFrameAt > 1000) shiftClocks(now - _lastFrameAt - 16);   // tab hidden / stalled: resume where it left off
             _lastFrameAt = now;
+            frameNow = now;
             keepCanvasSized();
+            flushRebuild();   // one model rebuild for all the slider moves since the last frame
             if (camAnim) {
                 const k = camAnim.dur > 0 ? Math.min(1, (now - camAnim.t0) / camAnim.dur) : 1;
                 const q = camBlend({ pos: camAnim.fromP, target: camAnim.fromT }, { pos: camAnim.toP, target: camAnim.toT }, k);

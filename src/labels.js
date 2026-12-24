@@ -16,6 +16,14 @@
             const w = String(str).split(' ');
             return w.map((t, i) => (i > 0 && i < w.length - 1 && TC_MINOR.has(t.toLowerCase())) ? `<span class="tc-minor">${esc(t.toLowerCase())}</span>` : esc(t)).join(' ');
         }
+        // A label's canvas texture belongs to that one label. Mark it, so that disposing the label's
+        // material (every model rebuild) frees the texture too. Shared textures are never marked.
+        function ownTexture(tex) { tex.userData.owned = true; return tex; }
+        function disposeMaterial(m) {
+            if (!m) return;
+            if (m.map && m.map.userData.owned) m.map.dispose();
+            m.dispose();
+        }
         function createTextSprite(text, colorStr = '#111', size = 24, pickTarget = null, opt = null) {
             if (opt && opt.crisp) return createCrispTextSprite(text, colorStr, size, pickTarget, opt);
             const canvas = document.createElement('canvas');
@@ -47,6 +55,7 @@
                 ctx.fillText(ln, cx, y);
             });
             const tex = new THREE.CanvasTexture(canvas);
+            ownTexture(tex);
             // NPOT canvas (320×72): force no-mipmap linear sampling so WebGL doesn't
             // resize-to-power-of-two, which was smearing a horizontal streak across labels.
             tex.minFilter = THREE.LinearFilter;
@@ -96,6 +105,7 @@
                 });
             });
             const tex = new THREE.CanvasTexture(canvas);
+            ownTexture(tex);
             tex.colorSpace = THREE.SRGBColorSpace;
             tex.premultiplyAlpha = true;   // no dark fringes where the halo meets the transparent canvas
             tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true;

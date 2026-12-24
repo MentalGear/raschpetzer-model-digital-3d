@@ -230,8 +230,7 @@
         const _bv = new THREE.Vector3(), _bw = new THREE.Vector3();
         function updateBuildingFade() {
             if (!buildingsGroup || !buildingsGroup.visible || !bldRecs.length || !bldTexData) return;
-            const now = performance.now(), dt = Math.min(0.1, (now - (updateBuildingFade.last || now)) / 1000);
-            updateBuildingFade.last = now;
+            const dt = frameDt(updateBuildingFade);
             const el = renderer.domElement, W = el.clientWidth, H = el.clientHeight;
             const on = params.buildingsSeeThrough;
             // Markers to keep visible, as screen segments (orb ↔ stalk foot) with their depth.

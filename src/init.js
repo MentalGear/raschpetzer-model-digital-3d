@@ -23,7 +23,9 @@
 
             renderer = new THREE.WebGLRenderer({ antialias: true });
             renderer.setSize(container.clientWidth, container.clientHeight);
-            renderer.setPixelRatio(window.devicePixelRatio);
+            // At most 2 device pixels per CSS pixel: a 3× phone would shade 2.25 times as many pixels
+            // for a difference hardly visible.
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
             if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // r128 output (see THREE_LEGACY_LIGHT)
             renderer.localClippingEnabled = true;   // for the "look inside" subsurface cutaway plane
             renderer.shadowMap.enabled = true;

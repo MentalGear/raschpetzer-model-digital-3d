@@ -1,13 +1,20 @@
+        // Rebuild the model once, at the start of the next frame, however many times this is asked
+        // for before then (a slider drag fires several `input` events per frame).
+        let _rebuildWanted = false;
+        function requestRebuild() { _rebuildWanted = true; }
+        function flushRebuild() {
+            if (!_rebuildWanted) return;
+            _rebuildWanted = false;
+            buildParametricModel();
+            updateZoomClamp();   // the block may have changed size
+        }
         function buildParametricModel() {
+            _rebuildWanted = false;
             // Free the previous model's GPU resources before discarding it — three.js does NOT
-            // release VBOs/programs on GC. Dispose geometries + materials only; shared textures
-            // (TEX.*, base/overlay drapes) are referenced via material.map and are NOT touched by
-            // Material.dispose(), so they survive for reuse. Rebuilds are driven by slider `input`
-            // events, so without this the terrain mesh (~24k verts) + contours leak on every tick.
-            modelGroup.traverse(o => {
-                if (o.geometry) o.geometry.dispose();
-                if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m && m.dispose());
-            });
+            // release VBOs/programs on GC. Geometries, materials and the labels' own textures go
+            // (disposeTree); shared textures (TEX.*, base/overlay drapes, the POI and villa caches)
+            // are only referenced via material.map and survive for reuse.
+            disposeTree(modelGroup);
             while (modelGroup.children.length) modelGroup.remove(modelGroup.children[0]);
             spotMeshes.length = 0;   // rebuilt fresh each model build (springs/boreholes/resurgence)
             surfaceOnly.length = 0; blueprintOnly.length = 0;   // title-tour split-view passes (renderAttractFrame)

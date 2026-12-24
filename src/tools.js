@@ -582,9 +582,12 @@
         // qanatMeshes/strataMeshes are large continuous surfaces, not point-like markers, so a
         // box centred on one of their meshes wouldn't represent the hit area meaningfully —
         // they're deliberately skipped here.
+        let _hitboxShown = false;
         function updateHitboxOverlay() {
+            if (!params.showHitboxes && !_hitboxShown) return;   // off and already empty: nothing to do
             const svg = document.getElementById('hitbox-svg');
             if (!svg) return;
+            _hitboxShown = params.showHitboxes;
             if (!params.showHitboxes) { svg.innerHTML = ''; return; }
             const half = TAP_SAMPLE_RADIUS_PX;
             const side = half * 2;

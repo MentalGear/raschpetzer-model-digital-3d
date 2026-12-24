@@ -49,7 +49,7 @@
         }
         function updateShaftCovers(now) {
             const C = shaftCovers;
-            const dt = Math.min(0.1, (now - (C.last || now)) / 1000); C.last = now;
+            const dt = frameDt(C, now);
             let goal = 0;
             if (C.list.length && camera && renderer) {
                 const mH = metersPerUnitH();
@@ -58,7 +58,7 @@
                 goal = Math.max(0, Math.min(1, (0.5 - mpp) / 0.2));   // full at ≤ 0.3 m/px (the lid ≥ ~5 px), gone at ≥ 0.5 m/px
                 goal = goal * goal * (3 - 2 * goal);
             }
-            C.k = REDUCE_MOTION || !C.last ? goal : C.k + (goal - C.k) * (1 - Math.exp(-dt * 5));
+            C.k = REDUCE_MOTION || !C.last ? goal : easeTo(C.k, goal, 5, dt);
             if (Math.abs(goal - C.k) < 0.005) C.k = goal;
             const k = C.k, vis = k > 0.01;
             C.list.forEach(g => { g.visible = vis; });
@@ -137,7 +137,7 @@
         }
         function updateShaftMarkers(now) {
             const S = shaftMarkers;
-            const dt = Math.min(0.1, (now - (S.last || now)) / 1000); S.last = now;
+            const dt = frameDt(S, now);
             let goal = 0;
             if (camera && renderer && shaftMarkersWanted()) {
                 const mH = metersPerUnitH();
@@ -148,7 +148,7 @@
                 goal *= (1 - siteFar) * (1 - villaLook.k);   // never with the whole-site marker, nor at the villa
                 if (attract.on) goal *= 1 - Math.min(1, (attract.lastReveal || 0) * 2);   // the tour's cut shows the section drawing
             }
-            S.k = REDUCE_MOTION || !S.k && !goal ? goal : S.k + (goal - S.k) * (1 - Math.exp(-dt * 5));
+            S.k = REDUCE_MOTION || !S.k && !goal ? goal : easeTo(S.k, goal, 5, dt);
             if (Math.abs(goal - S.k) < 0.005) S.k = goal;
             layoutShaftMarkers();
         }
@@ -309,16 +309,15 @@
         }
         function updateVillaLook(now) {
             if (!villaLook.detail.length) return;
-            const dt = Math.min(0.1, (now - (villaLook.last || now)) / 1000);
-            villaLook.last = now;
+            const dt = frameDt(villaLook, now);
             const target = villaLookWanted() ? 1 : 0;
             if (villaLook.k !== target) {
-                villaLook.k = REDUCE_MOTION ? target : villaLook.k + (target - villaLook.k) * (1 - Math.exp(-dt * 3.5));
+                villaLook.k = REDUCE_MOTION ? target : easeTo(villaLook.k, target, 3.5, dt);
                 if (Math.abs(target - villaLook.k) < 0.01) villaLook.k = target;
             }
             const pt = villaPresenceWanted() ? 1 : 0;
             if (villaLook.p !== pt) {
-                villaLook.p = REDUCE_MOTION || attract.loading ? pt : villaLook.p + (pt - villaLook.p) * (1 - Math.exp(-dt * 1.3));
+                villaLook.p = REDUCE_MOTION || attract.loading ? pt : easeTo(villaLook.p, pt, 1.3, dt);
                 if (Math.abs(pt - villaLook.p) < 0.01) villaLook.p = pt;
             }
             const k = villaLook.k, P = villaLook.p, apply = (objs, v, solid) => objs.forEach(o => {
