@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install dependencies
-        run: npm ci || npm install
+        run: npm ci
       - name: Build static site into dist/
         run: npm run build
       - name: Upload Pages artifact

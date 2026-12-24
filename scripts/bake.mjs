@@ -1,14 +1,13 @@
 // Bake the SSOT: validate → write data.bundle.js (window.SSOT) → generate RASCHPETZER_DATA.md.
-// Usage: node scripts/bake.mjs   (or: bun run bake)
+// Usage: node scripts/bake.mjs   (or: npm run bake)
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
 
 const ROOT = new URL('../', import.meta.url);
 const DIR = new URL('data/', ROOT);
 const load = f => JSON.parse(readFileSync(new URL(f, DIR), 'utf8'));
 
 // 1. Validate first (fails the build on error)
-execSync('node ' + new URL('validate.mjs', import.meta.url).pathname, { stdio: 'inherit' });
+await import('./validate.mjs');   // exits non-zero itself when the data is invalid
 
 // 2. Assemble the bundle
 const files = readdirSync(DIR).filter(f => f.endsWith('.json'));
@@ -93,7 +92,8 @@ for (const l of geo.strata) md += `- **${l.code}** — ${l.name} (${l.role})${l.
 
 const hy = S.hydrology.hydrology;
 md += `\n## Hydrology [${cite(hy.source)}]\n\n`;
-md += `- Flow **${hy.flowM3PerDay} m³/d** (formerly ~250); P-4 deviation ${hy.deviationAtP4M3PerDay} m³/d; seepage ${hy.seepageLossM3PerDay} m³/d\n`;
+const flowWas = (((hy._prov || {}).flowM3PerDay || {}).historical || [])[0];
+md += `- Flow **${hy.flowM3PerDay} m³/d**${flowWas ? ` (formerly ${flowWas.approx ? '~' : ''}${flowWas.valueM3PerDay})` : ''}; P-4 deviation ${hy.deviationAtP4M3PerDay} m³/d; seepage ${hy.seepageLossM3PerDay} m³/d\n`;
 md += `- Hardness ${hy.hardnessFH} °fH · conductivity ${hy.conductivityUScm} µS/cm · pH ${hy.pH}\n`;
 
 md += `\n## Paradata (reasoning behind modeled/inferred choices)\n\n`;

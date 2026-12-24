@@ -15,3 +15,8 @@ assets/geodata-context-walferdange.js.bak
 
 # generated report/verification screenshots (produced by scripts/shot*.mjs)
 interface-*.png
+
+# browser tests: reports, traces and the visual baselines (made per machine, see tests/visual.spec.js)
+test-results/
+playwright-report/
+tests/__screenshots__/

@@ -110,24 +110,32 @@ python3 -m http.server 8000  # then open http://localhost:8000/
 ## Project structure
 
 ```
-index.html                 # the app (Three.js, single file)
-vendor/                    # three.min.js, OrbitControls.js (pinned)
-assets/                    # geodata-walferdange.js, images, data.bundle.js (generated)
+index.html                 # the app (Three.js r187, single file)
+vendor/three.min.js        # three.js + OrbitControls as the global THREE (npm run vendor:three)
+assets/                    # baked terrain, buildings, map drapes, photos; data.bundle.js (generated)
 data/                      # ── Single Source of Truth (edit here) ──
   sources.json             #   bibliography / citation registry
-  site.json                #   headline facts, dataset (FAIR) metadata, CRS registry, regions
+  site.json                #   headline facts, dataset (FAIR) metadata, CRS registry, regions, villa, timeline
   shafts.json              #   per-shaft records (position, depth, floor, notes, provenance)
   gallery.json             #   gradient, steps, channel, sections, auxiliary channel
   geology.json             #   strata, dip, structure, groundwater
   hydrology.json           #   flows, springs, chemistry
   paradata.json            #   reasoning behind modeled/inferred choices
-  poi.json                 #   visitor points of interest (parking, P5, spring) — orientation aids
+  poi.json                 #   visitor points of interest (parking, P5, spring, landmarks)
+  tour.json                #   the title-screen tour: camera path, walking routes
+  osm-shafts.json          #   OpenStreetMap shaft nodes (georeference cross-check)
+  hillshade.json, ortho.json   # provenance of the baked map drapes
+  lidar/                   #   raw LiDAR sample cache (input of bake-lidar.mjs)
   model-config.json        #   visualization-only config (camera, colours, scene scale) — NOT facts
 scripts/
   validate.mjs             # SSOT validation (CI gate)
   bake.mjs                 # validate → assets/data.bundle.js + docs/RASCHPETZER_DATA.md
+  build.mjs                # bake → dist/ (the deployed site)
+  bake-*.mjs, sample-lidar.mjs, bake-buildings3d.py   # one-off bakes of terrain, maps, buildings
+tests/                     # browser tests (Playwright): npm test, npm run test:visual
 docs/
   RASCHPETZER_DATA.md      # human-readable knowledge base (GENERATED — do not edit)
+  DATA_CREDIBILITY.md      # which sources are trusted for what, and the checks derived from that
   BACKLOG.md
 ```
 
@@ -202,7 +210,30 @@ rebuild, since the whole scene rebuilds on most setting changes.
 | `node scripts/bake-buildings.mjs` | Re-fetch OSM building footprints for the 3D-buildings layer |
 | `node scripts/bake-context.mjs [--hq]` | Re-fetch the town-context map/aerial drapes (`--hq`: the 8192 px aerial; terrain grid: see the script header) |
 | `python3 scripts/bake-buildings3d.py <gml> <zip> --swap-xy` | Bake the ACT 2023 LOD2 textured buildings (geometry + std/HQ texture atlases) from the commune download |
-| `bun run build` | Validate + bake (static site; deploy by serving the repo root) |
+| `bun run build` | Validate + bake, then assemble the deployable site in `dist/` |
+| `npm test` | Browser tests: every control, fades, tour, villa and shaft details (see Testing) |
+| `npm run test:visual` | Visual comparison with a reference commit (see Testing) |
+
+## Testing
+
+The tests drive the real page in headless Chromium with software WebGL (no web server, no
+network). One-time setup: `npm install && npx playwright install chromium`.
+
+```bash
+npm test                              # functional tests (a few minutes)
+npm run test:visual:baseline          # pictures of origin/main, made on this machine
+npm run test:visual                   # the working tree must match them pixel for pixel
+```
+
+- `tests/harness.js` serves the repo to the page, replaces the page's clock with a simulated
+  60 fps one (fades and camera moves take the same number of frames on any machine) and
+  collects page errors; every test fails on one.
+- Visual baselines are **not committed**: label fonts and the software GL differ between
+  machines. `test:visual:baseline [git-ref]` makes them from a reference commit instead, and
+  CI does the same for every pull request against its base commit. A refactor has to come out
+  pixel-identical; a change that is meant to look different shows up as a failed comparison,
+  with the differences in the uploaded report, for the reviewer to accept.
+- The data has its own gate: `npm run validate` (also run by `bake` and `build`).
 
 ## Deploy (static / GitHub Pages)
 
