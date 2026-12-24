@@ -386,7 +386,7 @@
         function disposeTree(root) {
             root.traverse(o => {
                 if (o.geometry) o.geometry.dispose();
-                if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m && m.dispose());
+                if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(disposeMaterial);
             });
         }
         function rebuildFaded() {
@@ -418,12 +418,11 @@
         }
 
         function updateQanatFade(now, want) {
-            const dt = Math.min(0.1, (now - (qanatFade.last || now)) / 1000);
-            qanatFade.last = now;
+            const dt = frameDt(qanatFade, now);
             if (qanatFade.dip && (qanatFade.k <= 0.001 || REDUCE_MOTION)) { const fn = qanatFade.dip; qanatFade.dip = null; fn(); }
             const target = want && !qanatFade.dip ? 1 : 0;
             if (qanatFade.k !== target) {
-                qanatFade.k = REDUCE_MOTION ? target : qanatFade.k + (target - qanatFade.k) * (1 - Math.exp(-dt * 6));
+                qanatFade.k = REDUCE_MOTION ? target : easeTo(qanatFade.k, target, 6, dt);
                 if (Math.abs(target - qanatFade.k) < 0.01) qanatFade.k = target;
                 applyEffectiveSubsurfaceOpacity();
             }

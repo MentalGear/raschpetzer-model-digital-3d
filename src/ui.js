@@ -9,7 +9,7 @@
                     params[key] = v;
                     lb.innerText = v.toFixed(2);
                     // Contours are real geometry now, so every parameter rebuilds the model.
-                    buildParametricModel();
+                    requestRebuild();
                 });
             }
             bind('param-contours',   'contourSpacing',  'lbl-contours');
@@ -23,7 +23,7 @@
             vexSl.addEventListener('input', e => {
                 params.vExag = parseFloat(e.target.value);
                 vexLb.innerText = params.vExag.toFixed(1) + '×';
-                buildParametricModel();
+                requestRebuild();
             });
 
             // GeoData "Surrounding area": grow/shrink a SQUARE window centred on the qanat.
@@ -76,8 +76,7 @@
                 params.surround = parseFloat(e.target.value);
                 surLb.innerText = params.surround.toFixed(1) + '×';
                 sliceReadout();
-                buildParametricModel();
-                updateZoomClamp();   // maxDistance scales with the physically-larger block
+                requestRebuild();   // (and the zoom limits: maxDistance scales with the physically-larger block)
             });
             sliceReadout();
 
@@ -87,8 +86,7 @@
                 params.frontMarginM = parseFloat(e.target.value);
                 document.getElementById('lbl-front-margin').innerText = params.frontMarginM + ' m';
                 sliceReadout();               // recomputeGeoView (re-frames N–S)
-                buildParametricModel();
-                updateZoomClamp();
+                requestRebuild();
             });
             // Mirror the same front-edge gap onto the back/north side, so the qanat sits
             // centred with an equal margin at both ends instead of the terrain floating
@@ -113,8 +111,7 @@
             document.getElementById('param-density').addEventListener('input', e => {
                 params.terrainDensity = parseFloat(e.target.value);
                 document.getElementById('lbl-density').innerText = params.terrainDensity.toFixed(2) + '×';
-                buildParametricModel();       // recomputes segX/segZ → lastTerrainSeg
-                updateDensityReadout();
+                requestRebuild();             // recomputes segX/segZ → lastTerrainSeg, and the density readout
             });
 
             // Realistic PBR stone materials (textured shafts / terrain walls + flowing water)
@@ -487,7 +484,7 @@
             document.getElementById('param-realistic-diameters').addEventListener('input', e => {
                 params.diameterRealism = parseFloat(e.target.value);
                 document.getElementById('lbl-realism-val').textContent = params.diameterRealism + 'x';
-                buildParametricModel();
+                requestRebuild();
             });
             // See inside (follow view): clip the view-facing half through the current view
             // target and track it, so the qanat is always open on its camera-facing side — live.

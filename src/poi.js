@@ -350,8 +350,7 @@
         }
         function updatePoiScales() {
             if (!poiGroups.length || !camera || !renderer) return;
-            const now = performance.now(), dt = Math.min(0.1, (now - (updatePoiScales.last || now)) / 1000);
-            updatePoiScales.last = now;
+            const dt = frameDt(updatePoiScales);
             setPoiActive(attract.on ? attract.activePoi : poiSelectedId);
             const ease = 1 - Math.exp(-dt * 7), fadeEase = 1 - Math.exp(-dt * 4);
             // Site level of detail: far away (e.g. from the town) the whole site is ONE marker;
