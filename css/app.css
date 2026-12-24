@@ -1,0 +1,1195 @@
+        :root {
+            --bg-color: #f5f0ea;
+            --panel-bg: rgba(22, 22, 30, 0.93);
+            --text-color: #f3f4f6;
+            --accent-orange: #f97316;
+            --accent-blue: #3b82f6;
+            /* Sidepanel theme tokens — dark is the default/native look; :root[data-theme="light"]
+               below redefines just these, so every rule inside #ui-panel that references them
+               (instead of a hardcoded colour) picks up the light look for free. --panel-fg-rgb is
+               the one that pulls the most weight: nearly every border/divider/hover-tint in the
+               panel is `rgba(var(--panel-fg-rgb), <opacity>)` — a white overlay on the dark panel,
+               a black one on the light panel — so flipping this single triplet re-themes all of
+               them at once instead of needing a per-rule override. */
+            --panel-text: #f3f4f6;           /* brightest text/values (h1, active tab, tl-era, ip-v) */
+            --panel-text-soft: #d1d5db;      /* body copy: control-group labels, check-rows */
+            --panel-text-dim: #9ca3af;       /* secondary: h2, idle tabs, dev-toggle, ip-k/ip-sub/ip-detail */
+            --panel-text-dim2: #8b93a3;      /* uppercase section-header labels */
+            --panel-fg-rgb: 255, 255, 255;   /* overlay-tint base for borders/dividers/hover fills */
+            --panel-surface: #374151;        /* control-surface fill: buttons/select/range track */
+            --panel-surface-hover: #4b5563;  /* hover fill for the above */
+            --panel-recessed: rgba(0, 0, 0, 0.20);   /* #tab-panes recessed card */
+        }
+        :root[data-theme="light"] {
+            --panel-bg: rgba(255, 255, 255, 0.94);
+            --panel-text: #1e2430;
+            --panel-text-soft: #333a46;
+            --panel-text-dim: #6b7280;
+            --panel-text-dim2: #6b7280;
+            --panel-fg-rgb: 0, 0, 0;
+            --panel-surface: #e5e7eb;
+            --panel-surface-hover: #d1d5db;
+            --panel-recessed: rgba(0, 0, 0, 0.045);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        /* Buttons read as controls, not text — a click/drag shouldn't highlight their label. */
+        button, [role="button"] { -webkit-user-select: none; user-select: none; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            /* No text-select anywhere by default (this is an app, not a document) — re-enabled
+               specifically for #info-body below, where copying a value/citation is useful. */
+            -webkit-user-select: none;
+            user-select: none;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;   /* #wip-banner on top, #app-row (canvas + panel) below */
+            height: 100vh;
+            height: 100dvh;   /* dynamic viewport: iOS Safari toolbars don't clip bottom UI */
+        }
+
+        #canvas-container {
+            order: 1;
+            flex: 1 1 auto;
+            min-width: 0;
+            height: 100%;   /* 100% of #app-row's resolved height, not the viewport directly —
+                                so it automatically shrinks to make room for #wip-banner above */
+            position: relative;
+        }
+
+        /* Corner compass labels */
+        .compass-label {
+            position: absolute;
+            top: 16px;
+            font-style: italic;
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: #fff;
+            background: rgba(15,20,30,0.55);
+            padding: 2px 9px;
+            border-radius: 11px;
+            pointer-events: none;
+            letter-spacing: 0.3px;
+            z-index: 5;
+            transition: left 0.2s ease, right 0.2s ease;   /* smooth reflow when a panel opens/closes */
+        }
+        #label-west { left: 18px; }
+        /* Desktop: #ui-panel is a right-docked overlay the same width as --panel-w, so a plain
+           right:18px would sit permanently underneath it (it's always open by default). Track
+           the panel's actual width so the label clears its left edge; the mobile media query
+           below resets this back to a plain offset, since there the panel is off-screen
+           (translateX) rather than occupying that space. */
+        #label-east { right: calc(var(--panel-w, 340px) + 18px); }
+        /* Compass widget: a rotating north arrow; click to face north. */
+        #btn-title-screen { position: absolute; left: 16px; bottom: 16px; z-index: 6; padding: 9px 14px;
+            border-radius: 999px; border: 1px solid rgba(255,255,255,0.22); background: rgba(15,20,30,0.72);
+            color: #f5efe4; font: 600 0.82rem/1 -apple-system, sans-serif; letter-spacing: 0.03em; cursor: pointer;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+        #btn-title-screen:hover { background: rgba(184,65,46,0.92); }
+        body.attract #btn-title-screen { display: none; }
+        #compass {
+            position: absolute; left: 16px; top: 50px; width: 52px; height: 52px; z-index: 6;
+            border-radius: 50%; background: rgba(15,20,30,0.55);
+            border: 1px solid rgba(255,255,255,0.20); cursor: pointer;
+            transition: left 0.2s ease;
+        }
+        /* On-canvas nav pad — shown only in Normal navigation mode. #ui-panel is an always-open
+           (by default) right-docked overlay the same width as --panel-w; without this, the pad
+           renders entirely underneath it — clear it the same way #label-east does. */
+        #nav-pad { position: absolute; right: calc(var(--panel-w, 340px) + 16px); bottom: 16px; z-index: 6; display: none;
+            flex-direction: column; align-items: center; gap: 6px; transition: right 0.2s ease; }
+        body.panel-hidden #nav-pad { right: 16px; }
+        body.nav-normal #nav-pad { display: flex; }
+        #nav-pad .nav-pad-row { display: flex; gap: 6px; }
+        #nav-pad button { width: 78px; height: 78px; border-radius: 14px; cursor: pointer;
+            background: rgba(15,20,30,0.62); color: #e5e7eb; font-size: 1.9rem; font-weight: 700;
+            border: 1px solid rgba(255,255,255,0.20); display: flex; align-items: center; justify-content: center; }
+        #nav-pad button:hover { background: rgba(40,48,64,0.85); }
+        @media (pointer: coarse) { #nav-pad button { width: 94px; height: 94px; font-size: 2.2rem; } }
+        #compass .rose { position: absolute; inset: 0; will-change: transform; }
+        #compass .arrow { position: absolute; left: 50%; top: 6px; transform: translateX(-50%);
+            width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent;
+            border-bottom: 17px solid #e0554a; }
+        #compass .tail { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
+            width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent;
+            border-top: 17px solid #6b7280; }
+        #compass .lbl { position: absolute; left: 50%; top: 2px; transform: translateX(-50%);
+            font-size: 0.62rem; font-weight: 700; color: #fff; }
+        #compass .hub { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px;
+            margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #e5e7eb; }
+        /* Generalized modal shell: one shared backdrop + card pattern reused by Data sources,
+           Qanat Profile and Legend. A modal is a `.modal-backdrop` (fixed, dimmed, centers its
+           card) that gets `.open` to show; each card is a `.modal-card` with a title on top and
+           a `.modal-close` pinned top-right — the same chrome, contents differ per modal. */
+        .modal-backdrop { position: fixed; inset: 0; background: rgba(10,10,14,0.62); z-index: 30;
+            display: none; align-items: center; justify-content: center; padding: 16px; }
+        .modal-backdrop.open { display: flex; }
+        .modal-card { position: relative; max-width: 440px; width: 90%; max-height: 82vh; overflow-y: auto;
+            background: #fbf8f3; color: #3a3226; border-radius: 12px; padding: 22px 24px 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5); border-top: 4px solid #e0a23b; box-sizing: border-box; }
+        /* Legend is a docked bottom-left OVERLAY, not a centered/dimmed modal — same card style
+           (background, radius, shadow, title-on-top, close button) as Sources/Profile, just
+           positioned in the corner, non-blocking, and without the yellow accent border. */
+        #legend-modal-backdrop { position: fixed; inset: auto; left: 16px; bottom: 16px; z-index: 8;
+            background: none; padding: 0; display: none; align-items: stretch; justify-content: flex-start; }
+        #legend-modal-backdrop.open { display: block; }
+        #legend-modal { width: auto; max-width: min(380px, calc(100vw - 32px)); border-top: none; }
+        /* Qanat Profile gets the same non-blocking docked treatment as Legend, for the same
+           reason (its SVG chart shouldn't need to dim/block the 3D view to read). It shares
+           Legend's bottom-left corner rather than the right edge — the #ui-panel sidebar
+           already owns the right edge — and the two never actually overlap since
+           closeOtherModals() keeps only one of Legend/Profile/Sources open at a time. */
+        #profile-modal-backdrop { position: fixed; inset: auto; left: 16px; bottom: 16px; z-index: 8;
+            background: none; padding: 0; display: none; align-items: stretch; justify-content: flex-start; }
+        #profile-modal-backdrop.open { display: block; }
+        .modal-card .modal-title { font-size: 1.05rem; color: #2a2318; margin-bottom: 10px;
+            padding-right: 26px; font-weight: 600; }
+        .modal-card p { font-size: 0.82rem; line-height: 1.45; margin-bottom: 10px; }
+        .modal-card b { color: #b06a00; }
+        .modal-card ul { margin: 4px 0 12px 20px; font-size: 0.8rem; line-height: 1.5; }
+        .modal-close { position: absolute; top: 10px; right: 14px; background: none; border: none;
+            color: #8a7a63; font-size: 1.4rem; line-height: 1; cursor: pointer; }
+        .modal-close:hover { color: #2a2318; }
+        #profile-panel { width: auto; max-width: min(560px, 94vw); max-height: calc(100vh - 32px);
+            overflow-y: auto; border-top: none; font-size: 0.7rem; color: #4a3f2f; }
+        #profile-panel .pp-title { margin-bottom: 2px; color: #333; }
+        #profile-panel .pp-sub { color: #6f6250; margin-bottom: 4px; }
+        #profile-panel .pp-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer;
+            margin: 2px 0 6px; color: #4a3f2f; user-select: none; }
+        #profile-panel .pp-toggle input { accent-color: var(--accent-blue); cursor: pointer; }
+        /* Highlights whichever shaft's tick is currently selected (see currentSelectedShaftId) —
+           a CSS rule beats the <line>/<text> elements' own presentation attributes, so no need
+           to special-case the colours inline in buildProfileSVG(). */
+        #profile-panel .pp-shaft-hot.selected line { stroke: #e0554a; stroke-width: 3; }
+        #profile-panel .pp-shaft-hot.selected text { fill: #e0554a; font-weight: 700; }
+        #profile-panel .pp-toggle select { font-size: 0.68rem; padding: 1px 3px; border-radius: 4px;
+            border: 1px solid rgba(0,0,0,0.2); background: #fff; color: #4a3f2f; }
+        #profile-panel .pp-geoimg img { width: 100%; height: auto; display: block; border-radius: 4px;
+            border: 1px solid rgba(0,0,0,0.12); }
+        #profile-panel .pp-credit { color: #6a5f4c; font-size: 0.62rem; margin: 3px 0 8px; line-height: 1.3; }
+        /* Developer mode: red screen frame + badge (toggle with Super/⌘ + D) */
+        #dev-border { position: fixed; inset: 0; border: 3px solid #e11d48; pointer-events: none;
+            z-index: 9999; display: none; }
+        #dev-border::after { content: 'DEV'; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+            background: #e11d48; color: #fff; font-size: 0.62rem; font-weight: 700; letter-spacing: 1px;
+            padding: 1px 8px; border-radius: 0 0 5px 5px; }
+        body.dev-mode #dev-border { display: block; }
+        /* Full-screen image lightbox with a scale-in/out effect. */
+        #lightbox { position: fixed; inset: 0; z-index: 10000; display: none;
+            align-items: center; justify-content: center; background: rgba(8,10,14,0.86);
+            backdrop-filter: blur(4px); opacity: 0; transition: opacity 0.2s ease; cursor: zoom-out; }
+        #lightbox.open { display: flex; opacity: 1; }
+        #lightbox img { max-width: 92vw; max-height: 90vh; border-radius: 6px;
+            box-shadow: 0 12px 48px rgba(0,0,0,0.6); transform: scale(0.86);
+            transition: transform 0.22s cubic-bezier(0.2,0.9,0.3,1.2); }
+        #lightbox.open img { transform: scale(1); }
+        #lightbox-close { position: absolute; top: 16px; right: 20px; width: 44px; height: 44px;
+            background: rgba(255,255,255,0.12); border: none; border-radius: 50%; color: #fff;
+            font-size: 1.6rem; line-height: 1; cursor: pointer; }
+        #lightbox-close:hover { background: rgba(255,255,255,0.22); }
+        img.lb-img { cursor: zoom-in; }
+        /* Small red dot marking dev-only controls */
+        .dev-opt::after { content: '●'; color: #e11d48; font-size: 0.5em; margin-left: 6px;
+            vertical-align: middle; }
+
+        /* Scale bar */
+        #scale-bar {
+            position: absolute;
+            bottom: 16px;
+            left: 18px;
+            pointer-events: none;
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 3px;
+            background: rgba(15,20,30,0.55);
+            padding: 6px 9px 5px;
+            border-radius: 8px;
+        }
+        #scale-bar .bar-line {
+            display: flex;
+            align-items: center;
+        }
+        #scale-bar .bar-cap { width: 1px; height: 10px; background: #fff; }
+        #scale-bar .bar-fill { width: 90px; height: 2px; background: #fff; }
+        #scale-bar .bar-text { font-size: 0.78rem; color: #fff; margin-top: 2px; }
+
+        /* The whole sidebar is an overlay — floats over the 3D canvas (which fills the full
+           viewport width) rather than sharing layout space with it. Same fixed-position
+           mechanism the mobile drawer always used, now the default at every viewport size;
+           the mobile media query below only narrows its width and makes it hidden-by-default
+           (screen space is scarcer there, so it opens via the drawer-toggle hamburger). */
+        #ui-panel {
+            position: fixed;
+            top: var(--wip-h); right: 0; height: calc(100% - var(--wip-h));
+            width: var(--panel-w, 340px);
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);   /* same treatment as the Inspector overlay's background */
+            border-left: 1px solid rgba(var(--panel-fg-rgb), 0.08);
+            padding: 0 22px 22px;   /* no top padding: #panel-sticky supplies its own (see below) */
+            box-shadow: -6px 0 24px rgba(0, 0, 0, 0.35);
+            z-index: 40;
+            overflow-y: auto;
+            overflow-x: hidden;   /* never a horizontal scrollbar/overflow, however narrow --panel-w gets */
+            /* Normal touch scroll (pan-y) still works; pinch-zoom is a browser-level page-zoom
+               gesture here (not the app's own zoom), so it's blocked while a finger is on the
+               panel — pinching over the 3D canvas still works via OrbitControls as usual. */
+            touch-action: pan-y;
+        }
+
+        h1 { font-size: 1.14rem; font-weight: 700; margin-bottom: 3px; letter-spacing: 0.2px; color: var(--panel-text); }
+        h2 { font-size: 0.78rem; color: var(--panel-text-dim); margin-bottom: 18px; font-weight: 400; }
+
+        .control-group { margin-bottom: 16px; }
+        /* Visually bundles a feature's own sub-options (e.g. the hi-res LiDAR inset's tint /
+           native-res toggles) into one boxed group, distinct from the plain checkbox list
+           around it — same subtle boxed treatment as #panel-mode above. */
+        .opt-group { background: rgba(var(--panel-fg-rgb), 0.045); border: 1px solid rgba(var(--panel-fg-rgb), 0.09);
+            border-radius: 9px; padding: 10px 12px 8px; margin: 6px 0 14px; }
+        .opt-group .check-row:first-child { margin-top: 0; }
+        /* Every label in a control-group — checkbox row or plain slider/value label alike —
+           gets the SAME margin-top, so the gap above it is consistent no matter what kind of
+           control precedes it. Without this, only .check-row set its own margin-top (9px);
+           a plain label directly after a checkbox collapsed against just that checkbox's
+           margin-bottom (5px) and looked cramped, which had been patched ad hoc in a couple of
+           spots with inline style="margin-top:8px" instead of fixed at the source. */
+        .control-group label { display: flex; justify-content: space-between;
+            font-size: 0.82rem; margin: 9px 0 5px; color: var(--panel-text-soft); }
+        .control-group > label:first-child { margin-top: 0; }
+        .control-group label span.val { color: var(--accent-blue); font-weight: 600; font-size: 0.82rem; }
+        /* The group's OWN title (Camera, Navigation, Theme, Terrain opacity, ...) reads as a
+           section header, distinct from the checkbox/value labels beneath it — previously every
+           label in the sidebar shared one flat style, so nothing signalled "this is the
+           heading" vs. "this is one option among several". Scoped to the first, non-checkbox
+           label only: groups that open directly with a checkbox (a plain options list, already
+           named by its tab) correctly get no separate header. */
+        .control-group > label:first-child:not(.check-row) {
+            font-size: 0.68rem; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
+            color: var(--panel-text-dim2); margin-bottom: 8px; }
+        .control-group > label:first-child:not(.check-row) span.val {
+            font-size: 0.78rem; letter-spacing: normal; text-transform: none; }
+
+        /* The input's own box is the (larger) touch hit-area; the visible track is the thin
+           runnable-track pseudo-element centered inside it, so a bigger tap target never
+           reads as a fat solid bar. */
+        input[type="range"] { width: 100%; -webkit-appearance: none; background: transparent;
+            height: 22px; outline: none; }
+        input[type="range"]::-webkit-slider-runnable-track { width: 100%; height: 5px;
+            border-radius: 3px; background: var(--panel-surface); }
+        input[type="range"]::-moz-range-track { width: 100%; height: 5px;
+            border-radius: 3px; background: var(--panel-surface); }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px;
+            border-radius: 50%; background: var(--accent-blue); cursor: pointer; transition: transform 0.1s;
+            margin-top: -5px; }
+        input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+        /* Merged era track — the scrubber IS the coloured era bar (one object, not two rails).
+           A transparent range input overlays the coloured track and drives the scrub; a visible
+           knob is drawn on top and positioned by JS. */
+        #tl-scrub { position: relative; height: 30px; margin-top: 8px; --tl-thumb: 30px; }
+        #timeline-track { position: absolute; inset: 0; border-radius: 7px; background: #222a36;
+            overflow: hidden; box-shadow: inset 0 1px 3px rgba(0,0,0,0.5); }
+        #timeline-track .tl-band { position: absolute; top: 0; bottom: 0; cursor: pointer;
+            transition: filter 0.12s; display: flex; align-items: center; justify-content: center; }
+        #timeline-track .tl-band:hover { filter: brightness(1.18); }
+        /* Dormant millennium is compressed on the axis — hatch it + mark the break so the
+           non-linear time scale is honest, not a silent lie about duration. */
+        #timeline-track .tl-band.tl-dormant { background-color: #333b48;
+            background-image: repeating-linear-gradient(-45deg,
+                rgba(255,255,255,0.045) 0 7px, rgba(255,255,255,0.11) 7px 14px);
+            border-left: 1px dashed rgba(255,255,255,0.28); border-right: 1px dashed rgba(255,255,255,0.28); }
+        #timeline-track .tl-band .tl-dur { font-size: 0.6rem; color: #cbd5e1; font-weight: 600;
+            letter-spacing: 0.2px; text-shadow: 0 1px 2px rgba(0,0,0,0.8); pointer-events: none;
+            white-space: nowrap; }
+        /* Boundary between the antiquity cluster and the modern cluster (start of dormancy). */
+        #timeline-track .tl-break { position: absolute; top: -2px; bottom: -2px; width: 0;
+            border-left: 2px dashed rgba(255,255,255,0.5); pointer-events: none; }
+        /* Transparent range overlay: whole bar is draggable/clickable. */
+        #param-year { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+            background: transparent; opacity: 0; cursor: pointer; z-index: 3; }
+        #param-year::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px;
+            background: transparent; border: none; cursor: grab; }
+        #param-year::-moz-range-thumb { width: 30px; height: 30px; background: transparent; border: none; }
+        /* Visible playhead knob riding on the colour. */
+        #tl-playhead { position: absolute; top: 50%; width: 20px; height: 20px;
+            transform: translate(-50%, -50%); border-radius: 50%; background: #fff;
+            border: 3px solid var(--accent-blue); box-shadow: 0 2px 7px rgba(0,0,0,0.7);
+            z-index: 4; pointer-events: none; }
+        #timeline-axis { position: relative; height: 13px; margin-top: 4px;
+            font-size: 0.64rem; color: #9ca3af; }
+        #timeline-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap;
+            padding-top: 4px; }
+        #timeline-axis span::before { content: ''; position: absolute; top: 0; left: 50%;
+            width: 1px; height: 3px; background: rgba(255,255,255,0.28); }
+        #timeline-readout b { font-weight: 600; }
+        /* In-canvas timeline scrubber ("time machine") pinned to the bottom of the scene.
+           Hidden by default; shown only when the "⏳ Timeline" tool button is active. */
+        #timeline-bar { display: none; }
+        body.timeline-on #timeline-bar { display: block; }
+        #timeline-bar {
+            /* Centered on the CLEAR area left of #ui-panel (always open by default), not the
+               full viewport — left:50% alone lets a wide bar's right edge peek under the panel. */
+            position: absolute; left: calc(50% - var(--panel-w, 340px) / 2); bottom: 16px; transform: translateX(-50%);
+            width: min(640px, calc(100% - 40px)); z-index: 7;
+            background: rgba(18,20,28,0.95); border: 1px solid rgba(255,255,255,0.14);
+            backdrop-filter: blur(6px);
+            border-radius: 12px; padding: 9px 16px 11px; color: #d1d5db;
+            box-shadow: 0 8px 28px rgba(0,0,0,0.42);
+            transition: left 0.2s ease;
+        }
+        body.panel-hidden #timeline-bar { left: 50%; }
+        #timeline-bar .tl-head { display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 2px; gap: 10px; }
+        /* Era pill — the "which era" answer, colour-coded to the current period. */
+        #tl-era { display: inline-flex; align-items: center; gap: 7px; font-size: 0.9rem;
+            font-weight: 700; color: #f3f4f6; letter-spacing: 0.2px; min-width: 0;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #tl-era .tl-era-dot { width: 12px; height: 12px; border-radius: 3px; flex: 0 0 auto;
+            box-shadow: 0 0 0 1px rgba(255,255,255,0.15); }
+        /* Year — the "when" answer, big and prominent. */
+        #timeline-bar .tl-head .val { font-size: 1.3rem; line-height: 1; font-weight: 800;
+            color: #fff; font-variant-numeric: tabular-nums; flex: 0 0 auto; }
+        #timeline-bar .btn-row { justify-content: center; }
+        #timeline-bar .btn-row button { flex: 0 0 auto; padding: 6px 16px; }
+        #timeline-readout { text-align: center; }
+
+        select {
+            width: 100%;
+            background: var(--panel-surface);
+            color: var(--panel-text);
+            border: 1px solid rgba(var(--panel-fg-rgb), 0.12);
+            border-radius: 6px;
+            padding: 7px 9px;
+            font-size: 0.82rem;
+            cursor: pointer;
+            outline: none;
+        }
+        select:focus { border-color: var(--accent-blue); }
+
+        .legend-item { display: flex; align-items: center; font-size: 0.78rem; margin-bottom: 7px; color: inherit; }
+        .color-box { width: 13px; height: 13px; border-radius: 3px; margin-right: 9px; flex-shrink: 0; }
+        /* Legend is a .modal-card (shared shell) — only its content-specific rules live here.
+           (Bold-text colour comes from the shared `.modal-card b` rule.) */
+        #legend-modal .legend-sep { height: 1px; background: rgba(0,0,0,0.12); margin: 8px 0 6px; }
+
+        .instructions { position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.45); padding: 6px 14px; border-radius: 20px; font-size: 0.72rem;
+            pointer-events: none; letter-spacing: 0.4px; color: #ddd; max-width: calc(100% - 220px);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 5; }
+        .instructions .hint-close { pointer-events: auto; cursor: pointer; margin-left: 10px;
+            color: #fff; opacity: 0.65; font-weight: 700; }
+        .instructions .hint-close:hover { opacity: 1; }
+        /* Hint is mouse/keyboard guidance — hide it on touch devices (irrelevant + takes space) */
+        @media (pointer: coarse) { .instructions { display: none !important; } }
+
+        .control-group label.check-row { display: flex; justify-content: flex-start; align-items: center;
+            gap: 8px; cursor: pointer; font-size: 0.8rem; color: var(--panel-text-soft); }
+        .check-row input { accent-color: var(--accent-blue); cursor: pointer; flex: 0 0 auto; }
+
+        .btn-row { display: flex; gap: 8px; }
+        .btn-row button {
+            flex: 1; background: var(--panel-surface); color: var(--panel-text);
+            border: 1px solid rgba(var(--panel-fg-rgb), 0.12); border-radius: 6px;
+            padding: 8px 6px; font-size: 0.78rem; cursor: pointer; transition: background 0.12s;
+        }
+        .btn-row button:hover { background: var(--panel-surface-hover); }
+        .btn-row button.active { background: var(--accent-blue); border-color: var(--accent-blue); color: #fff; font-weight: 600; }
+        /* Camera controls: compact 2x2 grid + N/E/S/W segmented control + a tools cluster */
+        .btn-tools button {
+            background: var(--panel-surface); color: var(--panel-text); border: 1px solid rgba(var(--panel-fg-rgb), 0.12);
+            border-radius: 6px; padding: 8px 2px; font-size: 0.72rem; cursor: pointer; transition: background 0.12s; }
+        .btn-tools button { padding: 8px 6px; font-size: 0.76rem; }
+        .btn-tools button:hover { background: var(--panel-surface-hover); }
+        .btn-tools button.active {
+            background: var(--accent-blue); border-color: var(--accent-blue); color: #fff; font-weight: 600; }
+        .dev-toggle { width: 100%; background: var(--panel-surface); color: var(--panel-text-dim); border: 1px solid rgba(var(--panel-fg-rgb), 0.12);
+            border-radius: 6px; padding: 9px 6px; font-size: 0.76rem; cursor: pointer; transition: background 0.12s; }
+        .dev-toggle:hover { background: var(--panel-surface-hover); color: var(--panel-text); }
+        .dev-toggle.active { background: #e11d48; border-color: #e11d48; color: #fff; font-weight: 600; }
+        .segmented { display: flex; margin-top: 8px; border: 1px solid rgba(var(--panel-fg-rgb), 0.12);
+            border-radius: 6px; overflow: hidden; }
+        .segmented button { flex: 1; background: var(--panel-surface); color: var(--panel-text); border: none;
+            border-left: 1px solid rgba(var(--panel-fg-rgb), 0.10); padding: 7px 0; font-size: 0.78rem;
+            cursor: pointer; transition: background 0.12s; }
+        .segmented button:first-child { border-left: none; }
+        .segmented button:hover { background: var(--panel-surface-hover); }
+        /* Pre-existing gap: .active was already toggled by JS on the Normal/Power nav buttons
+           (and now the Theme buttons), but no rule ever painted it — so the "selected" segment
+           never visually differed from the rest. */
+        .segmented button.active { background: var(--accent-blue); border-color: var(--accent-blue); color: #fff; font-weight: 600; }
+        /* Attention cues */
+        @keyframes navHintFlash { 0% { background: rgba(96,165,250,0); } 18% { background: rgba(96,165,250,0.30); }
+            100% { background: rgba(96,165,250,0); } }
+        #nav-mode-hint.flash { animation: navHintFlash 0.9s ease; border-radius: 5px; }
+        @media (prefers-reduced-motion: reduce) { #nav-mode-hint.flash { animation: none; } }
+        /* Draws attention to freshly-populated Inspector content — a one-shot highlight flash,
+           not a loop, so it reads as "new content just arrived" without nagging. Re-triggered
+           on every selection (see renderInfoPanel*), including picking a different item while
+           the Inspector is already open. */
+        @keyframes ipSelectPulse { 0% { background: rgba(59,130,246,0); box-shadow: inset 0 0 0 0 rgba(59,130,246,0); }
+            15% { background: rgba(59,130,246,0.14); box-shadow: inset 0 0 0 1px rgba(59,130,246,0.4); }
+            100% { background: rgba(59,130,246,0); box-shadow: inset 0 0 0 0 rgba(59,130,246,0); } }
+        #info-body.select-pulse { animation: ipSelectPulse 0.7s ease; border-radius: 8px; }
+        @media (prefers-reduced-motion: reduce) { #info-body.select-pulse { animation: none; } }
+        .btn-tools { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+        /* Keyboard focus rings (accessibility) */
+        :focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+        button:focus-visible, select:focus-visible, summary:focus-visible,
+        input:focus-visible, #compass:focus-visible {
+            outline: 2px solid var(--accent-blue); outline-offset: 2px; border-radius: 4px; }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; }
+        }
+        #panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+        /* Title + Settings/Inspector switch are pinned together at the top of the scrolling
+           panel. Only cancels #ui-panel's LEFT/RIGHT padding (negative horizontal margin) and
+           supplies its own top padding directly — it must NOT try to cancel top padding the
+           same way: position:sticky's `top` offset is measured from the scrollport's PADDING
+           EDGE, so a sticky element can never render above that line no matter what negative
+           margin pulls it — the old "margin: -22px -22px 0" (canceling top too) just got
+           clamped back down to the padding edge, reintroducing the exact 22px gap it was
+           trying to remove. Removing #ui-panel's top padding entirely (see #ui-panel) sidesteps
+           the issue rather than fighting it. The Map/Qanat/Terrain tabs live below, in
+           .tab-section, NOT here — they're content-category navigation within Settings mode,
+           not top-level chrome. */
+        /* A subtle bottom edge + drop shadow gives the pinned header a "floating above the
+           scrolled content" read — without it, the header shared the exact same flat panel
+           colour as everything sliding underneath, so nothing signalled it was stuck. */
+        #panel-sticky { position: sticky; top: 0; z-index: 5; background: var(--panel-bg);
+            margin: 0 -22px 0; padding: 22px 22px 12px;
+            border-bottom: 1px solid rgba(var(--panel-fg-rgb), 0.08);
+            box-shadow: 0 10px 18px -12px rgba(0,0,0,0.55); }
+        /* Tab strip sits flush on top of the panes card so the two read as one container:
+           rounded top corners, shared side borders, no bottom border (the panes continue it). */
+        #tab-bar { display: flex; gap: 4px; margin: 8px 0 0; background: var(--panel-bg);
+            padding: 4px; border-radius: 10px 10px 0 0;
+            border: 1px solid rgba(var(--panel-fg-rgb), 0.07); border-bottom: none; }
+        #tab-bar .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+            background: transparent; border: none; border-radius: 7px; padding: 7px 2px; cursor: pointer;
+            color: var(--panel-text-dim); transition: background 0.12s, color 0.12s; }
+        #tab-bar .tab .ti { font-size: 1.05rem; line-height: 1; }
+        #tab-bar .tab .tl { font-size: 0.62rem; letter-spacing: 0.3px; }
+        #tab-bar .tab:hover { color: var(--panel-text); }
+        /* Tabs are genuine persistent state (a pane really is/isn't showing), unlike the Quick
+           View preset cards — which just fire-and-forget a batch of settings a user can freely
+           re-tune afterward, so marking one "active" would misrepresent the current config.
+           This soft blue-tint treatment used to live on .preset-card.applied; tabs are the
+           honest place for it. */
+        #tab-bar .tab.active { background: rgba(59,130,246,0.22); color: var(--panel-text);
+            box-shadow: inset 0 0 0 1px var(--accent-blue); }
+        .tab-pane { display: none; }
+        .tab-pane.active { display: block; }
+        .tab-pane > .control-group:first-child { margin-top: 2px; }
+        .tab-pane > .control-group:last-child { margin-bottom: 4px; }
+        /* Recessed content card, joined seamlessly to the tab strip above (no top border /
+           square top corners) and set apart from the actions below. Back to being adjacent
+           to #tab-bar (both live in .tab-section again, out of the sticky header), so the
+           two read as one joined container. */
+        #tab-panes { background: var(--panel-recessed); border: 1px solid rgba(var(--panel-fg-rgb), 0.07);
+            border-top: none; border-radius: 0 0 10px 10px; padding: 12px 14px 8px; margin-bottom: 20px; }
+        #panel-actions { border-top: 1px solid rgba(var(--panel-fg-rgb), 0.10); padding-top: 16px; }
+        /* Mobile drawer */
+        #drawer-close { display: block; background: none; border: none; color: var(--panel-text-dim);
+            font-size: 1.6rem; line-height: 1; cursor: pointer; padding: 0 2px; }
+        #drawer-toggle { display: none; position: fixed; top: calc(var(--wip-h) + 12px); right: 12px; z-index: 41;
+            width: 46px; height: 46px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18);
+            background: rgba(18,20,28,0.85); color: #fff; font-size: 1.3rem; line-height: 1; cursor: pointer;
+            align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
+        /* Keep the East corner label clear of the floating reopen button when the panel is hidden. */
+        body.panel-hidden #label-east { right: 70px; }
+        #drawer-scrim { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 39; }
+        #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(8px);
+            background: var(--panel-bg); color: var(--panel-text); padding: 10px 18px; border-radius: 10px;
+            font-size: 0.84rem; box-shadow: 0 8px 24px rgba(0,0,0,0.4); z-index: 60;
+            opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; }
+        #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        /* Desktop: draggable resize handle on the panel's inner edge + hidden state */
+        #panel-resize { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 6; }
+        #panel-resize:hover, body.panel-resizing #panel-resize { background: rgba(255,255,255,0.18); }
+        body.panel-resizing { cursor: ew-resize; user-select: none; }
+        body.panel-hidden #ui-panel { display: none; }
+        body.panel-hidden #drawer-toggle { display: flex; }   /* floating reopen button */
+        /* Fixed-position chrome (the mobile drawer, its reopen button) escapes the normal flex
+           flow entirely — it positions against the viewport regardless of DOM nesting — so it
+           needs this offset explicitly to clear #wip-banner. Measured by JS (banner text can
+           wrap to 2 lines on narrow screens) and 0 once the banner is dismissed. */
+        :root { --wip-h: 0px; }
+        @media (max-width: 760px) {
+            #panel-resize { display: none; }   /* mobile uses the drawer, not the resize handle */
+            /* #app-row (flex:1 in the column-direction body) already sizes the canvas to
+               "dynamic viewport minus #wip-banner"; 100% of that (not another hardcoded 100vh)
+               is what avoids clipping the bottom behind the iOS Safari address bar. */
+            #canvas-container { position: relative; width: 100%; height: 100%; }
+            /* Narrower, and hidden-by-default (needs the drawer-toggle hamburger) — screen
+               space is scarcer on mobile than on desktop, where the overlay panel just stays
+               visible. Position/top/right/height/z-index now come from the base rule above. */
+            #ui-panel { width: min(360px, 88vw); transform: translateX(100%); transition: transform 0.25s ease; }
+            body.drawer-open #ui-panel { transform: translateX(0); }
+            /* Off-screen (translateX) here, not display:none — the panel-width offset the
+               desktop rules above need doesn't apply, since the drawer never shares layout
+               space with the canvas the way the desktop overlay does. */
+            #label-east { right: 18px; }
+            #nav-pad { right: 16px; }
+            #drawer-toggle { display: flex; }
+            body.drawer-open #drawer-toggle { display: none; }
+            body.drawer-open #drawer-scrim { display: block; }
+            #drawer-close { display: block; }
+            #timeline-bar { left: 50%; width: calc(100% - 20px); padding: 7px 11px 9px;
+                /* keep clear of the iOS home indicator / safe area so it isn't cut off */
+                bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+            .instructions { display: none; }
+            #compass { top: 48px; left: 12px; }
+        }
+        /* Touch targets: on coarse pointers (phones/tablets) enlarge the small hit areas —
+           checkboxes, slider thumbs, and the button/tab/select rows — toward a ~44px target,
+           without affecting the compact mouse layout. */
+        @media (pointer: coarse) {
+            .check-row input { width: 22px; height: 22px; }
+            .control-group label.check-row { min-height: 38px; gap: 11px; }
+            .control-group label { margin-top: 4px; }
+            input[type="range"] { height: 32px; }
+            input[type="range"]::-webkit-slider-runnable-track { height: 8px; }
+            input[type="range"]::-moz-range-track { height: 8px; }
+            input[type="range"]::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -9px; }
+            input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; }
+            .segmented button { padding: 13px 0; font-size: 0.82rem; }
+            .btn-tools button { padding: 14px 6px; font-size: 0.82rem; }
+            select { padding: 12px 9px; font-size: 0.86rem; }
+            #tab-bar .tab { padding: 11px 2px; }
+            #tab-bar .tab .ti { font-size: 1.2rem; }
+            /* Timeline scrubber: taller track + a 44px thumb hit area, bigger visible knob. */
+            #tl-scrub { height: 36px; --tl-thumb: 44px; }
+            #param-year::-webkit-slider-thumb { width: 44px; height: 44px; }
+            #param-year::-moz-range-thumb { width: 44px; height: 44px; }
+            #tl-playhead { width: 26px; height: 26px; border-width: 4px; }
+            /* Close buttons → 44px tap targets. */
+            #drawer-close { width: 44px; height: 44px; display: flex;
+                align-items: center; justify-content: center; font-size: 1.7rem; }
+            #compass { width: 56px; height: 56px; }
+        }
+        /* Work-in-progress / feedback banner: full-width, top of the WINDOW (above both the 3D
+           view and the sidebar), not tucked inside the sidebar's scrolling content. Normal flow
+           (not fixed) so #app-row's flex:1 automatically reclaims its space on dismiss — no JS
+           resize needed elsewhere. */
+        #wip-banner { position: relative; flex: 0 0 auto; display: flex; align-items: center;
+            justify-content: center; gap: 10px; font-size: 0.78rem; line-height: 1.3; color: #e6b45a;
+            background: #1c1710; border-bottom: 1px solid rgba(230,180,90,0.30);
+            padding: 7px 40px; text-align: center; }
+        #wip-banner a { color: #f0a94b; font-weight: 700; text-decoration: underline; }
+        #wip-banner a:hover { color: #ffc46f; }
+        #wip-banner-close { position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+            background: none; border: none; color: #b08a4a; font-size: 1.2rem; line-height: 1;
+            cursor: pointer; padding: 4px; }
+        #wip-banner-close:hover { color: #ffc46f; }
+        body.wip-dismissed #wip-banner { display: none; }
+        #app-row { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; }
+        /* Touch-friendly panel controls: bigger checkbox + taller slider hit areas */
+        .check-row input[type="checkbox"] { width: 18px; height: 18px; }
+        @media (pointer: coarse) {
+            .check-row input[type="checkbox"] { width: 26px; height: 26px; }
+        }
+        /* Collapsible control sections. :not(.ip-row-d) excludes the Inspector's own fact-row
+           <details> (see .ip-row-d below) — since Inspector moved back inside #ui-panel as a
+           normal tab, its rows are now descendants of #ui-panel too and would otherwise pick up
+           this generic collapsible-section styling (uppercase text, a second "▸", vertical
+           padding) on top of their own, unrelated rule. */
+        #ui-panel details:not(.ip-row-d) { border-top: 1px solid rgba(var(--panel-fg-rgb), 0.08); margin-top: 12px; }
+        #ui-panel details:not(.ip-row-d) > summary { list-style: none; cursor: pointer; padding: 16px 0 14px;
+            font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.6px;
+            color: var(--panel-text-dim); font-weight: 700; user-select: none; display: flex; align-items: center; gap: 6px; }
+        #ui-panel details:not(.ip-row-d) > summary::-webkit-details-marker { display: none; }
+        #ui-panel details:not(.ip-row-d) > summary::before { content: '▸'; font-size: 0.65rem; transition: transform 0.12s; }
+        #ui-panel details:not(.ip-row-d)[open] > summary::before { transform: rotate(90deg); }
+        #ui-panel details:not(.ip-row-d) > .control-group:first-of-type { margin-top: 2px; }
+
+        #shaft-tooltip {
+            position: absolute; z-index: 8; pointer-events: none; display: none;
+            background: rgba(20,20,28,0.92); color: #fff; border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 7px; padding: 7px 10px; font-size: 0.78rem; line-height: 1.35;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.45); transform: translate(-50%, -115%); white-space: nowrap;
+        }
+        #shaft-tooltip .t-name { font-weight: 700; color: var(--accent-orange); }
+        #shaft-tooltip .t-depth { color: #cbd5e1; }
+
+        /* Screen-space "clear selection" chip — tracks the 3D selection marker's projected
+           position every frame (see updateSelectionDismiss), so it always reads as attached to
+           whatever is currently selected, from any camera angle. Positioned/shown by JS only;
+           display:none is the real default, not just an offscreen transform, so it never
+           intercepts clicks over the canvas while nothing is selected. */
+        #selection-dismiss { position: absolute; z-index: 8; display: none;
+            width: 26px; height: 26px; border-radius: 50%; transform: translate(-50%, -50%);
+            background: rgba(20,20,28,0.88); color: #fff; border: 1px solid rgba(255,255,255,0.25);
+            font-size: 0.95rem; line-height: 1; cursor: pointer; align-items: center; justify-content: center;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.4); transition: background 0.12s, transform 0.12s; }
+        #selection-dismiss.show { display: flex; }
+        #selection-dismiss:hover { background: #e0554a; transform: translate(-50%, -50%) scale(1.12); }
+
+        /* Annotations side panel (left) */
+        #annot-panel {
+            position: absolute; top: 20px; left: 20px; width: 270px; z-index: 11;
+            background: var(--panel-bg); backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 18px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4); max-height: 90vh; overflow-y: auto;
+            display: none;
+        }
+        body.annotate-mode #annot-panel { display: block; }
+        body.annotate-mode #canvas-container { cursor: crosshair; }
+        #annot-panel h3 { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.5px; color: #fff; margin-bottom: 6px; }
+        .annot-hint { font-size: 0.72rem; color: var(--panel-text-dim); margin-bottom: 12px; line-height: 1.4; }
+        #annot-list { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+        .annot-row { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 7px;
+            background: rgba(var(--panel-fg-rgb), 0.06); cursor: pointer; font-size: 0.8rem; color: var(--panel-text-soft); }
+        .annot-row:hover { background: rgba(var(--panel-fg-rgb), 0.10); }
+        .annot-row.sel { background: var(--accent-orange); color: #1a1a1a; font-weight: 600; }
+        .annot-row .an-num { display: inline-flex; align-items: center; justify-content: center;
+            width: 20px; height: 20px; border-radius: 50%; background: #e11d8f; color: #fff;
+            font-size: 0.72rem; font-weight: 700; flex-shrink: 0; }
+        .annot-row.sel .an-num { background: #1a1a1a; }
+        .annot-row .an-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #annot-editor { display: none; margin-bottom: 12px; }
+        #annot-editor input, #annot-editor textarea {
+            width: 100%; background: var(--panel-surface); color: var(--panel-text); border: 1px solid rgba(var(--panel-fg-rgb), 0.12);
+            border-radius: 6px; padding: 7px 9px; font-size: 0.8rem; margin-bottom: 7px; resize: vertical; }
+        #annot-editor input:focus, #annot-editor textarea:focus { outline: none; border-color: var(--accent-orange); }
+        #annot-delete { width: 100%; background: #7f1d1d; color: #fecaca; border: none;
+            border-radius: 6px; padding: 7px; font-size: 0.76rem; cursor: pointer; }
+        #annot-delete:hover { background: #991b1b; }
+        .annot-io { display: flex; gap: 8px; border-top: 1px solid rgba(var(--panel-fg-rgb), 0.1); padding-top: 12px; }
+        .annot-io button { flex: 1; background: var(--panel-surface); color: var(--panel-text); border: 1px solid rgba(var(--panel-fg-rgb), 0.12);
+            border-radius: 6px; padding: 8px; font-size: 0.78rem; cursor: pointer; }
+        .annot-io button:hover { background: var(--panel-surface-hover); }
+
+        /* Feature info panel (click a shaft) */
+        /* Shared side panel: Views ⇄ Inspector ⇄ Settings segmented toggle at the top. */
+        #panel-mode { display: flex; gap: 4px; margin: 2px 0 14px; padding: 3px;
+            background: rgba(var(--panel-fg-rgb), 0.05); border: 1px solid rgba(var(--panel-fg-rgb), 0.08); border-radius: 9px; }
+        #panel-mode .pm-btn { flex: 1; padding: 7px 6px; border: none; border-radius: 6px; background: none;
+            color: var(--panel-text-dim); font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: background 0.12s, color 0.12s;
+            display: inline-flex; align-items: center; justify-content: center; gap: 5px; line-height: 1;
+            min-height: 44px; }   /* 44px minimum touch target, even though the row itself is compact */
+        #panel-mode .pm-btn .pm-ico { font-size: 0.95rem; line-height: 1; display: inline-block; }
+        #panel-mode .pm-btn:hover { color: var(--panel-text); }
+        #panel-mode .pm-btn.active { background: rgba(var(--panel-fg-rgb), 0.13); color: var(--panel-text); }
+        /* The Settings button is icon-only — narrower than the two labelled tabs beside it. */
+        #panel-mode .pm-btn.pm-icon-only { flex: 0 0 44px; }
+        #panel-mode .pm-btn.pm-icon-only .pm-ico { font-size: 1.1rem; }
+
+        /* #grp-baselayer (Map layer, the first control in the panel) carries the extra top
+           margin instead — it's the first thing below the sticky header now, and needs its
+           own breathing room rather than sitting flush against it. */
+        #grp-baselayer { margin-top: 14px; }
+        /* Quick views: curated one-tap states, the front door for people who don't want to
+           hand-tune the checkboxes/sliders below. Four alternate states sit in a 2×2 grid;
+           "Default View" (wide) trails last as the de-facto reset/home card. */
+        #preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+        .preset-card { display: flex; flex-direction: column; align-items: center; gap: 3px;
+            background: rgba(var(--panel-fg-rgb), 0.05); border: 1px solid rgba(var(--panel-fg-rgb), 0.09);
+            border-radius: 10px; padding: 11px 6px 10px; cursor: pointer; text-align: center;
+            transition: background 0.12s, border-color 0.12s, transform 0.08s; }
+        .preset-card.wide { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 9px; padding: 10px 6px; }
+        .preset-card:hover { background: rgba(var(--panel-fg-rgb), 0.10); border-color: rgba(var(--panel-fg-rgb), 0.2); }
+        .preset-card:active { transform: scale(0.97); }
+        .preset-card .pc-ico { font-size: 1.25rem; line-height: 1; }
+        .preset-card .pc-label { font-size: 0.78rem; font-weight: 600; color: var(--panel-text); }
+        .preset-card .pc-desc { font-size: 0.65rem; color: var(--panel-text-dim); line-height: 1.25; }
+        .preset-card.wide .pc-desc { display: none; }   /* the wide card's label alone is self-explanatory */
+        /* Dev-set persistent preference (params.presetsCompact): a denser card for people who
+           want the one-tap views available without the fuller "brochure" footprint. */
+        body.presets-compact .preset-card { flex-direction: row; justify-content: flex-start;
+            gap: 7px; padding: 7px 9px; text-align: left; }
+        body.presets-compact .preset-card.wide { justify-content: flex-start; }
+        body.presets-compact .preset-card .pc-ico { font-size: 1rem; }
+        body.presets-compact .preset-card .pc-label { font-size: 0.72rem; }
+        body.presets-compact .preset-card .pc-desc { display: none; }   /* icon + label only */
+        /* Three mutually exclusive panes (Views / Inspector / Settings), selected by a body
+           class the panel-mode tablist toggles. #panel-camera-buttons (the Level/Side/Top/Iso +
+           N/E/S/W reframe row) carries .pane-views — it lives in the Views pane specifically,
+           before Tools, not visible in every mode (see its own HTML comment). */
+        .pane-views, .pane-config, .pane-inspector { display: none; }
+        body.mode-views .pane-views { display: block; }
+        body.mode-config .pane-config { display: block; }
+        body.mode-inspector .pane-inspector { display: block; }
+        #inspector-empty { color: var(--panel-text-dim); font-size: 0.84rem; line-height: 1.55; padding: 10px 2px; }
+        #inspector-pane.has-selection #inspector-empty { display: none; }
+        #info-body { -webkit-user-select: text; user-select: text; }   /* the one place copying a value/citation is useful */
+        #info-body h3 { font-size: 1.3rem; color: var(--panel-text); margin-top: 14px; margin-bottom: 2px; }
+        #info-body .ip-sub { font-size: 0.76rem; color: var(--panel-text-dim); margin-bottom: 12px; }
+        .ip-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+            padding: 6px 0; border-bottom: 1px solid rgba(var(--panel-fg-rgb), 0.06); font-size: 0.82rem; }
+        .ip-row .ip-k { color: var(--panel-text-dim); }
+        .ip-row .ip-v { color: var(--panel-text); font-weight: 600; text-align: right; }
+        .ip-note { font-size: 0.78rem; color: var(--panel-text-soft); margin: 10px 0; line-height: 1.45; }
+        .ip-figure { margin: 4px 0 8px; background: #f7f4ec; border-radius: 8px; padding: 6px; }
+        .ip-figure img { width: 100%; height: auto; display: block; border-radius: 5px; cursor: zoom-in; }
+        /* Compact single-letter knowledge-status badge — decorative only; the row (via its
+           native <details>/<summary>, see .ip-row-d below) is what's actually clickable now. */
+        .ip-badge { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px;
+            border-radius: 50%; font-size: 0.62rem; font-weight: 700; color: #fff;
+            margin-left: 7px; padding: 0; vertical-align: middle; line-height: 1; cursor: help; }
+        .ip-badge.s-documented { background: #16a34a; }
+        .ip-badge.s-inferred { background: #d97706; }
+        .ip-badge.s-reconstructed { background: #2563eb; }
+        .ip-badge.s-hypothetical { background: #9333ea; }
+        .ip-badge.s-schematic { background: #64748b; }
+        /* Fact rows with a source to disclose are a native <details> — a real disclosure
+           widget (keyboard/screen-reader support for free) with an arrow in front of the
+           label, same "▸ rotates to ▾" treatment as the old Advanced-configuration section. */
+        .ip-row-d { margin: 0; }
+        .ip-row-d > summary { cursor: pointer; list-style: none; min-height: 44px; display: flex; align-items: center;
+            -webkit-user-select: none; user-select: none; }   /* a disclosure control, not selectable text */
+        .ip-row-d > summary::-webkit-details-marker { display: none; }
+        .ip-row-d > summary .ip-k::before { content: '▸'; display: inline-block; font-size: 0.85rem;
+            line-height: 1; vertical-align: middle; margin-top: -2px;
+            color: var(--panel-text-dim); margin-right: 7px; transition: transform 0.12s; }
+        .ip-row-d[open] > summary .ip-k::before { transform: rotate(90deg); }
+        .ip-detail { margin: 1px 0 8px; font-size: 0.72rem; color: var(--panel-text-dim); padding: 8px 15px 2px; }
+        .ip-detail-status { text-transform: uppercase; letter-spacing: 0.4px; margin-right: 7px; color: var(--panel-text-soft); font-weight: 600; }
+        .ip-detail-note { display: block; margin-top: 4px; line-height: 1.45; color: var(--panel-text-dim); }
+        .ip-cite { display: inline; margin-top: 4px; }
+        .ip-cite a { color: var(--accent-orange); font-size: 0.74rem; text-decoration: none; }
+        .ip-cite a:hover { text-decoration: underline; }
+        .ip-para { font-size: 0.72rem; color: var(--panel-text-dim); margin-top: 12px; border-top: 1px solid rgba(var(--panel-fg-rgb), 0.08);
+            padding-top: 10px; line-height: 1.4; }
+        .ip-reasons { margin: 6px 0 0; padding-left: 16px; }
+        .ip-reasons li { margin: 0 0 7px; line-height: 1.45; }
+
+        body.measure-mode #canvas-container { cursor: crosshair; }
+        /* Measure overlay: 3D points projected to 2D and drawn as SVG, so the markers are
+           always visible at a constant screen size in any view (a WebGL depthTest/renderOrder
+           marker went invisible looking straight down on the plateau). */
+        #measure-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 8;
+            pointer-events: none; display: none; }
+        body.measure-mode #measure-svg { display: block; }
+        /* Dev-only: visualizes the actual screen-space tap tolerance (see TAP_SAMPLE_OFFSETS/
+           pickInMeshes) as a purple box over each pickable shaft/hotspot/spot marker — lets you
+           SEE the effective hit area instead of guessing from feel. */
+        #hitbox-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 8;
+            pointer-events: none; display: none; }
+        body.show-hitboxes #hitbox-svg { display: block; }
+        #measure-readout {
+            position: absolute; bottom: 182px; left: 50%; transform: translateX(-50%);
+            z-index: 9; display: none; background: rgba(20,20,28,0.9); color: #fff;
+            border: 1px solid rgba(255,210,63,0.5); border-radius: 8px; padding: 8px 14px;
+            font-size: 0.82rem; box-shadow: 0 6px 18px rgba(0,0,0,0.45); white-space: nowrap;
+        }
+        #measure-readout b { color: #ffd23f; }
+
+        /* Title screen / kiosk attract mode (see startAttract). A full-viewport overlay above
+           the 3D canvas: DVD-menu style title in the upper-right corner over a dark radial
+           gradient that fades out across the scene, a lower-left caption for the current
+           camera shot, and a pulsing "touch to explore" prompt. All chrome is hidden. */
+        #attract { position: fixed; inset: 0; z-index: 70; pointer-events: none; display: none; }
+        body.attract #attract { display: block; }
+        body.attract #ui-panel, body.attract #wip-banner, body.attract #legend-modal-backdrop,
+        body.attract #profile-modal-backdrop, body.attract #nav-pad, body.attract .compass-label,
+        body.attract #compass, body.attract .instructions, body.attract #drawer-toggle,
+        body.attract #selection-dismiss, body.attract #timeline-bar, body.attract #ortho-attrib,
+        body.attract #scale-bar { display: none !important; }
+
+        /* Title-card palette: Pompeian red (Roman wall-painting cinnabar / red ochre) with a
+           gold-ochre rule and cream capitals — change the three tokens to restyle it. */
+        #attract { --at-dark: 12, 14, 20; --at-gold: #e3b25c; --at-cream: #f7eddc;
+            --at-red-hi: #e8674a; --at-red-lo: #a3261a; }
+        #attract .at-scrim { position: absolute; inset: 0;
+            background:
+                radial-gradient(ellipse 75% 85% at 100% 0%, rgba(var(--at-dark),0.92) 0%, rgba(var(--at-dark),0.66) 32%, rgba(var(--at-dark),0.20) 62%, rgba(var(--at-dark),0) 80%),
+                radial-gradient(ellipse 60% 45% at 0% 100%, rgba(var(--at-dark),0.74) 0%, rgba(var(--at-dark),0.36) 45%, rgba(var(--at-dark),0) 75%),
+                linear-gradient(to top, rgba(12,14,20,0.45) 0%, rgba(12,14,20,0) 22%); }
+        /* Optional (Settings → "Blur behind title & captions", off by default): a plain
+           backdrop blur on a lightly tinted panel behind the title and the caption, for
+           legibility over busy shots. Off = the corner gradient + text shadows alone. */
+        #attract .at-title, #attract .at-caption { border-radius: 16px; transition: padding 0.3s; }
+        /* Every backdrop blur in the app (panels, captions, QR cards, labels) only with the setting on:
+           it costs a lot of GPU time on a kiosk / phone. Off: the panels get a more solid background. */
+        body:not(.panel-blur) *, body:not(.panel-blur) *::before, body:not(.panel-blur) *::after {
+            -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+        body:not(.panel-blur) #attract .at-caption, body:not(.panel-blur) #attract .at-qr .qr { background: rgba(10,14,22,0.88); }
+        #attract.blur .at-title, #attract.blur .at-caption { background: rgba(18, 21, 28, 0.28);
+            -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+        #attract.blur .at-title { padding: 14px 22px 18px 28px; }
+        #attract.blur .at-caption { padding: 16px 22px 18px; }
+        #attract .at-split { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; display: none;
+            background: var(--at-gold); box-shadow: 0 0 14px rgba(227,178,92,0.9); }
+        #attract .at-split.show { display: block; }
+        #attract .at-split span { position: absolute; top: 46%; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.28em;
+            text-transform: uppercase; color: var(--at-cream); text-shadow: 0 1px 4px rgba(0,0,0,0.9); white-space: nowrap; }
+        #attract .at-split .at-split-l { right: 14px; }
+        #attract .at-split .at-split-r { left: 14px; color: #9fd8ec; }
+        #attract .at-title { position: absolute; top: clamp(20px, 5vh, 56px); right: clamp(20px, 4vw, 64px);
+            text-align: right; color: #f5efe4; text-shadow: 0 2px 18px rgba(0,0,0,0.6);
+            animation: atTitleIn 1.6s ease both; }
+        #attract .at-kicker { font-size: clamp(0.72rem, 1.3vw, 0.95rem); letter-spacing: 0.32em;
+            text-transform: uppercase; color: var(--at-gold); margin-bottom: 0.4em; }
+        #attract .at-title h1 { font-family: "Trajan Pro", "Cinzel", "Optima", Georgia, "Times New Roman", serif;
+            font-weight: 400; font-size: clamp(2.4rem, 7vw, 6rem); line-height: 1; letter-spacing: 0.08em;
+            margin: 0; color: var(--at-red-hi);
+            /* Pompeian-red capitals: a cinnabar → deep red-ochre fill, lit from above. */
+            background: linear-gradient(180deg, var(--at-red-hi) 0%, #c8402c 48%, var(--at-red-lo) 100%);
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none;
+            filter: drop-shadow(0 2px 10px rgba(0,0,0,0.65)); }
+        #attract .at-sub { font-family: Georgia, "Times New Roman", serif; font-style: italic;
+            font-size: clamp(0.95rem, 2vw, 1.5rem); color: #d9d1c3; margin-top: 0.35em; }
+        /* Third line: short facts that take turns (initAttract), fading between them. */
+        #attract .at-subsub { font-size: clamp(0.78rem, 1.25vw, 1rem); letter-spacing: 0.04em; color: #e3b25c;
+            margin-top: 0.45em; min-height: 1.3em; transition: opacity 0.8s ease; }
+        #attract .at-subsub.fade { opacity: 0; }
+        #attract .at-rule { height: 2px; width: clamp(80px, 14vw, 220px); margin: 0.9em 0 0 auto;
+            background: linear-gradient(to left, var(--at-gold), rgba(227,178,92,0)); }
+        #attract .at-caption { position: absolute; left: clamp(20px, 4vw, 64px); bottom: clamp(56px, 9vh, 110px);
+            max-width: min(560px, 80vw); color: #f5efe4; text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+            background: rgba(10,14,22,0.72); backdrop-filter: blur(6px); border-radius: 14px; padding: 14px 20px 16px;
+            border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 10px 30px rgba(0,0,0,0.4);   /* readable over any terrain */
+            transition: opacity 0.6s ease, transform 0.6s ease; }
+        #attract .at-caption.hidden { opacity: 0; transform: translateY(8px); }
+        #attract .at-cap-kicker { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase;
+            color: var(--at-gold); text-shadow: 0 1px 3px rgba(0,0,0,0.9), 0 0 14px rgba(0,0,0,0.6); }
+        #attract .at-cap-title { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.3rem, 2.6vw, 2.1rem); margin: 0.15em 0 0.25em;
+            text-transform: capitalize; }
+        #attract .at-cap-title .tc-minor { text-transform: none; font-family: inherit; }   /* "and", "to", "the" … stay lower case (titleCaseHTML) */
+        #attract .at-cap-text { font-size: clamp(0.9rem, 1.4vw, 1.1rem); line-height: 1.45; color: #e7e1d6; }
+        #attract .at-cap-src { font-size: 0.78rem; line-height: 1.35; color: #b9b2a5; margin-top: 8px; font-style: italic; }
+        #attract .at-cap-src:empty { display: none; }
+        /* Station photo (data/poi.json tourPhoto): lower right, clear of the caption (lower left)
+           and of the POI, which the shots frame left of centre. */
+        #attract .at-qr { position: absolute; right: clamp(20px, 4vw, 64px); bottom: clamp(56px, 9vh, 110px); display: flex; gap: 14px;
+            transition: opacity 0.6s ease, transform 0.6s ease; }
+        #attract .at-qr.hidden { opacity: 0; transform: translateY(8px); }
+        #attract .at-qr .qr { width: clamp(112px, 12vw, 150px); background: rgba(10,14,22,0.72); backdrop-filter: blur(6px); border-radius: 12px;
+            padding: 8px 8px 10px; border: 1px solid rgba(255,255,255,0.18); border-top: 4px solid var(--qc); color: #fff; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
+        #attract .at-qr img { width: 100%; display: block; border-radius: 6px; background: #fff; }
+        #attract .at-qr .qr { display: flex; flex-direction: column; }   /* the label on top, big; then what it's for; then the code */
+        #attract .at-qr b { display: block; margin: 2px 0 3px; font-size: 1.05rem; line-height: 1.15; }
+        #attract .at-qr span { display: block; font-size: 0.64rem; opacity: 0.75; line-height: 1.25; margin-bottom: 8px; flex: 1; }
+        #attract .at-photo { position: absolute; right: clamp(20px, 4vw, 64px); bottom: clamp(56px, 9vh, 110px);
+            width: min(380px, 30vw); transition: opacity 0.6s ease, transform 0.6s ease; }
+        #attract .at-photo.hidden { opacity: 0; transform: translateY(8px); }
+        #attract .at-cap-img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: 50% 45%;
+            border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.18); }
+        #attract .at-cap-img[hidden] { display: none; }
+        #attract .at-cap-img.placeholder { opacity: 0.7; }
+        #attract .at-cap-credit { font-size: 0.6rem; color: rgba(255,255,255,0.6); margin-top: 5px; text-align: right;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.9); }
+        #attract .at-cap-credit:empty { display: none; }
+        #attract .at-prompt { position: absolute; left: 50%; bottom: clamp(16px, 3vh, 34px); transform: translateX(-50%);
+            font-size: clamp(0.8rem, 1.3vw, 1rem); letter-spacing: 0.28em; text-transform: uppercase; color: #fbf6ec;
+            text-shadow: 0 1px 8px rgba(0,0,0,0.8); animation: atPulse 2.2s ease-in-out infinite; white-space: nowrap; }
+        .route-lbl { position: absolute; left: clamp(16px, 2.5vw, 40px); z-index: 4; pointer-events: none; opacity: 0; white-space: nowrap; transition: opacity 0.4s ease;
+            background: rgba(10,14,22,0.82); color: #fff; border-radius: 14px; padding: 14px 20px 16px; border-left: 6px solid var(--rc);
+            font: 600 clamp(0.8rem, 1.15vw, 1.1rem)/1.2 "Helvetica Neue", Arial, system-ui, sans-serif; box-shadow: 0 6px 24px rgba(0,0,0,0.45); backdrop-filter: blur(4px); }
+        .route-lbl[data-r="town"] { top: clamp(16px, 3vh, 40px); }
+        .route-lbl[data-r="parking"] { top: calc(clamp(16px, 3vh, 40px) + clamp(120px, 20vh, 170px)); }
+        .route-pin { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity 0.4s ease; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%;
+            background: var(--rc); color: #10231b; font: 800 15px/30px "Helvetica Neue", Arial, sans-serif; text-align: center; border: 2px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+        .route-lbl b { display: block; font-size: 1.05rem; letter-spacing: 0.02em; margin-bottom: 10px; }
+        .route-lbl .rl-row { display: flex; gap: 26px; }
+        .route-lbl .rl-row div { display: flex; flex-direction: column; gap: 5px; }   /* label above its number */
+        .route-lbl .rl-row em { font-style: normal; font-size: 1.65em; font-weight: 700; line-height: 1; }
+        .route-lbl .rl-row small { font-size: 0.72rem; font-weight: 500; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.08em; }
+        .route-lbl .rl-row em svg { width: 0.8em; height: 0.8em; vertical-align: -0.04em; margin-right: 6px; stroke-width: 2.4; }
+        #site-label { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; white-space: nowrap;
+            font: 700 1.05rem/1 "Helvetica Neue", Arial, system-ui, sans-serif; letter-spacing: 0.04em; color: #fff4d6;
+            background: rgba(150,38,28,0.88); border: 1.5px solid rgba(255,244,214,0.85); border-radius: 999px;
+            padding: 8px 16px 8px 12px; box-shadow: 0 3px 14px rgba(0,0,0,0.4); backdrop-filter: blur(3px); }
+        #site-label .sl-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ffd27a; margin-right: 8px; }
+        #loading { position: fixed; inset: 0; z-index: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+            background: radial-gradient(ellipse at 50% 40%, #1d2a3d 0%, #0b1018 70%); color: #f5efe4; transition: opacity 0.9s ease; font-family: -apple-system, 'Inter', sans-serif; }
+        #loading.done { opacity: 0; pointer-events: none; }
+        #loading .ld-kicker { font-size: 0.8rem; letter-spacing: 0.4em; text-transform: uppercase; color: #e3b25c; }
+        #loading h1 { margin: 0; font: 400 clamp(2rem, 7vw, 4.2rem)/1 'Cormorant Garamond', Georgia, 'Times New Roman', serif; letter-spacing: 0.14em; color: #c4452f; }
+        #loading .ld-bar { width: min(320px, 60vw); height: 3px; border-radius: 2px; background: rgba(255,255,255,0.14); overflow: hidden; margin-top: 10px; }
+        #loading .ld-bar i { display: block; height: 100%; width: 0; background: #e3b25c; transition: width 0.4s ease; }
+        #loading .ld-msg { font-size: 0.8rem; color: rgba(245,239,228,0.7); min-height: 1.2em; }
+        #attract .at-dots { position: absolute; right: clamp(12px, 3.4vw, 56px); bottom: clamp(14px, 2.6vh, 30px); display: flex; align-items: center; pointer-events: auto;
+            padding: 2px 10px; border-radius: 999px; background: rgba(10,14,22,0.62); border: 1px solid rgba(255,255,255,0.16);
+            -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 4px 18px rgba(0,0,0,0.4); }
+        /* a soft dark wash from the screen corner behind the pill, so the dots read over any scene */
+        #attract .at-dots::before { content: ''; position: absolute; z-index: -1; right: calc(-1 * clamp(12px, 3.4vw, 56px)); bottom: calc(-1 * clamp(14px, 2.6vh, 30px));
+            width: calc(100% + 160px); height: calc(100% + 90px); pointer-events: none;
+            background: radial-gradient(ellipse at 100% 100%, rgba(6,9,15,0.78) 0%, rgba(6,9,15,0.45) 45%, rgba(6,9,15,0) 75%); }
+        #attract .at-dot { position: relative; width: 24px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; transition: width 0.3s; }
+        #attract .at-dot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+            border-radius: 5px; background: rgba(255,255,255,0.7); box-shadow: 0 0 0 1px rgba(0,0,0,0.4); transition: width 0.3s, margin 0.3s, background 0.3s; }
+        #attract .at-dot:hover::after, #attract .at-dot:focus-visible::after { background: rgba(255,255,255,0.9); }
+        #attract .at-dot.on { width: 40px; }
+        #attract .at-dot.on::after { width: 30px; margin-left: -15px;
+            background: linear-gradient(90deg, var(--at-gold) calc(var(--p, 0) * 100%), rgba(255,255,255,0.5) calc(var(--p, 0) * 100%)); }
+        /* tooltip: the station's name, right-aligned above the dots */
+        #attract .at-dot::before { content: attr(data-label); position: absolute; right: 0; bottom: 100%; margin-bottom: 4px; padding: 5px 10px;
+            border-radius: 8px; background: rgba(14,17,24,0.88); color: #f5efe4; font: 600 0.78rem/1.2 -apple-system, sans-serif;
+            white-space: nowrap; opacity: 0; pointer-events: none; transform: translateY(4px); transition: opacity 0.2s, transform 0.2s; }
+        #attract .at-dot:hover::before, #attract .at-dot:focus-visible::before { opacity: 1; transform: none; }
+        #attract .at-attrib { position: absolute; right: clamp(20px, 4vw, 64px); bottom: 6px; font-size: 0.62rem;
+            color: rgba(255,255,255,0.55); text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
+        .poi-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+        .poi-nav span { font-size: 0.8rem; opacity: 0.75; }
+        .poi-nav button { flex: none; padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(127,127,127,0.35);
+            background: rgba(127,127,127,0.12); color: inherit; font: inherit; font-size: 0.82rem; cursor: pointer; }
+        .poi-nav button:hover { background: rgba(127,127,127,0.25); }
+        /* Tour editor (left sidebar; see the tour editor code). The 3D view shrinks to make room,
+           and while it is open the view also stays clear of the right panel. */
+        #tour-editor { display: none; order: 0; flex: none; width: 340px; flex-direction: column; min-height: 0;
+            background: #171a21; color: #e5e7eb; border-right: 1px solid #2c313c; font: 13px/1.35 -apple-system, "Segoe UI", sans-serif;
+            -webkit-user-select: none; user-select: none; z-index: 41; }
+        body.tour-editing #tour-editor { display: flex; }
+        body.tour-editing:not(.panel-hidden) #canvas-container { margin-right: var(--panel-w, 340px); }
+        body.tour-editing #label-east { right: 18px; }
+        body.tour-editing #btn-title-screen { display: none; }
+        #tour-editor button, #te-cam-bar button, #te-confirm button, #te-scene-bar button {
+            font: 500 12px/1 -apple-system, "Segoe UI", sans-serif; color: #e5e7eb; background: #2a2e38;
+            border: 1px solid #3a3f4b; border-radius: 7px; padding: 7px 9px; cursor: pointer; }
+        #tour-editor button:hover:not(:disabled) { background: #343947; }
+        #tour-editor button:disabled { opacity: 0.4; cursor: default; }
+        #tour-editor .te-accent { background: #b8412e; border-color: #b8412e; color: #fff; }
+        .te-gold { background: #e3b25c !important; border-color: #e3b25c !important; color: #1b1f27 !important; font-weight: 600 !important; }
+        .te-blue { background: #2563eb !important; border-color: #2563eb !important; color: #fff !important; }
+        #tour-editor input[type=text], #tour-editor textarea, #tour-editor select, #tour-editor input[type=number] {
+            width: 100%; box-sizing: border-box; font: 13px/1.35 -apple-system, "Segoe UI", sans-serif; color: #f3f4f6;
+            background: #0f1218; border: 1px solid #3a3f4b; border-radius: 7px; padding: 6px 8px; -webkit-user-select: text; user-select: text; }
+        #tour-editor input[type=number] { width: 5em; }
+        #tour-editor textarea { resize: vertical; min-height: 3.2em; }
+        #tour-editor .te-head { display: flex; align-items: center; gap: 6px; padding: 12px 14px 10px; border-bottom: 1px solid #2c313c; }
+        #tour-editor .te-head b { flex: 1; font-size: 15px; }
+        #tour-editor .te-ibtn { padding: 5px 8px; font-size: 14px; }
+        #tour-editor .te-lib { padding: 12px 14px; border-bottom: 1px solid #2c313c; display: flex; flex-direction: column; gap: 8px; }
+        #tour-editor .te-lib select { font-weight: 600; font-size: 14px; padding: 7px 8px; }
+        #tour-editor .te-libbtns button { flex: 1; padding: 6px 4px; }
+        #tour-editor .te-row { display: flex; gap: 6px; flex-wrap: wrap; }
+        .te-lbl { font: 600 10.5px/1.2 -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa1ad; }
+        .te-status { font-size: 11.5px; color: #9aa1ad; }
+        .te-dim { color: #9aa1ad; }
+        .te-check { display: flex; gap: 7px; align-items: center; font-size: 12.5px; cursor: pointer; }
+        .te-check input { accent-color: #e3b25c; margin: 0; }
+        #tour-editor .te-ro { display: none; margin: 10px 14px 0; padding: 9px 10px; border-radius: 8px; background: rgba(227,178,92,0.12);
+            border: 1px solid rgba(227,178,92,0.45); font-size: 12px; line-height: 1.45; }
+        #tour-editor .te-ro.show { display: block; }
+        #tour-editor .te-ro button { margin-top: 6px; }
+        /* the spot list sits below the selected spot's details, at most ~38% of the height */
+        #tour-editor .te-spots { flex: 0 0 38%; min-height: 150px; display: flex; flex-direction: column; border-top: 1px solid #2c313c; background: #14171d; }
+        #tour-editor .te-spots-head { display: flex; align-items: center; gap: 6px; padding: 10px 14px 6px; }
+        #tour-editor .te-spots-head .te-lbl { flex: 1; }
+        #tour-editor .te-spots-head button { padding: 5px 9px; }
+        #te-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 8px 8px; }
+        #te-list .te-spot { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 9px; padding: 5px 8px;
+            border-radius: 8px; cursor: pointer; }
+        #te-list .te-spot:hover { background: rgba(255,255,255,0.05); }
+        #te-list .te-spot.sel { background: rgba(227,178,92,0.16); outline: 1px solid rgba(227,178,92,0.55); }
+        #te-list .te-spot:focus-visible { outline: 2px solid #e3b25c; }
+        #te-list .te-num { width: 18px; text-align: center; font-weight: 700; font-size: 11px; color: #e3b25c; flex: none; }
+        #te-list .te-dotfly { width: 8px; height: 8px; border-radius: 50%; background: #4fb6e8; margin: 0 5px; flex: none; }
+        #te-list .te-thumb { width: 46px; height: 30px; border-radius: 4px; object-fit: cover; flex: none; background: #2a2e38; }
+        #te-list .te-thumb.fly { border: 1px dashed #4b5563; background: none; font-size: 9px; color: #9aa1ad; display: flex; align-items: center; justify-content: center; }
+        #te-list .te-nm { flex: 1; min-width: 0; }
+        #te-list .te-nm b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #te-list .te-nm small { display: block; font-size: 10.5px; color: #9aa1ad; margin-top: 1px; }
+        #te-list .te-spot.fly .te-nm b { color: #9aa1ad; font-weight: 500; }
+        #te-list .te-scn { font-size: 9.5px; color: #93c5fd; border: 1px solid #2f4a75; border-radius: 4px; padding: 1px 4px; flex: none; }
+        #te-list .te-ins { all: unset; box-sizing: border-box; width: 100%; height: 9px; display: flex; align-items: center; gap: 6px; padding: 0 10px;
+            font: 700 11px/1 sans-serif; color: transparent; cursor: pointer; }
+        #te-list .te-ins span { flex: 1; height: 1px; }
+        #te-list .te-ins:hover, #te-list .te-ins:focus-visible { color: #e3b25c; }
+        /* drag to reorder: the dragged spot dims, a gold line marks where it lands */
+        #te-list { position: relative; }
+        #te-list .te-spot.dragging { opacity: 0.35; }
+        #te-list .te-drop { position: absolute; left: 8px; right: 8px; height: 3px; margin-top: -1px; border-radius: 2px; background: #e3b25c;
+            box-shadow: 0 0 6px rgba(227,178,92,0.8); pointer-events: none; }
+        body.te-dragging, body.te-dragging * { cursor: grabbing !important; }
+        /* Timeline over the bottom of the 3D view: drag to fly the camera along the tour, click a dot to select a spot */
+        #te-timeline { display: none; position: absolute; left: 16px; right: 16px; bottom: 14px; z-index: 7; box-sizing: border-box;
+            background: rgba(15,18,24,0.92); border: 1px solid #3a3f4b; border-radius: 12px; padding: 9px 14px 6px; color: #e5e7eb;
+            font: 12px/1.2 -apple-system, "Segoe UI", sans-serif; -webkit-user-select: none; user-select: none; }
+        body.tour-editing #te-timeline { display: block; }
+        #te-timeline .tt-top { display: flex; align-items: center; gap: 12px; }
+        #te-timeline #te-play { font: 600 12px/1 -apple-system, sans-serif; border-radius: 7px; padding: 6px 10px; cursor: pointer; }
+        #te-timeline output { font-variant-numeric: tabular-nums; color: #cfd3da; }
+        #te-timeline .tt-legend { flex: 1; text-align: right; font-size: 11px; color: #9aa1ad; white-space: nowrap; overflow: hidden; }
+        #te-timeline .tt-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 4px 0 10px; vertical-align: -1px; }
+        .tt-l-stop { background: #d62828; } .tt-l-fly { background: #4fb6e8; }
+        #te-timeline .tt-legend i.tt-l-ling { width: 14px; height: 4px; border-radius: 2px; background: #e3b25c; vertical-align: 1px; }
+        #te-track { position: relative; height: 26px; margin-top: 4px; cursor: pointer; touch-action: none; outline: none; }
+        #te-track:focus-visible { box-shadow: 0 0 0 2px #e3b25c; border-radius: 6px; }
+        #te-track .tt-line { position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: #3a3f4b; border-radius: 1px; }
+        #te-marks .tt-ling { position: absolute; top: 11px; height: 4px; background: #e3b25c; border-radius: 2px; opacity: 0.85; }
+        #te-marks .tt-dot { all: unset; position: absolute; top: 13px; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%;
+            background: #d62828; box-shadow: 0 0 0 2px rgba(15,18,24,0.92); cursor: pointer; }
+        #te-marks .tt-dot.fly { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; background: #4fb6e8; }
+        #te-marks .tt-dot.sel { box-shadow: 0 0 0 2px rgba(15,18,24,0.92), 0 0 0 4px #e3b25c; }
+        #te-marks .tt-dot:hover { transform: scale(1.35); }
+        #te-head { position: absolute; top: 2px; bottom: 2px; width: 2px; margin-left: -1px; background: #fff; border-radius: 1px; pointer-events: none;
+            box-shadow: 0 0 4px rgba(0,0,0,0.8); }
+        /* the timeline takes the bottom of the view: the caption preview and toasts sit above it */
+        body.tour-editing #te-preview { bottom: 84px; }
+        body.tour-editing #te-toast { bottom: 96px; }
+        body.tour-editing #ortho-attrib { bottom: 88px !important; }
+        /* camera height buttons beside the nav pad (tour editor only) */
+        /* in the editor the pad sits mid-right, clear of the caption preview (photo bottom-right) */
+        body.tour-editing #nav-pad { display: flex; right: 16px; bottom: auto; top: 50%; transform: translateY(-50%); }
+        body.tour-editing #nav-lift { bottom: auto; top: 50%; transform: translateY(-50%); }
+        body.tour-editing #nav-pad button, #nav-lift button { width: 56px; height: 56px; font-size: 1.4rem; border-radius: 11px; }
+        #nav-lift { display: none; position: absolute; right: 206px; bottom: 16px; z-index: 6; flex-direction: column; align-items: center; gap: 4px; }
+        body.tour-editing #nav-lift { display: flex; }
+        #nav-lift button { cursor: pointer; background: rgba(15,20,30,0.62); color: #e5e7eb; font-weight: 700;
+            border: 1px solid rgba(255,255,255,0.20); display: flex; align-items: center; justify-content: center; }
+        #nav-lift button:hover { background: rgba(40,48,64,0.85); }
+        #nav-lift span { font: 600 10px/1 -apple-system, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.9); }
+        body.te-spot-hover #canvas-container canvas { cursor: grab; }
+        #te-list .te-ins:hover span, #te-list .te-ins:focus-visible span { background: #e3b25c; }
+        #te-list:hover .te-ins { color: #4b5563; }
+        #te-insp { flex: 1 1 0; min-height: 120px; overflow-y: auto; background: #1b1f27; padding: 12px 14px 16px; }
+        #te-insp .ti-head { display: flex; gap: 5px; align-items: center; margin-bottom: 10px; }
+        #te-insp .ti-head div { flex: 1; min-width: 0; }
+        #te-insp .ti-head small { display: block; font: 600 10.5px/1.2 -apple-system, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #e3b25c; }
+        #te-insp .ti-head b { display: block; font-size: 15px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        /* the details come in a few titled groups */
+        #te-insp .ti-sec { margin-top: 14px; padding-top: 12px; border-top: 1px solid #2c313c; }
+        #te-insp .ti-sec > h4 { margin: 0 0 2px; font: 600 12px/1.2 -apple-system, sans-serif; color: #f3f4f6; }
+        #te-insp .ti-sec .te-check { margin-top: 8px; }
+        #te-insp .ti-head button { padding: 4px 7px; }
+        #te-insp .te-seg { display: flex; background: #0f1218; border: 1px solid #3a3f4b; border-radius: 8px; padding: 2px; gap: 2px; margin-bottom: 4px; }
+        #te-insp .te-seg button { flex: 1; border: 0; background: transparent; color: #b7bcc6; padding: 7px 4px; border-radius: 6px; }
+        #te-insp .te-seg button.on { background: #3b82f6; color: #fff; }
+        #te-insp .ti-f { margin-top: 10px; }
+        #te-insp .ti-f > .te-lbl { display: block; margin-bottom: 4px; }
+        #te-insp .ti-hint { font-size: 11px; color: #9aa1ad; margin: 3px 0 0; line-height: 1.4; }
+        #te-insp .ti-photo { display: flex; gap: 9px; align-items: flex-start; }
+        #te-insp .ti-photo img { width: 84px; height: 54px; object-fit: cover; border-radius: 6px; background: #2a2e38; flex: none; }
+        #te-insp .ti-photo .te-row button { padding: 5px 7px; }
+        #te-insp .ti-num { display: flex; align-items: center; gap: 8px; }
+        #te-insp .ti-num input[type=range] { flex: 1; accent-color: #e3b25c; }
+        #te-insp .te-chgnote { color: #93c5fd; }
+        #tour-editor .te-foot { display: flex; flex-direction: column; gap: 7px; padding: 10px 14px 12px; border-top: 1px solid #2c313c; }
+        #tour-editor .te-foot .te-row { margin-top: 3px; }
+        #tour-editor .te-foot .te-row button { flex: 1; }
+        /* Over the 3D view */
+        #te-cam-bar { display: none; position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 30; width: min(460px, calc(100% - 32px));
+            box-sizing: border-box; background: rgba(15,18,24,0.96); color: #e5e7eb; border: 1px solid #e3b25c; border-radius: 12px; padding: 11px 13px;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.5); font: 13px/1.35 -apple-system, sans-serif; flex-wrap: wrap; gap: 8px; align-items: center; }
+        #te-cam-bar.show { display: flex; }
+        #te-cam-bar > div { flex: 1 1 100%; }
+        #te-cam-bar span { display: block; font-size: 12px; color: #b7bcc6; margin-top: 2px; }
+        #te-toast { display: none; position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 31; align-items: center; gap: 10px;
+            background: #f3f4f6; color: #111827; border-radius: 10px; padding: 8px 8px 8px 14px; font: 13px/1.3 -apple-system, sans-serif;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.45); max-width: calc(100% - 40px); }
+        #te-toast.show { display: flex; }
+        #te-toast button { all: unset; cursor: pointer; font-weight: 700; color: #1d4ed8; padding: 4px 6px; }
+        #te-toast button[data-a=x] { color: #4b5563; font-weight: 400; }
+        #te-confirm { display: none; position: absolute; inset: 0; z-index: 32; background: rgba(5,7,10,0.55); align-items: center; justify-content: center; }
+        #te-confirm.show { display: flex; }
+        #te-confirm > div { width: min(400px, calc(100% - 40px)); background: #171a21; color: #e5e7eb; border: 1px solid #3a3f4b; border-radius: 14px;
+            padding: 16px 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); font: 13px/1.45 -apple-system, sans-serif; }
+        #te-confirm b { font-size: 15px; }
+        #te-confirm p { color: #b7bcc6; margin: 6px 0 14px; }
+        #te-confirm input { display: none; width: 100%; box-sizing: border-box; margin: 0 0 14px; padding: 8px 10px; border-radius: 8px;
+            border: 1px solid #3a3f4b; background: #0f1217; color: #e5e7eb; font: 14px -apple-system, "Segoe UI", sans-serif; }
+        #te-confirm.ask input { display: block; }
+        #te-confirm > div > div { display: flex; justify-content: flex-end; gap: 8px; }
+        /* Caption preview of the selected stop, where the title screen puts it */
+        #te-preview { display: none; position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+        body.tour-editing #te-preview.show { display: block; }
+        #te-preview .tp-cap { position: absolute; left: 3%; bottom: 7%; max-width: 42%; color: #f7eddc; text-shadow: 0 1px 8px rgba(0,0,0,0.85); }
+        #te-preview .tp-kicker { font: 600 11px/1.2 -apple-system, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: #e3b25c; }
+        #te-preview .tp-title { font: 400 clamp(18px, 2.2vw, 30px)/1.15 Georgia, serif; margin: 4px 0 6px; }
+        #te-preview .tp-text { font: 400 clamp(12px, 1vw, 15px)/1.4 -apple-system, sans-serif; }
+        #te-preview .tp-photo { position: absolute; right: 3%; bottom: 7%; width: 26%; max-height: 30%; object-fit: cover; border-radius: 10px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+        #te-preview .tp-photo:not([src]), #te-preview .tp-photo[src=""] { display: none; }
+        /* Right panel while editing: which spot it sets, and what was changed at it */
+        #te-scene-bar { display: none; margin: 8px 0 4px; padding: 9px 10px; border-radius: 9px; background: rgba(59,130,246,0.12);
+            border: 1px solid rgba(59,130,246,0.45); font-size: 12px; line-height: 1.4; }
+        body.tour-editing #te-scene-bar { display: block; }
+        .te-sb-k { color: #93c5fd; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 10.5px; }
+        .te-sb-info { color: var(--panel-text-dim); margin: 3px 0 6px; }
+        .te-sb-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+        #te-scene-bar button { padding: 5px 8px; font-size: 11.5px; }
+        body.tour-editing .check-row.te-chg::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #3b82f6; margin-left: 6px; flex: none; }
+        body.tour-editing input.te-chg, body.tour-editing select.te-chg { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 4px; }
+        .route-sw { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; flex: none; }
+        #safe-area { display: none; position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+        body.tour-editing.safe-area #safe-area { display: block; }
+        #safe-area .sa { position: absolute; border: 1.5px dashed rgba(227,178,92,0.85); background: rgba(227,178,92,0.06);
+            color: rgba(227,178,92,0.95); font: 600 11px/1 -apple-system, sans-serif; letter-spacing: 0.1em; text-transform: uppercase; padding: 6px; box-sizing: border-box; }
+        #safe-area .sa-title { top: 2%; right: 2%; width: 50%; height: 25%; text-align: right; }
+        #safe-area .sa-cap { left: 3%; bottom: 7%; width: 42%; height: 24%; }
+        #safe-area .sa-photo { right: 3%; bottom: 7%; width: 28%; height: 27%; text-align: right; }
+        #safe-area .sa-prompt { left: 33%; bottom: 1%; width: 34%; height: 6%; text-align: center; }
+        /* Visitor in control on the title screen: Resume / Explore instead of the prompt. */
+        #attract #at-controls { position: absolute; left: 50%; bottom: clamp(14px, 3vh, 30px); transform: translateX(-50%);
+            display: none; gap: 12px; pointer-events: auto; }
+        body.attract-manual #attract #at-controls { display: flex; }
+        body.attract-manual #attract .at-prompt { display: none; }
+        #attract #at-controls button { font: 600 clamp(0.85rem, 1.3vw, 1rem)/1 -apple-system, sans-serif; letter-spacing: 0.06em;
+            padding: 13px 22px; border-radius: 999px; cursor: pointer; color: #fbf6ec;
+            background: rgba(18, 21, 28, 0.78); border: 1px solid rgba(255,255,255,0.28); box-shadow: 0 6px 20px rgba(0,0,0,0.45); }
+        #attract #at-controls #at-resume { background: #b8412e; border-color: rgba(255,255,255,0.35); }
+        #attract #at-controls button:hover { filter: brightness(1.15); }
+        body.attract #canvas-container { cursor: grab; }
+        @keyframes atPulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+        @keyframes atTitleIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { #attract .at-prompt { animation: none; } #attract .at-title { animation: none; } }
+
+        #tour-bar {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            z-index: 12; display: none; align-items: center; gap: 6px;
+            background: var(--panel-bg); backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.12); border-radius: 24px; padding: 6px 10px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+        }
+        body.tour-mode #tour-bar { display: flex; }
+        #tour-bar button { background: #374151; color: #f3f4f6; border: none; border-radius: 50%;
+            width: 30px; height: 30px; font-size: 0.85rem; cursor: pointer; }
+        #tour-bar button:hover { background: #4b5563; }
+        #tour-label { color: #f3f4f6; font-size: 0.82rem; min-width: 120px; text-align: center; font-weight: 600; }
+
+        /* Dark mode: the paper-styled modals (Data sources / Qanat Profile / Legend) flip to a
+           dark surface so they match the rest of the (always-dark) chrome instead of glaring
+           white. Default signal is the OS/browser preference; the panel-bottom Theme toggle can
+           pin it either way via <html data-theme>, which — being more specific than the plain
+           media query — wins in both directions (a "Light" pin still wins under an OS dark
+           preference, and vice versa). */
+        @media (prefers-color-scheme: dark) {
+            .modal-card { background: #1b1e26; color: #cdd3dd; box-shadow: 0 20px 60px rgba(0,0,0,0.7); }
+            .modal-card .modal-title { color: #fff; }
+            .modal-card b { color: #f0a94b; }
+            .modal-close { color: #8b93a3; }
+            .modal-close:hover { color: #fff; }
+            #profile-panel .pp-title { color: #f3f4f6; }
+            #profile-panel .pp-sub, #profile-panel .pp-credit { color: #9ca3af; }
+            #profile-panel .pp-toggle { color: #cbd5e1; }
+            #profile-panel .pp-toggle select { background: #2b2f3a; color: #e5e7eb; border-color: rgba(255,255,255,0.18); }
+            #legend-modal .legend-sep { background: rgba(255,255,255,0.14); }
+        }
+        :root[data-theme="dark"] .modal-card { background: #1b1e26; color: #cdd3dd; box-shadow: 0 20px 60px rgba(0,0,0,0.7); }
+        :root[data-theme="dark"] .modal-card .modal-title { color: #fff; }
+        :root[data-theme="dark"] .modal-card b { color: #f0a94b; }
+        :root[data-theme="dark"] .modal-close { color: #8b93a3; }
+        :root[data-theme="dark"] .modal-close:hover { color: #fff; }
+        :root[data-theme="dark"] #profile-panel .pp-title { color: #f3f4f6; }
+        :root[data-theme="dark"] #profile-panel .pp-sub, :root[data-theme="dark"] #profile-panel .pp-credit { color: #9ca3af; }
+        :root[data-theme="dark"] #profile-panel .pp-toggle { color: #cbd5e1; }
+        :root[data-theme="dark"] #profile-panel .pp-toggle select { background: #2b2f3a; color: #e5e7eb; border-color: rgba(255,255,255,0.18); }
+        :root[data-theme="dark"] #legend-modal .legend-sep { background: rgba(255,255,255,0.14); }
+        /* Explicit "Light" pin: forces the original paper values back on even under an OS dark
+           preference (the plain @media rule above would otherwise still apply). */
+        :root[data-theme="light"] .modal-card { background: #fbf8f3; color: #3a3226; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+        :root[data-theme="light"] .modal-card .modal-title { color: #2a2318; }
+        :root[data-theme="light"] .modal-card b { color: #b06a00; }
+        :root[data-theme="light"] .modal-close { color: #8a7a63; }
+        :root[data-theme="light"] .modal-close:hover { color: #2a2318; }
+        :root[data-theme="light"] #profile-panel .pp-title { color: #333; }
+        :root[data-theme="light"] #profile-panel .pp-sub, :root[data-theme="light"] #profile-panel .pp-credit { color: #6f6250; }
+        :root[data-theme="light"] #profile-panel .pp-toggle { color: #4a3f2f; }
+        :root[data-theme="light"] #profile-panel .pp-toggle select { background: #fff; color: #3a3226; border-color: rgba(0,0,0,0.15); }
+        :root[data-theme="light"] #legend-modal .legend-sep { background: rgba(0,0,0,0.1); }
+
+        /* The page background (--bg-color) follows the same theme signal as the modals above —
+           mostly invisible behind the always-full canvas+panel, but it shows through iOS
+           Safari's overscroll bounce and any safe-area inset, so it should match dark mode
+           there too instead of flashing the fixed light cream. Same colour as the 3D scene's
+           own dark background (sceneBackgroundColor()) so there's no visible seam. */
+        @media (prefers-color-scheme: dark) { :root { --bg-color: #20242c; } }
+        :root[data-theme="dark"] { --bg-color: #20242c; }
+        :root[data-theme="light"] { --bg-color: #f5f0ea; --text-color: #1e2430; }
