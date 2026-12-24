@@ -8,13 +8,11 @@
             const N = geologyDetailedNow() ? 480 : 96;   // the board's scalloped cap needs finer columns
             const base = params.baseY;
             const geoMode = geodata.ready;
-            // GeoData: anchor the sandstone/marl interface (= groundwater table, ≈ gallery
-            // floor per fig.5-24) to REAL elevation; weathered cover ~2 m (cited [2,10]);
-            // marl+keuper below. Non-geo: keep the schematic scene-unit bands.
-            // masl thicknesses: cover cited (~2 m); li1 marl below the interface and ko
-            // Keuper from the fig.4-3 digitisation (ko ≈ 5 m; li1 ≈ 15 m of the ~50 m Liassic).
-            // (COVER_M/MARL_M/KO_M/interfaceMasl are hoisted top-level — shared with the qanat
-            // cross-section cutaway so both agree on the documented boundaries.)
+            // GeoData: the strata at REAL elevation, all from data/geology.json (strataColumnYs):
+            // weathered cover, the Luxembourg sandstone down to its sourced base (geology.li2Base,
+            // ~20-25 m below the plateau, well above the gallery), the marly sandstone / marl /
+            // limestone beds the gallery runs in, then the Keuper. The water line is the drained
+            // table at the gallery floor. Non-geo: keep the schematic scene-unit bands.
             const wThk = 0.45, marlThk = 2.6, koThk = 0.30;   // schematic fallback (scene units)
             const gwYschem = x => 2.7 - x * 0.02;
 
@@ -37,23 +35,19 @@
                 // Sample the surface AT the front cut plane (zF), not the centreline,
                 // so the strata top matches the front terrain silhouette (no overflow).
                 const sA = getTerrainHeight(xa, zF), sB = getTerrainHeight(xb, zF);
-                let wA, wB, gA, gB, mA, mB, kA, kB;
+                let wA, wB, gA, gB, lA, lB, mA, mB, kA, kB;
                 if (geoMode) {
-                    wA = sA - metersToYDepth(COVER_M); wB = sB - metersToYDepth(COVER_M);
-                    gA = Math.min(maslToY(interfaceMasl(xa)), wA - 0.02);
-                    gB = Math.min(maslToY(interfaceMasl(xb)), wB - 0.02);
-                    mA = Math.max(gA - metersToYDepth(MARL_M), base + 0.6);
-                    mB = Math.max(gB - metersToYDepth(MARL_M), base + 0.6);
-                    kA = Math.max(mA - metersToYDepth(KO_M), base + 0.3);
-                    kB = Math.max(mB - metersToYDepth(KO_M), base + 0.3);
+                    const A = strataColumnYs(xa, sA, base), B = strataColumnYs(xb, sB, base);
+                    ({ w: wA, g: gA, wl: lA, m: mA, k: kA } = A); ({ w: wB, g: gB, wl: lB, m: mB, k: kB } = B);
                 } else {
                     wA = sA - wThk; wB = sB - wThk;
                     gA = Math.min(gwYschem(xa), wA - 0.05); gB = Math.min(gwYschem(xb), wB - 0.05);
+                    lA = gA; lB = gB;
                     mA = Math.max(gA - marlThk, base + 0.6); mB = Math.max(gB - marlThk, base + 0.6);
                     kA = Math.max(mA - koThk, base + 0.3); kB = Math.max(mB - koThk, base + 0.3);
                 }
-                if (BD) {   // the board's bands: the sandstone split into dry / water-bearing
-                    const A = boardBands([sA, wA, gA, mA, kA, base], xa), B = boardBands([sB, wB, gB, mB, kB, base], xb);
+                if (BD) {   // the board's bands: the sandstone split into dry / water-bearing (down to the water line)
+                    const A = boardBands([sA, wA, lA, mA, kA, base], xa), B = boardBands([sB, wB, lB, mB, kB, base], xb);
                     A.forEach((a, j) => { if (!BOARD_BANDS[a[2]].skip) push(a[2], xa, xb, a[0], a[1], B[j][0], B[j][1]); });
                     if (A[0][2] === 'hill') { secEdge.push([xa, A[0][1], A[3][1]]); if (i === N - 1) secEdge.push([xb, B[0][1], B[3][1]]); }
                 } else {
@@ -64,8 +58,8 @@
                 push('km', xa, xb, kA, base, kB, base);  // dolomitic marl
                 }
                 depthPos.push(xa, sA, zF, xa, base, zF, xb, sB, zF,  xb, sB, zF, xa, base, zF, xb, base, zF);
-                gwPts.push(new THREE.Vector3(xa, gA, zF));
-                if (i === N - 1) gwPts.push(new THREE.Vector3(xb, gB, zF));
+                gwPts.push(new THREE.Vector3(xa, lA, zF));   // the water line: the drained table, not the sandstone base
+                if (i === N - 1) gwPts.push(new THREE.Vector3(xb, lB, zF));
             }
             // band key -> data/geology.json `code`, so a click can look up its SSOT record.
             const BAND_CODE = { weath: 'cover', sandDry: 'li2', sand: 'li2', marl: 'li1', ko: 'ko', km: 'km3', hill: 'cover' };
@@ -126,7 +120,7 @@
                 xsecClipMats.push(dMat);   // qanat cross-section cutaway must remove this backdrop too
             }
 
-            // Bright groundwater band along the sandstone base. (The static eastward
+            // Bright groundwater line at the drained table (the gallery floor). (The static eastward
             // groundwater flow-direction arrows were removed at the user's request.)
             // Nudged +0.03 toward the camera (not into gwPts itself, which anchors the flow
             // animation/drawdown/perched-table calcs below) so it depth-tests normally against
@@ -138,8 +132,8 @@
             lastGwPts = gwPts;   // path for animated groundwater flow
 
             // Bedding-dip overlay (optional, "Bedding dip" toggle). The beds actually dip ~2% SE
-            // (fig 5-03) — but the section draws contacts near-level (the floor follows the
-            // sandstone/marl boundary). When on, parallel bedding lines are tilted W-high→E-low,
+            // (fig 5-03) — but the section draws contacts near-level (the floor follows a local
+            // marly-sandstone/marl contact, fig.5-24). When on, parallel bedding lines are tilted W-high→E-low,
             // EXAGGERATED for visibility, with an explicit "schematic · exaggerated" label so the
             // dip is legible without implying a surveyed section.
             if (params.showDip && gwPts.length > 1) {
@@ -166,13 +160,15 @@
             // --- Detailed strata overlay (optional, dev) ---------------------------------
             // Lays extra geological detail OVER the simplified bands for comparison: bedding
             // lines through the marl & limestone banks, the mounded groundwater recharge domes
-            // between shafts, and unit labels. The facts (layer order, ~2% dip carried by the
-            // interface, groundwater at the sandstone/marl boundary) come from the SSOT geology;
+            // between shafts, and unit labels. The facts (layer order, the sandstone base
+            // geology.li2Base, the water perched on marl beds at the gallery) come from the SSOT geology;
             // this is our own linework, NOT a copy of the brochure figure.
             if (params.strataDetailed && geoMode) {
                 const dz = zF + 0.05;                                   // just in front of the band sheet
-                const iY = x => maslToY(interfaceMasl(x));              // sandstone/marl interface (scene Y)
-                const marlBotY = x => Math.max(iY(x) - metersToYDepth(MARL_M), base + 0.6);
+                const col = x => strataColumnYs(x, getTerrainHeight(x, zF), base);
+                const iY = x => col(x).g;                               // base of the Luxembourg sandstone (scene Y)
+                const wlY = x => col(x).wl;                             // the drained water table (gallery floor)
+                const marlBotY = x => col(x).m;
                 // 1) Bedding lines across the marl & limestone band ("Kalkbänke"), dipping with it
                 const beddingMat = new THREE.LineBasicMaterial({ color: 0x63728d, transparent: true, opacity: 0.5 });
                 for (const f of [0.18, 0.36, 0.54, 0.72, 0.9]) {
@@ -187,7 +183,7 @@
                 const moundH = metersToYDepth(4);                       // illustrative recharge-dome height
                 for (let k = 0; k < mainXs.length - 1; k++) {
                     const x1 = mainXs[k], x2 = mainXs[k + 1]; if (x2 - x1 < 0.3) continue;
-                    const y1 = iY(x1), y2 = iY(x2), pts = [], M = 16;
+                    const y1 = wlY(x1), y2 = wlY(x2), pts = [], M = 16;
                     for (let j = 0; j <= M; j++) { const t = j / M, x = x1 + (x2 - x1) * t; pts.push(new THREE.Vector3(x, y1 + (y2 - y1) * t + Math.sin(Math.PI * t) * moundH, dz)); }
                     const arc = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), domeMat);
                     arc.computeLineDistances(); arc.renderOrder = 4; modelGroup.add(arc);
@@ -197,7 +193,7 @@
                 const label = (txt, y, col) => { const s = createTextSprite(txt, col, 16); s.scale.set(8, 1.0, 1); s.position.set(lx, y, dz); s.renderOrder = 6; modelGroup.add(s); };
                 label('weathered rock', sTop - cover * 0.4, '#6f5f47');
                 label('Luxembourg sandstone', (sTop - cover + iY(lx)) / 2, '#3f6fb0');
-                label('sandy marl & limestone banks', (iY(lx) + marlBotY(lx)) / 2, '#2f5c56');
+                label('marly sandstone, marl & limestone beds', (iY(lx) + marlBotY(lx)) / 2, '#2f5c56');
             }
 
             // --- Perched pre-construction water table + drawdown (optional) ---------------
@@ -210,7 +206,7 @@
             // yet to have drawn the table down) regardless of the manual checkbox, which stays
             // available as a manual override for years after that.
             if ((params.showPerched || params.year < 131) && geoMode && gwPts.length >= 2) {
-                const MOUND_MAX_M = 6;                       // illustrative peak mounding
+                const MOUND_MAX_M = GEO.section.perchedMoundMaxM;   // illustrative peak mounding (data/geology.json)
                 const perchedPts = [];
                 for (let k = 0; k < gwPts.length; k++) {
                     const gp = gwPts[k];
