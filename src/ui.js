@@ -196,6 +196,10 @@
                 document.getElementById('legend-research-status').style.display = params.showResearchStatus ? '' : 'none';
                 // The inset's tint/native-res options only mean anything while the inset itself is on.
                 document.getElementById('row-hires-inset-tint').style.display = params.showHiresInset ? '' : 'none';
+                // Option groups that belong to a switch
+                document.getElementById('grp-contours').style.display = params.showContourLines ? '' : 'none';
+                document.getElementById('grp-poi-opts').style.display = params.showPois ? '' : 'none';
+                document.getElementById('row-xray-opacity').style.display = params.xrayUnderground ? '' : 'none';
                 document.getElementById('row-hires-inset-native').style.display = (params.devMode && params.showHiresInset) ? '' : 'none';
             };
 
@@ -214,6 +218,9 @@
                 document.getElementById('row-detailed-gallery').style.display = params.devMode ? '' : 'none'; // detailed gallery is dev-only
                 document.getElementById('row-hires-inset-native').style.display = (params.devMode && params.showHiresInset) ? '' : 'none'; // native inset render res is dev-only (perf risk) AND nested under the inset toggle
                 document.getElementById('btn-measure').style.display = params.devMode ? '' : 'none';  // measure is dev-only (buggy)
+                // Unfinished features, kept for developers: annotations, the old shaft-by-shaft tour, the flow animation
+                document.getElementById('row-dev-tools').style.display = params.devMode ? '' : 'none';
+                document.getElementById('row-flowanim').style.display = params.devMode ? '' : 'none';
                 document.getElementById('panel-presets').style.display = params.devMode ? 'none' : '';   // Quick views hide while poking at dev options
                 document.getElementById('row-presets-compact').style.display = params.devMode ? '' : 'none';   // its own toggle is dev-only, but the effect persists once dev mode exits
                 document.getElementById('btn-dev-mode').classList.toggle('active', params.devMode);
@@ -246,6 +253,10 @@
                     // disappears on exit, so fall back to plain schematic to keep control+chart in sync.
                     if (profileXMode === 'schematic-anchored') { profileXMode = 'schematic'; rebuildProfilePanel(); }
                     if (measureMode) setMeasureMode(false);   // leave measure mode with dev
+                    if (annotateMode) document.getElementById('btn-annotate').click();   // and annotate mode,
+                    if (tour.active) stopTour();                                          // the shaft-by-shaft tour,
+                    const fa = document.getElementById('param-flowanim');                 // the flow animation
+                    if (fa.checked) { fa.checked = false; fa.dispatchEvent(new Event('change')); }
                     syncDevUI();
                     if (rebuild) { buildParametricModel(); updateZoomClamp(); }
                 } else {
@@ -679,67 +690,9 @@
             // labels), not by dispatching input/change events: dispatching would fire ~20
             // individual listeners, each doing its own buildParametricModel() rebuild — a
             // visible multi-second stall. One rebuild at the end instead.
-            const PRESET_BASELINE = {
-                'param-baselayer': 'none', 'param-geology': true, 'param-dip': false,
-                'param-underground': true, 'param-realistic-diameters': 1.25,
-                'param-underground-opacity': 1.0, 'param-villa': true, 'param-xsec': true,
-                'param-aux': false, 'param-sounding': false, 'param-overflow': false,
-                'param-steps': false, 'param-research-status': false, 'param-perched': false, 'param-paths': false, 'param-pois': true,
-                'ov-aquifer': false, 'ov-contours': false, 'ov-spot': false, 'ov-break': false,
-                'param-sides': true, 'param-ghost-apron': true, 'param-terrain-cullback': true,
-                'param-hires-inset': false, 'param-hires-inset-tint': false,
-                'param-terrain-opacity': 1.0, 'param-surround': 1.0,
-                'param-front-margin': 1, 'param-front-margin-symmetric': false,
-                'param-clip-centerline': 'p3p9', 'param-detailed-gallery': false,
-                'param-villa-water': true, 'param-geology-detailed': false, 'param-qanat-detailed': false, 'param-contour-heights': false,
-                'param-label-shafts': true, 'param-label-depths': false, 'param-shaft-markers': true, 'param-label-places': true, 'param-label-contours': true,
-                'param-vexag': 1.0
-            };
-            const PRESET_SETTERS = {
-                'param-baselayer': v => { params.baseLayer = v; },
-                'param-clip-centerline': v => { params.clipCenterline = v; },
-                'param-geology': v => { params.showGeology = v; },
-                'param-dip': v => { params.showDip = v; },
-                'param-underground': v => { params.xrayUnderground = v; },
-                'param-realistic-diameters': v => { params.diameterRealism = v; },
-                'param-underground-opacity': v => applyUndergroundOpacity(v),
-                'param-villa': v => { params.showVilla = v; },
-                'param-xsec': v => { params.showXsec = v; },
-                'param-aux': v => { params.showAux = v; },
-                'param-sounding': v => { params.showSounding = v; },
-                'param-overflow': v => { params.showOverflow = v; },
-                'param-steps': v => { params.showSteps = v; },
-                'param-research-status': v => { params.showResearchStatus = v; },
-                'param-perched': v => { params.showPerched = v; },
-                'param-paths': v => { params.showPaths = v; },
-                'param-pois': v => { params.showPois = v; },
-                'ov-aquifer': v => { params.overlay.aquifer = v; },
-                'ov-contours': v => { params.overlay.contours = v; },
-                'ov-spot': v => { params.overlay.spot = v; },
-                'ov-break': v => { params.overlay.break = v; },
-                'param-sides': v => { params.showSides = v; },
-                'param-ghost-apron': v => { params.showGhostApron = v; },
-                'param-hires-inset': v => { params.showHiresInset = v; },
-                'param-hires-inset-tint': v => { params.hiresInsetTint = v; },
-                'param-terrain-cullback': v => { params.terrainCullBack = v; },
-                'param-terrain-opacity': v => applyTerrainOpacity(v),
-                'param-surround': v => { params.surround = v; },
-                'param-front-margin': v => { params.frontMarginM = v; },
-                'param-front-margin-symmetric': v => { params.frontMarginSymmetric = v; },
-                'param-detailed-gallery': v => { params.detailedGallery = v; },
-                'param-villa-water': v => { params.showVillaWater = v; },
-                'param-geology-detailed': v => { params.geologyDetailed = v; },
-                'param-qanat-detailed': v => { params.qanatDetailed = v; },
-                'param-contour-heights': v => { params.contourHeights = v; },
-                'param-label-shafts': v => { params.labelShafts = v; },
-                'param-label-depths': v => { params.labelDepths = v; },
-                'param-shaft-markers': v => { params.showShaftMarkers = v; },
-                'param-label-places': v => { params.labelPlaces = v; },
-                'param-label-contours': v => { params.labelContours = v; },
-                'param-vexag': v => { params.vExag = v; }
-            };
             // Labels these controls carry, formatted exactly like their own live listeners do.
-            const PRESET_LABELS = {
+            const PARAM_LABELS = {
+                'param-density': v => ['lbl-density', v.toFixed(2) + '×'],
                 'param-realistic-diameters': v => ['lbl-realism-val', v + 'x'],
                 'param-underground-opacity': v => ['lbl-underground-opacity', v.toFixed(2)],
                 'param-terrain-opacity': v => ['lbl-terrain-opacity', v.toFixed(2)],
@@ -750,92 +703,16 @@
                 'param-vexag': v => ['lbl-vexag', v.toFixed(1) + '×'],
                 'param-contours': v => ['lbl-contours', v.toFixed(2)]
             };
-            // Mirrors PRESET_SETTERS' targets (plus the controls no preset ever touches) but
-            // reads the CURRENT value instead of setting one. Used once at startup to reflect
-            // any ?ui=-restored params state into the actual controls — otherwise a restored
-            // params.showGeology=false would still show its checkbox checked (the HTML's
-            // hardcoded default), even though the model built from the correct, overridden
-            // value. devMode is deliberately excluded: it's a dev/debug toggle, not something
-            // worth round-tripping through a shared link.
-            const PARAM_GETTERS = {
-                'param-baselayer': () => params.baseLayer,
-                'param-clip-centerline': () => params.clipCenterline,
-                'param-geology': () => params.showGeology,
-                'param-dip': () => params.showDip,
-                'param-underground': () => params.xrayUnderground,
-                'param-realistic-diameters': () => params.diameterRealism,
-                'param-underground-opacity': () => params.undergroundOpacity,
-                'param-villa': () => params.showVilla,
-                'param-xsec': () => params.showXsec,
-                'param-aux': () => params.showAux,
-                'param-sounding': () => params.showSounding,
-                'param-overflow': () => params.showOverflow,
-                'param-steps': () => params.showSteps,
-                'param-research-status': () => params.showResearchStatus,
-                'param-perched': () => params.showPerched,
-                'param-paths': () => params.showPaths,
-                'param-pois': () => params.showPois,
-                'param-attract': () => params.attractMode,
-                'param-buildings': () => params.showBuildings,
-                'param-buildings-see': () => params.buildingsSeeThrough,
-                'param-other-buildings': () => params.otherBuildings,
-                'param-mountain-name': () => params.mountainName,
-                'param-show-qanat': () => params.showQanat,
-                'param-walk-town': () => params.showWalkTown,
-                'param-walk-parking': () => params.showWalkParking,
-                'param-xray-opacity': () => params.xrayOpacity,
-                'param-hq-assets': () => params.hqAssets,
-                'param-attract-reveal': () => params.attractReveal,
-                'param-attract-blur': () => params.attractBlur,
-                'param-edge-fade': () => params.contextEdgeFade,
-                'param-poi-size': () => params.poiScale,
-                'param-poi-screen': () => params.poiScreenSize,
-                'param-poi-declutter': () => params.poiDeclutter,
-                'ov-aquifer': () => params.overlay.aquifer,
-                'ov-contours': () => params.overlay.contours,
-                'ov-spot': () => params.overlay.spot,
-                'ov-break': () => params.overlay.break,
-                'param-sides': () => params.showSides,
-                'param-ghost-apron': () => params.showGhostApron,
-                'param-hires-inset': () => params.showHiresInset,
-                'param-hires-inset-tint': () => params.hiresInsetTint,
-                'param-terrain-cullback': () => params.terrainCullBack,
-                'param-terrain-opacity': () => params.terrainOpacity,
-                'param-surround': () => params.surround,
-                'param-front-margin': () => params.frontMarginM,
-                'param-front-margin-symmetric': () => params.frontMarginSymmetric,
-                'param-detailed-gallery': () => params.detailedGallery,
-                'param-villa-water': () => params.showVillaWater,
-                'param-geology-detailed': () => params.geologyDetailed,
-                'param-qanat-detailed': () => params.qanatDetailed,
-                'param-contour-heights': () => params.contourHeights,
-                'param-label-shafts': () => params.labelShafts,
-                'param-label-depths': () => params.labelDepths,
-                'param-shaft-markers': () => params.showShaftMarkers,
-                'param-label-places': () => params.labelPlaces,
-                'param-label-contours': () => params.labelContours,
-                'param-vexag': () => params.vExag,
-                'param-flip': () => params.flipWE,
-                'param-density': () => params.terrainDensity,
-                'param-pbr': () => params.pbr,
-                'param-strata-detail': () => params.strataDetailed,
-                'param-see-inside': () => params.seeInside,
-                'param-shaft-cutaway': () => params.shaftCutaway,
-                'param-xsec-cutaway': () => params.xsecCutaway,
-                'param-xsec-fullroute': () => params.xsecCutawayFullRoute,
-                'param-side-cullback': () => params.sideCullBack,
-                'param-hires-inset-native': () => params.hiresInsetNativeRes,
-                'param-presets-compact': () => params.presetsCompact,
-                'param-show-hitboxes': () => params.showHitboxes,
-                'param-contours': () => params.contourSpacing
-            };
+            // Show `params` in the panel: every control of PARAM_CONTROLS, the value labels and the
+            // rows that depend on another option. Runs at startup (a shared ?ui= link), after a
+            // quick view and when the tour editor applies a scene.
             function hydrateControlsFromParams() {
-                Object.entries(PARAM_GETTERS).forEach(([id, get]) => {
+                Object.entries(PARAM_CONTROLS).forEach(([id, key]) => {
                     const el = document.getElementById(id);
                     if (!el) return;
-                    const v = get();
+                    const v = getParam(key);
                     if (el.type === 'checkbox') el.checked = v; else el.value = v;
-                    const lbl = PRESET_LABELS[id];
+                    const lbl = PARAM_LABELS[id];
                     if (lbl) { const [lid, txt] = lbl(v); const le = document.getElementById(lid); if (le) le.textContent = txt; }
                 });
                 // Timeline slider position is derived (tlT), not a direct params.year mirror —
@@ -871,19 +748,19 @@
                     'param-pois': false, 'param-ghost-apron': false, 'param-realistic-diameters': 3, 'param-vexag': 1.5 },
                     cam: () => boardView() }
             };
+            // A quick view is a whole scene: every option goes back to its default first (all but
+            // the PRESET_KEEP preferences), then the view's own values go on top. So the result
+            // does not depend on what the panel showed before. One model rebuild at the end.
             function applyPreset(key) {
                 const preset = PRESETS[key];
                 if (!preset) return;
-                const merged = Object.assign({}, PRESET_BASELINE, preset.controls);
-                Object.entries(merged).forEach(([id, v]) => {
-                    const el = document.getElementById(id);
-                    if (el) { if (el.type === 'checkbox') el.checked = v; else el.value = v; }
-                    const lbl = PRESET_LABELS[id];
-                    if (lbl) { const [lid, txt] = lbl(v); const le = document.getElementById(lid); if (le) le.textContent = txt; }
-                    (PRESET_SETTERS[id] || (() => {}))(v);
+                Object.entries(PARAM_CONTROLS).forEach(([id, pkey]) => {
+                    if (PRESET_KEEP.has(pkey)) return;
+                    setParam(pkey, id in preset.controls ? preset.controls[id] : getParam(pkey, DEFAULT_PARAMS));
                 });
-                syncBaseLayerUI();
-                syncConditionalOptions();
+                hydrateControlsFromParams();
+                applyTerrainOpacity(params.terrainOpacity);
+                applyEffectiveSubsurfaceOpacity();
                 tlPause();
                 tlT = yearToSlider(preset.year);
                 params.year = preset.year;

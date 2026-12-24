@@ -28,11 +28,9 @@ const CONTROLS = {
 };
 // options without a control of that kind: constants, derived values, the nav-mode buttons,
 // the timeline (its slider is a position, not the year), the overlay group (four checkboxes), dev mode
-const NO_CONTROL = ['plateauHeight', 'width', 'depth', 'baseY', 'terrainSource', 'navMode', 'year', 'overlay',
+const NO_CONTROL = ['plateauHeight', 'width', 'depth', 'baseY', 'navMode', 'year', 'overlay',
   'qanatFront', 'devMode'];
 const OVERLAY_CONTROLS = { aquifer: 'ov-aquifer', contours: 'ov-contours', spot: 'ov-spot', break: 'ov-break' };
-// KNOWN BUG (cleanup plan S1): this checkbox is not re-synced from `params`. Remove the entry when fixed.
-const NOT_HYDRATED = ['showContourLines'];
 
 test('every option has a control (or is listed as having none)', async ({ page }) => {
   const { errors } = await openApp(page);
@@ -69,7 +67,7 @@ test('every control shows its option after the controls are re-synced from the o
     return out;
   }, [CONTROLS, OVERLAY_CONTROLS]);
   const wrong = Object.entries(result).filter(([, r]) => r.shown !== r.alt).map(([k]) => k);
-  expect(wrong.sort()).toEqual([...NOT_HYDRATED].sort());
+  expect(wrong).toEqual([]);
   expectNoErrors(errors);
 });
 
@@ -128,17 +126,36 @@ test('a quick view gives the same options whatever the panel showed before', asy
   expectNoErrors(errors);
 });
 
-// KNOWN GAP (cleanup plan S2): the quick views do not reset the controls outside PRESET_BASELINE
-// (buildings, "show the qanat", contour lines, x-ray opacity, …), so a view chosen after one of those
-// was changed is not the same view. Expected to fail until the option registry makes the baseline
-// complete; when this starts passing, drop the test.fail().
+// A quick view is a whole scene: options it does not mention go back to their defaults too
+// (buildings, "show the qanat", contour lines, x-ray opacity, …). Only the device preferences
+// (PRESET_KEEP: title screen, high quality, …) are left alone.
 test('a quick view also resets the options it does not list', async ({ page }) => {
-  test.fail();
   await openApp(page);
   await applyPreset(page, 'underground');
   const clean = await snapshot(page);
   for (const id of ['param-buildings', 'param-show-qanat', 'param-contour-lines']) await toggle(page, id);
   await waitSim(page, 600); await waitFadesDone(page);
+  await page.evaluate(() => { const e = document.getElementById('param-attract-blur'); e.checked = !e.checked; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  const blur = await page.evaluate(() => params.attractBlur);
   await applyPreset(page, 'underground');
-  expect(await snapshot(page)).toEqual(clean);
+  expect(await snapshot(page)).toEqual({ ...clean, attractBlur: blur });   // a preference stays as set
+  expect(await page.evaluate(() => [document.getElementById('param-buildings').checked, document.getElementById('param-contour-lines').checked,
+    document.getElementById('grp-contours').style.display !== 'none'])).toEqual([true, true, true]);
+});
+
+test('the unfinished features (annotations, the shaft-by-shaft tour, the flow animation) show in developer mode only', async ({ page }) => {
+  const { errors } = await openApp(page);
+  const shown = () => page.evaluate(() => ['row-dev-tools', 'row-flowanim'].map(id => getComputedStyle(document.getElementById(id)).display !== 'none'));
+  expect(await shown()).toEqual([false, false]);
+  await page.evaluate(() => document.getElementById('btn-dev-mode').click());
+  await waitSim(page, 200);
+  expect(await shown()).toEqual([true, true]);
+  await toggle(page, 'param-flowanim');
+  await page.evaluate(() => document.getElementById('btn-annotate').click());
+  expect(await page.evaluate(() => [flowAnim, annotateMode])).toEqual([true, true]);
+  await page.evaluate(() => document.getElementById('btn-dev-mode').click());
+  await waitSim(page, 200);
+  expect(await shown()).toEqual([false, false]);
+  expect(await page.evaluate(() => [flowAnim, annotateMode])).toEqual([false, false]);
+  expectNoErrors(errors);
 });
