@@ -295,13 +295,13 @@
         // --- Camera readout (azimuth / elevation / distance) + "Level horizon" button ---
         let _readoutDirty = true, _readoutLastPaint = 0;
         // Shareable camera URL: debounced rather than throttled like the readout above — the
-        // URL is only rewritten once the camera has been at rest for 3s (see the check in
-        // animate()), not continuously while navigating, since a URL rewrite is pure overhead
+        // URL is only rewritten once the camera has been at rest for 3s (see
+        // writeCameraURLWhenSettled), not continuously while navigating, since a URL rewrite is pure overhead
         // mid-drag and the shared link only matters once the user has settled on a view. See
         // setCameraURL/parseCameraFromURL.
         // _camURLPendingSince is the rising-edge timestamp (first 'change' of this pending
         // burst), separate from _camURLLastChange (the most recent one) — see the write
-        // condition in animate() for why both are needed.
+        // condition in writeCameraURLWhenSettled for why both are needed.
         let _camURLPending = false, _camURLLastChange = 0, _camURLPendingSince = 0;
         // The camera moved (a controls 'change' or a frame of a flyTo): repaint the readout, and
         // (re)arm the shareable-URL write.
