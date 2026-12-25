@@ -411,15 +411,19 @@
      ],
      [
       -3.3,
-      0.38
+      0.36
      ],
      [
-      -4.15,
-      0.41
+      -4.0,
+      0.27
+     ],
+     [
+      -4.42,
+      0.1
      ],
      [
       -4.62,
-      0.42
+      0.02
      ]
     ],
     "halfWidthM": [
@@ -524,11 +528,11 @@
   },
   "source": "brochure2018 p.18, p.26-28, fig.5-24; data/gallery.json",
   "laid": {
-   "_doc": "Hypothetical stretch of channel already laid in the P4 tunnel, downstream of the P4 team, built from the west (downstream) end toward the face so the seepage always drains through what is built. x0 = west end of the tunnel (block edge), x1 = construction front (engine metres from the shaft centre). See SCIENCE_FACTS.md section 9.",
+   "_doc": "Hypothetical stretch of channel already laid in the P4 tunnel, downstream of the P4 team, built from the west (downstream) end toward the face so the seepage always drains through what is built. It runs on the gallery axis (y = 0), so the cut face splits it lengthwise like the gallery itself: the front half (front wall, half of each slab) is cut away and the cut faces of slabs, ballast and water are drawn on the cut face. x1 = construction front (engine metres from the shaft centre). See SCIENCE_FACTS.md section 9.",
    "status": "hypothetical",
    "onlyWithBreakthrough": true,
    "x1": -4.62,
-   "y": 0.42,
+   "y": 0.0,
    "innerWidthM": 0.135,
    "wallThickM": [
     0.15,
@@ -546,17 +550,18 @@
     0.07,
     0.15
    ],
-   "coveredToX": -5.5,
-   "ballastToX": -6.3,
-   "ballastAboveSlabsM": 0.22,
+   "ballastToX": -6.4,
+   "ballastAboveSlabsM": 0.15,
    "waterBottomM": 0.004,
-   "waterDepthM": 0.016,
-   "label": "Water channel: perhaps laid in stretches (hypothetical)",
+   "waterDepthM": 0.05,
+   "label": "Water channel, cut open: perhaps laid in stretches (hypothetical)",
    "_prov": {
     "dimensions": "inside 45 cm high, 12-15 cm wide; side walls of partly worked sandstone blocks in 2-3 irregular courses; cover slabs 6-20 cm thick, 25-50 cm long (across the channel); loose sandstone ballast up to 60 cm (B p.28, fig.5-24). Wall thickness, block length and slab width along the channel are [SILENT].",
     "place": "[hypothesis] downstream end of the P4 tunnel, far from the breakthrough: the only stretch in view whose route does not depend on the P5 connection (B p.26: the channel passes P5 tangentially after the right-angle connection)",
-    "water": "seepage runs into the open upstream end; 1-2 cm, below the 5-7 cm of the finished system (B p.28)"
-   }
+    "water": "seepage runs into the open upstream end; 5 cm shown, the low end of the 5-7 cm of the finished system (B p.28); the depth at construction time is [SILENT]",
+    "section": "the cut plane is the gallery axis, so it cuts the channel lengthwise; fig.5-24 shows the cross-section (walls, 45 cm water space, cover slab, ballast)"
+   },
+   "_note": "the courses step back 0.16-0.46 m each at the construction front; cover slabs reach the end of the top course, so the last 0.3-0.9 m is uncovered and the water shows"
   }
  }
 }

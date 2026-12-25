@@ -273,6 +273,7 @@ function waterMaterial() {
   return m;
 }
 const TXTG = new THREE.Group(); TXTG.rotation.x = -Math.PI / 2; TXTG.add(TXT.group); scene.add(TXTG);
+if (CHAN) TXTG.add(CHAN.section);   // cut faces of the laid channel, in the cut plane
 { const fm = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.521, 0.716, 0.888), roughness: 0.55 });
   paintify(fm, { section: true, kind: 4, mask: true }); FACES.front.material = fm; FACES.front.castShadow = FACES.front.receiveShadow = true;
   const fg = new THREE.Group(); fg.rotation.x = -Math.PI / 2; fg.add(FACES.front); scene.add(fg); }
@@ -380,7 +381,7 @@ new GLTFLoader().load(glbURL, (gltf) => {
     if (name === 'wood_oak_x') mat.color.set(0x7a5634);   // dark oak drum + beams: separates the windlass from the heap
     if (name.startsWith('foliage')) mat.vertexColors = true;
     if (name === 'sandstone_chunk') { mat.flatShading = true; mat.vertexColors = true; mat.color.set(0xb8945e); }
-    if (name === 'channel_stone') { mat.flatShading = true; mat.vertexColors = true; }
+    if (name === 'channel_stone') mat.vertexColors = true;   // rounded, smooth-shaded blocks
     if (name === 'spoil_sandstone') mat.color.set(0xb89055);   // ochre sand base
     if (name.startsWith('foliage') || name === 'ground_flock') {   // olive, less saturated (refs: H ~58 deg, S 0.5-0.6)
       const hsl = {}; mat.color.getHSL(hsl, THREE.SRGBColorSpace);
@@ -402,7 +403,7 @@ new GLTFLoader().load(glbURL, (gltf) => {
   const lamp = new THREE.PointLight(0xffa04a, 1.6, 3, 2); lamp.position.set(3.32, Z_FLOOR + 1.15, -0.45); scene.add(lamp);
   if (ctx.hasBreakthrough) { const se = ctx.G.septum[1]; const seep = new THREE.PointLight(0xffa04a, 2.2, 1.8, 2); seep.position.set(se + 0.12, Z_FLOOR + 0.92, 0.05); scene.add(seep); }   // P5 side: warm light shows through the hole   // P5 side: light shows through the hole
   if (ctx.hasBreakthrough) { const lampP4 = new THREE.PointLight(0xff9a40, 0.8, 3.2, 2); lampP4.position.set(-4.2, Z_FLOOR + 0.25, -0.42);
-    if (ctx.channelLamp) { const [lx, ly, lz] = ctx.channelLamp; lampP4.position.set(lx + 0.07, lz + 0.2, -(ly - 0.05)); }
+    if (ctx.channelLamp) { const [lx, ly, lz] = ctx.channelLamp; lampP4.position.set(lx, lz + 0.22, -(ly - 0.04)); lampP4.intensity = 0.55; }   // on the floor by the channel front, dimmer: no blow-out on the stones
     scene.add(lampP4); }   // P4 team's lamp back in the tunnel
   TXT.group.children.forEach((c) => { if (c.userData.tag === 'cut') cutOnly.push(c); else if (c.userData.tag === 'small') smallOnly.push(c); });
   window.__stats = { meshes, drawCallsAfterMerge: groups.size, tris: Math.round(tris), materials: groups.size, engineBuildMs: Math.round(buildMs),
@@ -591,7 +592,7 @@ const VIEWS = {
   hero:  { pos: B(28, -34, 22), tgt: B(0, 4, -6.6), foc: B(1.0, 0, -5.0), lens: 41, ap: 7, max: 14 },   // r6: focus on the middle of the cut face (all face labels sharp)   // r4: 1 m lower aim + 41 mm: tree tops in frame   // wider than round 1 so the plaques fit
   cut:   { pos: B(3, -33, -4), tgt: B(0.4, 2, -6.2), foc: B(0.6, 0, -6), lens: 45, ap: 4, max: 8 },
   close: { pos: B(4.2, -5.6, 5.2), tgt: B(-0.4, 1.4, 0.9), foc: B(-0.6, 0.3, 1.0), lens: 60, ap: 58, max: 60, ev: 0.2 },   // r5: +0.2 EV
-  floor: { pos: B(-1.6, -3.6, Z_FLOOR + 2.0), tgt: B(-2.2, 0.4, Z_FLOOR + 0.1), foc: B(-2.4, 0.4, Z_FLOOR + 0.15), lens: 24, ap: 14, max: 22, ev: 0.35 },   // low close-up of the gallery floor (seepage, channel stones)
+  floor: { pos: B(-3.4, -5.0, Z_FLOOR + 1.9), tgt: B(-3.9, 0.25, Z_FLOOR - 0.05), foc: B(-4.8, 0.1, Z_FLOOR + 0.2), lens: 24, ap: 14, max: 22, ev: 0.35 },   // low close-up of the gallery floor (seepage, channel stones)
 };
 let focusPoint = new THREE.Vector3(), cutOnly = [], smallOnly = [];
 function setLens(mm) { camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan((18 / camera.aspect) / mm)); camera.updateProjectionMatrix(); }

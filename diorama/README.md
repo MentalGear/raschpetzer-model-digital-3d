@@ -12,7 +12,7 @@ What it shows:
 - **The cut face:** the geology, a depth ruler, and the shaft drawn "not to scale" (the middle section is drawn 5× shorter and says so).
 - **The gallery:** the P5 team digging east at a fresh working face, and the team from P4 breaking through a rock septum, with lamp light showing through the hole.
 - **The seepage line:** where the water came out while the gallery was being dug.
-- **The gallery floor:** wet trodden marl with rubble and pick scars; seepage water running west in a shallow runnel to a sump at the shaft foot; wet streaks below the seepage line. A short stretch of the dry-masonry water channel is shown already laid at the west end of the P4 tunnel, labelled as hypothetical (the timing is not recorded); it carries the seepage there. A few channel stones still lie on the surface (SCIENCE_FACTS.md section 9).
+- **The gallery floor:** wet trodden marl with rubble and pick scars; seepage water running west in a shallow runnel to a sump at the shaft foot; wet streaks below the seepage line. A short stretch of the dry-masonry water channel is shown already laid at the west end of the P4 tunnel, labelled as hypothetical (the timing is not recorded). It runs on the gallery axis, so the cut face shows it cut open lengthwise: back wall, water space with 5 cm of seepage, cover slabs and ballast, with small annotations. A few channel stones still lie on the surface (SCIENCE_FACTS.md section 9).
 - **Plaques:** a brass plaque with volume and basket counts, and a strip map of the 720 m tunnel.
 
 ### Files in this folder
