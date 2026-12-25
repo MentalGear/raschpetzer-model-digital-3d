@@ -1,13 +1,24 @@
 // Assemble the app's SSOT from its two halves:
-//   data/*.json         facts, sources, paradata, provenance (will move to the raschpetzer-database repo)
-//   data/render/*.json  presentation choices the app makes (camera, colours, board look, tour paths, ...)
+//   vendor/raschpetzer-database/data/*.json  facts, sources, paradata, provenance: the database repo,
+//                                            a git submodule pinned to a commit (git submodule update --init)
+//   data/render/*.json                       presentation choices the app makes (camera, colours, board look, tour paths, ...)
 // A render file with the same name as a fact file is merged into it; a render file without one
 // (model-config, tour, hillshade, ortho) becomes its own SSOT key. Used by bake.mjs and validate.mjs.
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 
 export const ROOT = new URL('../', import.meta.url);
-export const FACTS_DIR = new URL('data/', ROOT);
+export const DB_DIR = new URL('vendor/raschpetzer-database/', ROOT);
+export const FACTS_DIR = new URL('data/', DB_DIR);
 export const RENDER_DIR = new URL('data/render/', ROOT);
+
+// Stop with a clear message when the submodule has not been checked out.
+export function requireDatabase() {
+  if (!existsSync(new URL('scripts/validate.mjs', DB_DIR)) || !existsSync(FACTS_DIR)) {
+    console.error('The facts are in the git submodule vendor/raschpetzer-database, which is not checked out.\n'
+      + 'Run: git submodule update --init');
+    process.exit(1);
+  }
+}
 
 // Every *.json directly in a directory (not its sub-directories), by name without ".json".
 export function loadJsonDir(dir) {
@@ -59,6 +70,7 @@ export function assemble(facts, render) {
 }
 
 export function loadSSOT() {
+  requireDatabase();
   const facts = loadJsonDir(FACTS_DIR), render = loadJsonDir(RENDER_DIR);
   return { facts, render, ssot: assemble(facts, render) };
 }

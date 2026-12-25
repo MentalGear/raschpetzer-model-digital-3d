@@ -6,7 +6,9 @@ topography, the shafts P‑7A→P9, the water gallery, the hydrogeology (strata 
 groundwater/qanat flows), and lets you explore it with real elevation data.
 
 Every fact shown (shaft depths, gallery gradient, geology, hydrology) is driven
-by a **cited Single Source of Truth** (`data/`) and traceable to a primary
+by a **cited Single Source of Truth**, the
+[raschpetzer-database](https://github.com/MentalGear/raschpetzer-database) repo (a git
+submodule at `vendor/raschpetzer-database`), and traceable to a primary
 source; documented facts are visually distinguished from inferred/schematic ones.
 
 ## Features
@@ -15,7 +17,7 @@ source; documented facts are visually distinguished from inferred/schematic ones
   placed by their **georeferenced** OSM coordinates (elevation cross-checked
   against LiDAR to 0.5–2.5 m; plan/label confidence varies per shaft) and the
   gallery held **near-level** per the brochure. A **Surrounding area** control
-  reveals more of the DEM around the qanat. See `docs/DATA_CREDIBILITY.md`.
+  reveals more of the DEM around the qanat. See the database's `docs/DATA_CREDIBILITY.md`.
 - **Honesty encoding**: georeferenced positions are `reconstructed` (per-shaft
   confidence), documented-depth shafts are drawn solid and inferred ones faded,
   and the source is flagged on-canvas.
@@ -92,9 +94,12 @@ source; documented facts are visually distinguished from inferred/schematic ones
 
 ## Quick start
 
-Requires [Bun](https://bun.sh) (or Node ≥ 18).
+Requires [Bun](https://bun.sh) (or Node ≥ 18). The facts are in a git submodule, so clone with
+`--recurse-submodules`, or after a plain clone run `git submodule update --init` (again after
+pulling a commit that moves the submodule).
 
 ```bash
+git submodule update --init   # the facts: vendor/raschpetzer-database
 bun install
 bun run dev        # bakes the data, starts Vite at http://localhost:5173
 ```
@@ -103,7 +108,7 @@ bun run dev        # bakes the data, starts Vite at http://localhost:5173
 (the app is zero-build):
 
 ```bash
-bun run bake                 # regenerate assets/data.bundle.js + docs
+bun run bake                 # regenerate assets/data.bundle.js
 python3 -m http.server 8000  # then open http://localhost:8000/
 ```
 
@@ -115,17 +120,12 @@ css/app.css                # the styles
 src/                       # the app (Three.js r187): classic scripts sharing one global scope,
                            #   loaded in the order index.html lists them (params → data → … → main)
 vendor/three.min.js        # three.js + OrbitControls as the global THREE (npm run vendor:three)
+vendor/raschpetzer-database/   # ── the FACTS: git submodule of the raschpetzer-database repo, pinned to a commit ──
+  data/*.json              #   sources, site, shafts, gallery, geology, hydrology, paradata, poi, osm-shafts
+  scripts/validate.mjs     #   its validator: schemas, citation rules, credibility invariants
+  docs/                    #   DATA_CREDIBILITY.md, RASCHPETZER_DATA.md (generated there), CHANGELOG.md
 assets/                    # baked terrain, buildings, map drapes, photos; data.bundle.js (generated)
-data/                      # ── Single Source of Truth: the FACTS (moves to raschpetzer-database) ──
-  sources.json             #   bibliography / citation registry
-  site.json                #   headline facts, dataset (FAIR) metadata, CRS registry, regions, villa, timeline
-  shafts.json              #   per-shaft records (position, depth, floor, notes, provenance)
-  gallery.json             #   gradient, steps, channel, sections, auxiliary channel
-  geology.json             #   strata, dip, structure, groundwater
-  hydrology.json           #   flows, springs, chemistry
-  paradata.json            #   reasoning behind modeled/inferred choices
-  poi.json                 #   visitor points of interest: places, positions, texts, sources
-  osm-shafts.json          #   OpenStreetMap shaft nodes (georeference cross-check)
+data/
   render/                  # ── the app's RENDER CONFIG (presentation choices, stays in this repo) ──
     model-config.json      #   camera, colours, scene scale
     tour.json              #   the title-screen tour: camera path, walking routes
@@ -135,21 +135,18 @@ data/                      # ── Single Source of Truth: the FACTS (moves to 
     geology.json           #   boardProfile: the info-board strata trace (illustrative)
   lidar/                   #   raw LiDAR sample cache (input of bake-lidar.mjs)
 scripts/
-  validate-facts.mjs       # validates data/*.json alone (moves to the database repo as is)
-  validate.mjs             # runs validate-facts, then the render config + cross-checks (CI gate)
-  ssot.mjs                 # merges data/*.json with data/render/*.json (used by bake + validate)
-  bake.mjs                 # validate → assets/data.bundle.js + docs/RASCHPETZER_DATA.md
+  validate.mjs             # the database's validator, then the render config + cross-checks (CI gate)
+  ssot.mjs                 # merges the facts with data/render/*.json (used by bake + validate)
+  bake.mjs                 # validate → assets/data.bundle.js
   bundle-diff.mjs          # compare two baked bundles (byte-identical? deep-equal?)
   build.mjs                # bake → dist/ (the deployed site)
   bake-*.mjs, sample-lidar.mjs, bake-buildings3d.py   # one-off bakes of terrain, maps, buildings
 tests/                     # browser tests (Playwright): npm test, npm run test:visual
 diorama/                   # standalone page /diorama/: the miniature diorama of shaft P5 under
                            #   construction (art-style preview, own ES-module three.js r187, ~5.4 MB kit glb);
-                           #   reads ../data/shafts.json; see diorama/README.md
+                           #   reads ../data/shafts.json (served from the submodule); see diorama/README.md
 docs/
   ARCHITECTURE.md          # how the app is laid out: scripts, data flow, tests, CI, database repo
-  RASCHPETZER_DATA.md      # human-readable knowledge base (GENERATED — do not edit)
-  DATA_CREDIBILITY.md      # which sources are trusted for what, and the checks derived from that
   BACKLOG.md
 ```
 
@@ -157,13 +154,19 @@ docs/
 
 The dataset is the source of truth; the app and the docs are generated from it.
 
-- **Edit** `data/*.json` (facts) or `data/render/*.json` (presentation), then run `bun run bake`. This validates the data, writes
-  the runtime bundle (`assets/data.bundle.js` → `window.SSOT`), and regenerates
-  `docs/RASCHPETZER_DATA.md`. **Never edit the generated files.**
-- **Validate** at any time / in CI: `bun run validate` (checks referential
-  integrity, status enums, that documented facts carry a source, ranges, CRS,
-  the credibility invariants, then the render config and its cross-checks).
-  `bun run validate:facts` checks the facts alone, as the database repo will.
+- **Facts** are changed in the [raschpetzer-database](https://github.com/MentalGear/raschpetzer-database)
+  repo, by pull request there, never in `vendor/raschpetzer-database`. To use a newer fact
+  commit here, move the submodule in a pull request of this repo:
+  `git -C vendor/raschpetzer-database fetch && git -C vendor/raschpetzer-database checkout <commit>`,
+  then `bun run bake` and commit the submodule and the bundle together. CI fails when the
+  submodule is dirty or not at the pinned commit.
+- **Edit** `data/render/*.json` (presentation), then run `bun run bake`. This validates the data
+  and writes the runtime bundle (`assets/data.bundle.js` → `window.SSOT`). **Never edit the
+  generated files.** The knowledge base `docs/RASCHPETZER_DATA.md` is generated in the database
+  repo; the deployed site still serves it under `docs/`.
+- **Validate** at any time / in CI: `bun run validate` runs the database's own validator first
+  (schemas, citation rules, referential integrity, the credibility invariants), then the render
+  config and its cross-checks. `bun run validate:facts` runs the database's validator alone.
 - **Provenance model**: values are plain scalars with a sparse `_prov` sibling map
   (per-field `source`/`locator`/`status` overriding record defaults). Two axes:
   `knowledgeStatus` (documented → inferred → reconstructed → hypothetical /
@@ -174,9 +177,8 @@ The dataset is the source of truth; the app and the docs are generated from it.
 
 ### Facts vs. visualization config
 
-`data/*.json` holds **citable facts** (with their sources, paradata and provenance)
-and drives the geometry; these files will move to the shared `raschpetzer-database`
-repo. `data/render/*.json` holds the app's **presentation choices**: camera,
+The database's `data/*.json` holds **citable facts** (with their sources, paradata and
+provenance) and drives the geometry. `data/render/*.json` holds the app's **presentation choices**: camera,
 colours, scene scale, the tour's camera paths, POI icons and photos, and the
 illustrative info-board traces. A render file named like a fact file is merged
 into it by `scripts/ssot.mjs` (it may only add keys, never change a fact); the
@@ -215,7 +217,7 @@ Two grids are baked this way at different extents/densities:
 from their local 3×3-cell median to that median), denoising interpolation/
 sensor noise without touching the raw sample cache — currently applied only
 to the hi-res inset grid, not the main terrain grid; see
-`docs/DATA_CREDIBILITY.md` for why. On the render side, the inset mesh's
+the database's `docs/DATA_CREDIBILITY.md` for why. On the render side, the inset mesh's
 tessellation is capped independently of the fetched grid's own density
 (dev-only "Native inset render res" toggle lifts the cap) — matching render
 resolution 1:1 to a much denser future fetch would slow down every UI
@@ -226,7 +228,7 @@ rebuild, since the whole scene rebuilds on most setting changes.
 | Command | Does |
 |---|---|
 | `bun run dev` | Bake, then serve with Vite at :5173 |
-| `bun run bake` | Validate → generate `assets/data.bundle.js` + `docs/RASCHPETZER_DATA.md` |
+| `bun run bake` | Validate → generate `assets/data.bundle.js` |
 | `bun run validate` | Validate the SSOT (CI gate) |
 | `node scripts/bake-buildings.mjs` | Re-fetch OSM building footprints for the 3D-buildings layer |
 | `node scripts/bake-context.mjs [--hq]` | Re-fetch the town-context map/aerial drapes (`--hq`: the 8192 px aerial; terrain grid: see the script header) |
@@ -238,7 +240,7 @@ rebuild, since the whole scene rebuilds on most setting changes.
 ## Testing
 
 The tests drive the real page in headless Chromium with software WebGL (no web server, no
-network). One-time setup: `npm install && npx playwright install chromium`.
+network). One-time setup: `git submodule update --init && npm install && npx playwright install chromium`.
 
 ```bash
 npm test                              # functional tests (a few minutes)
@@ -261,7 +263,7 @@ npm run test:visual                   # the working tree must match them pixel f
 
 `npm run build` validates the SSOT, bakes the data, and assembles a clean,
 self-contained static site into `dist/` (index.html + `css/`, `src/`, `vendor/`, `assets/`,
-`docs/`, the `diorama/` page and the `data/shafts.json` it reads). Because every asset reference is relative, the output works from any
+`docs/`, the `diorama/` page and the `data/shafts.json` it reads, copied from the submodule with the database's two docs). Because every asset reference is relative, the output works from any
 base path, so any static host will serve it — just point it at `dist/`.
 
 A GitHub Actions workflow (`.github/workflows/deploy.yml`) auto-deploys to
@@ -277,5 +279,5 @@ Werner, H. (2018), *The Raschpëtzer — A Roman Underground Water Supply System
 throughout; terrain from **ACT LiDAR 2019 (0.5 m)** via the
 Luxembourg geoportal (EU‑DEM 25 m via OpenTopoData retained only as coarse
 context). Full
-citations in `data/sources.json`. The dataset is offered under **CC‑BY‑4.0**;
+citations in the database's `data/sources.json` (`vendor/raschpetzer-database`). The dataset is offered under **CC‑BY‑4.0**;
 third-party figures/imagery remain under their respective rights.

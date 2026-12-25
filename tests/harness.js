@@ -13,6 +13,7 @@
 // page.evaluate. Those exist because the app is a classic script; app() is the one place to
 // change if they move behind a hook.
 import path from 'node:path';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect } from '@playwright/test';
 
@@ -34,6 +35,21 @@ function simClock() {
   });
 }
 
+// /data/<file>.json is served from the database submodule when the app has no such file, as
+// dist/ does (scripts/build.mjs copies it there): the diorama reads /data/shafts.json. A checkout
+// without the submodule's files (a visual baseline unpacked with git archive) falls back to this
+// repo's submodule.
+const DB_SUB = 'vendor/raschpetzer-database';
+function factFile(rel) {
+  const m = /^\/data\/([a-z0-9-]+\.json)$/.exec(rel);
+  if (!m || existsSync(path.join(APP_ROOT, rel))) return null;
+  for (const root of [APP_ROOT, REPO]) {
+    const f = path.join(root, DB_SUB, 'data', m[1]);
+    if (existsSync(f)) return f;
+  }
+  return null;
+}
+
 /**
  * Serve APP_ROOT at http://app.local/ for this page, and block every other http(s) request.
  * openApp() calls it; a spec that opens another page of the site (the diorama) calls it itself.
@@ -42,9 +58,10 @@ function simClock() {
 export async function serveApp(page) {
   await page.route(ORIGIN + '/**', route => {
     const u = new URL(route.request().url());
-    const file = path.join(APP_ROOT, decodeURIComponent(u.pathname));
+    const rel = decodeURIComponent(u.pathname);
+    const file = path.join(APP_ROOT, rel);
     if (!file.startsWith(APP_ROOT)) return route.fulfill({ status: 403 });
-    return route.fulfill({ path: file }).catch(() => route.fulfill({ status: 404 }).catch(() => {}));
+    return route.fulfill({ path: factFile(rel) || file }).catch(() => route.fulfill({ status: 404 }).catch(() => {}));
   });
   // nothing else may be fetched: the app must work offline, and tests must not depend on the network
   await page.route(u => !u.href.startsWith(ORIGIN) && /^https?:/.test(u.href), route => route.abort());

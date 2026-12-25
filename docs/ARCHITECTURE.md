@@ -1,7 +1,7 @@
 # Architecture
 
 How the Raschpëtzer 3D app is put together: the files, the data flow, the diorama page,
-tests and CI, and how the data will come from the shared `raschpetzer-database` repo.
+tests and CI, and how the facts come from the shared `raschpetzer-database` repo.
 
 ## Overview
 
@@ -49,17 +49,18 @@ index.html ── vendor/three.min.js
 ## Data flow
 
 ```
-data/*.json  (facts)  ─┐
-                       ├─ scripts/ssot.mjs (merge) ─ scripts/bake.mjs ─┬─ assets/data.bundle.js  → window.SSOT → src/
-data/render/*.json  ───┘        ▲                                      └─ docs/RASCHPETZER_DATA.md  (from the facts only)
-                                │
-              scripts/validate.mjs = validate-facts.mjs + render checks  (bake stops on any error)
+vendor/raschpetzer-database/data/*.json  (facts, git submodule) ─┐
+                                                                ├─ scripts/ssot.mjs (merge) ─ scripts/bake.mjs ─ assets/data.bundle.js → window.SSOT → src/
+data/render/*.json  (render config) ────────────────────────────┘        ▲
+                                                                         │
+     scripts/validate.mjs = the database's scripts/validate.mjs + render checks  (bake stops on any error)
 ```
 
-- **Facts** (`data/*.json`): shafts, gallery, geology, hydrology, site, poi (the places),
-  osm-shafts, sources, paradata. Every value carries a `source` (record default) and, per field,
+- **Facts** (`vendor/raschpetzer-database/data/*.json`, the database repo as a git submodule,
+  see below): shafts, gallery, geology, hydrology, site, poi (the places), osm-shafts, sources,
+  paradata. Every value carries a `source` (record default) and, per field,
   `_prov.<field>.{source, loc, status, note}`; modelled choices point to `pd-*` paradata entries.
-  These files will move to the `raschpetzer-database` repo.
+  The knowledge base `docs/RASCHPETZER_DATA.md` is generated there (its `scripts/build-docs.mjs`).
 - **Render config** (`data/render/*.json`): the app's presentation choices.
   `model-config` (camera, colours, scene scale, `geoBBox`), `tour` (title-tour camera path and
   walking routes), `hillshade` / `ortho` (provenance of the baked drapes), and three partial
@@ -69,11 +70,13 @@ data/render/*.json  ───┘        ▲                                     
 - **Merge rule** (`scripts/ssot.mjs`): a render file may only add keys to its fact file, never
   change one; arrays of records merge by `id`, and a render record without a fact record is an
   error. The bundle has one key per file name, in alphabetical order.
-- **Validation**: `scripts/validate-facts.mjs` reads only `data/*.json` (referential integrity,
-  status enum, ranges, CRS, the credibility invariants of `docs/DATA_CREDIBILITY.md`, POI
-  facts, a top-level `_doc` per file). It is self-contained so it can move to the database repo
-  as it is. `scripts/validate.mjs` runs it, then checks the render files (same ids, POI
-  presentation keys and photo files, the tour, the diorama's copied geology values).
+- **Validation**: `scripts/validate.mjs` first runs the database's own validator
+  (`vendor/raschpetzer-database/scripts/validate.mjs`: JSON Schemas, citation rules,
+  referential integrity, status enum, ranges, CRS, the credibility invariants of its
+  `docs/DATA_CREDIBILITY.md`, POI facts) and stops if the facts fail. Then it checks the render
+  files (same ids, POI presentation keys and photo files, the tour, the diorama's copied
+  geology values). The database's validator needs `ajv`, a dev dependency here too: Node finds
+  it in this repo's `node_modules`.
 - **Single-sourced values** shared by the app and the validator: the grade-line anchor
   (`gallery.floorAnchorShaft` → that shaft's surveyed floor and position) and the terrain
   extent (`model-config.geoBBox`, also read by the `bake-*.mjs` map scripts).
@@ -88,15 +91,20 @@ The terrain, buildings and map drapes in `assets/` come from separate one-off ba
 
 A standalone page at `/diorama/`: a miniature of shaft P5 under construction, with its own
 ES-module three.js r187 and a kit `.glb`. It reads its own config `diorama/data/diorama.json`
-and the app's `data/shafts.json` at runtime (`build.mjs` copies that file into `dist/data/`).
-`diorama.json` keeps copies of a few geology values (see its `_alignedWith`); `validate.mjs`
-fails when they differ from `data/geology.json`. See `diorama/README.md`.
+and the shaft facts at `../data/shafts.json` at runtime. That URL is served from the
+submodule (`vendor/raschpetzer-database/data/shafts.json`) everywhere: `build.mjs` copies the
+file into `dist/data/`, the Vite dev server maps `/data/<file>.json` to the submodule
+(`vite.config.js`), and so does the test harness (`tests/harness.js`). `diorama.json` keeps
+copies of a few geology values (see its `_alignedWith`); `validate.mjs` fails when they differ
+from the database's `geology.json`. See `diorama/README.md`.
 
 ## Build and deploy
 
 `npm run build` (`scripts/build.mjs`): bake (which validates), then a flat copy of `index.html`,
-`vendor/`, `css/`, `src/`, `assets/`, `docs/`, `diorama/` and `data/shafts.json` into `dist/`,
-with the commit SHA appended to every script and stylesheet URL for cache busting. The
+`vendor/three.min.js`, `css/`, `src/`, `assets/`, `docs/` and `diorama/` into `dist/`, plus,
+from the submodule, `data/shafts.json` (for the diorama) and `docs/RASCHPETZER_DATA.md` and
+`docs/DATA_CREDIBILITY.md` (so the site keeps serving them where it did). The commit SHA is
+appended to every script and stylesheet URL for cache busting. The
 **Deploy** workflow publishes `dist/` to GitHub Pages on every push to `main`.
 
 ## Tests and CI
@@ -107,24 +115,31 @@ with the commit SHA appended to every script and stylesheet URL for cache bustin
 - `npm run test:visual:baseline [ref]` then `npm run test:visual`: screenshots of the working
   tree against screenshots made from another commit on the same machine (baselines are not
   committed). A refactor must be pixel-identical.
-- **Validate SSOT** workflow (data, scripts, src, index.html changes): `validate-facts.mjs`
-  alone, then `validate.mjs`, then a fresh bake that must leave the committed bundle and
-  `docs/RASCHPETZER_DATA.md` unchanged.
+- **Validate SSOT** workflow (data, scripts, src, index.html, submodule changes): the submodule
+  must be checked out, clean and at the pinned commit (`git submodule status` shows no `+`, `-`
+  or `U`); then the database's validator alone, then `validate.mjs`, then a fresh bake that
+  must leave the committed bundle unchanged.
+- Every workflow checks out with `submodules: true`. `test:visual:baseline` unpacks the base
+  commit with `git archive`, which leaves submodules empty, so it unpacks the database at the
+  commit that the base pins (the harness falls back to the working tree's submodule).
 - **Browser tests** workflow: the functional tests over four shards, and on pull requests the
   visual comparison with the base commit (not blocking).
 
-## The database repo (planned)
+## The database repo
 
-The facts move to a public `raschpetzer-database` repo (see the SSOT plan): the nine fact files,
-`validate-facts.mjs`, `DATA_CREDIBILITY.md` and the generated `RASCHPETZER_DATA.md`, with their
-history (`git filter-repo`). This repo then consumes it:
+The facts live in the public
+[`raschpetzer-database`](https://github.com/MentalGear/raschpetzer-database) repo: the nine
+fact files, their JSON Schemas, the validator, `DATA_CREDIBILITY.md`, the generator of
+`RASCHPETZER_DATA.md` and the changelog. They were moved there with their history
+(`git filter-repo`). This repo consumes it:
 
-- **Until v1:** a git submodule (e.g. `vendor/raschpetzer-database`) pinned to a commit on its
-  `main`, which its own CI has validated. Moving the pin is a deliberate PR here. `bake.mjs`
-  reads the facts from the submodule and the render config from `data/render/`; CI checks out
-  with `submodules: true`, fails when the submodule is dirty, and runs the database's validator
-  at the pinned commit before `validate.mjs`.
+- **Until v1:** a git submodule at `vendor/raschpetzer-database` pinned to a commit on its
+  `main`, which its own CI has validated. Contributors run `git submodule update --init`.
+  Moving the pin is a deliberate PR here (move the submodule, bake, commit both). A fact is
+  changed by a PR in the database repo, never in the submodule. `bake.mjs` reads the facts
+  from the submodule and the render config from `data/render/`.
 - **From v1.0.0:** tagged releases with sha256 checksums (`raschpetzer-data.json`, schemas,
   `manifest.json`), pinned and verified by a sync script; the path can stay, only how it is
   updated changes.
-- The baked bundle must stay byte-identical across that switch (`bundle-diff.mjs`).
+- The baked bundle must stay byte-identical across such a switch (`bundle-diff.mjs`); the
+  move to the submodule left it byte-identical.
