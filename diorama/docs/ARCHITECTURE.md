@@ -11,6 +11,8 @@
 
 Cycles renders are retired.
 
+Rendering is on demand: `diorama-rt.js` draws a frame only when the camera, view, size or a toggle changes, never while the tab is hidden, and redraws for the flowing water at most 30 times a second while the camera is near the gallery (none at `?quality=low`).
+
 ## Single source of truth
 
 **`data/diorama.json`** is the one config. Both sides read it.
@@ -25,7 +27,7 @@ Cycles renders are retired.
 | `shaft` | default diameter, ring spacing (assumption), breakouts per shaft |
 | `platforms` | the per-shaft evidence table from PLATFORMS.md, plus the label |
 | `floor` | the construction-time gallery floor: seepage runnels (paths, widths, depths), the sump at the shaft foot, puddles, the floor label. The engine builds a wet-marl floor skin and the resin water from it (`buildFloor`). |
-| `channel` | the water channel's dimensions (copied from `data/gallery.json`, checked by the validator), `builtAtThisMoment: false`, and the stockpile of channel stones on the surface (`buildStockpile`) |
+| `channel` | the water channel's dimensions (copied from `data/gallery.json`, checked by the validator), `builtAtThisMoment`, the hypothetical laid stretch in the P4 tunnel (`laid`, `buildChannel`: side walls, cover slabs, ballast heap; `floorH` levels its bed, the P4 runnel ends at `laid.x1` and the water continues inside it), and the stockpile of channel stones on the surface (`buildStockpile`) |
 
 **`data/shafts.json`** is the app's own file, read at `../data/shafts.json` (one source, no copy). It supplies depth, diameter, surface elevation, roles (main/auxiliary) and modelPos for the strip map.
 

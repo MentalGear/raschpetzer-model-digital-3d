@@ -410,20 +410,16 @@
       0.36
      ],
      [
-      -3.6,
+      -3.3,
       0.38
      ],
      [
-      -5.2,
-      0.35
+      -4.15,
+      0.41
      ],
      [
-      -7.0,
-      0.39
-     ],
-     [
-      -8.7,
-      0.37
+      -4.62,
+      0.42
      ]
     ],
     "halfWidthM": [
@@ -432,9 +428,10 @@
     ],
     "bottomM": [
      0.032,
-     0.012
+     0.008
     ],
-    "waterDepthM": 0.013
+    "waterDepthM": 0.013,
+    "_note": "ends where the laid channel begins (channel.laid.x1); downstream of it the water runs inside the channel"
    }
   ],
   "sump": {
@@ -472,8 +469,8 @@
   "label": "← seep water drains away from the diggers"
  },
  "channel": {
-  "_doc": "The dry-masonry water channel (B p.28, fig.5-24). NOT built yet at this moment: it was laid inside the finished gallery, and at P5 it follows the right-angle connection round the shaft foot, which only exists once the P4 tunnel has arrived (B p.18, p.26). The diorama therefore shows no channel in the gallery, only sandstone set aside for it on the surface (reconstruction). Dimension values are copied from data/gallery.json; scripts/validate.mjs fails when they differ.",
-  "builtAtThisMoment": false,
+  "_doc": "The dry-masonry water channel (B p.28, fig.5-24). At P5 itself it cannot be built yet: it follows the right-angle connection round the shaft foot, which only exists once the P4 tunnel has arrived (B p.18, p.26). Whether it was laid stretch by stretch behind the headings or after the whole gallery was connected is not recorded; the diorama shows the stretch-by-stretch HYPOTHESIS: a short stretch laid at the downstream (west) end of the P4 tunnel, labelled as hypothetical (laid), plus a few stones set aside on the surface (stockpile). Dimension values are copied from data/gallery.json; scripts/validate.mjs fails when they differ.",
+  "builtAtThisMoment": "hypothetical stretch only",
   "channelHeightCm": 45,
   "channelWidthRangeCm": [
    12,
@@ -504,8 +501,8 @@
   "stockpile": {
    "x": -7.45,
    "y": 2.45,
-   "blocks": 7,
-   "slabs": 4,
+   "blocks": 4,
+   "slabs": 2,
    "blockLenM": [
     0.26,
     0.4
@@ -523,12 +520,43 @@
     0.5
    ],
    "status": "reconstruction",
-   "sign": "stones for the water channel (laid later)",
-   "signOffsetM": [
-    -0.95,
-    -0.35
-   ]
+   "_note": "fewer stones than before: in the hypothesis most are already laid below"
   },
-  "source": "brochure2018 p.18, p.26-28, fig.5-24; data/gallery.json"
+  "source": "brochure2018 p.18, p.26-28, fig.5-24; data/gallery.json",
+  "laid": {
+   "_doc": "Hypothetical stretch of channel already laid in the P4 tunnel, downstream of the P4 team, built from the west (downstream) end toward the face so the seepage always drains through what is built. x0 = west end of the tunnel (block edge), x1 = construction front (engine metres from the shaft centre). See SCIENCE_FACTS.md section 9.",
+   "status": "hypothetical",
+   "onlyWithBreakthrough": true,
+   "x1": -4.62,
+   "y": 0.42,
+   "innerWidthM": 0.135,
+   "wallThickM": [
+    0.15,
+    0.2
+   ],
+   "blockLenM": [
+    0.24,
+    0.42
+   ],
+   "slabAlongM": [
+    0.2,
+    0.34
+   ],
+   "slabThickM": [
+    0.07,
+    0.15
+   ],
+   "coveredToX": -5.5,
+   "ballastToX": -6.3,
+   "ballastAboveSlabsM": 0.22,
+   "waterBottomM": 0.004,
+   "waterDepthM": 0.016,
+   "label": "Water channel: perhaps laid in stretches (hypothetical)",
+   "_prov": {
+    "dimensions": "inside 45 cm high, 12-15 cm wide; side walls of partly worked sandstone blocks in 2-3 irregular courses; cover slabs 6-20 cm thick, 25-50 cm long (across the channel); loose sandstone ballast up to 60 cm (B p.28, fig.5-24). Wall thickness, block length and slab width along the channel are [SILENT].",
+    "place": "[hypothesis] downstream end of the P4 tunnel, far from the breakthrough: the only stretch in view whose route does not depend on the P5 connection (B p.26: the channel passes P5 tangentially after the right-angle connection)",
+    "water": "seepage runs into the open upstream end; 1-2 cm, below the 5-7 cm of the finished system (B p.28)"
+   }
+  }
  }
 }

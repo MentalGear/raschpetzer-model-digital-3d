@@ -106,7 +106,10 @@ export function makeContext(cfg, shaftsJson, shaftId, platformsMode = 'auto') {
   if (ctx.story.outgoing === 'east' && !ctx.neighbours.east) ctx.story.outgoing = null;
   ctx.hasBreakthrough = !!(ctx.story.breakthrough && ctx.story.incoming);
   ctx.narrowingsDocumented = !!pinfo.documented;
-  ctx.FLOOR = cfg.floor ? floorSetup(cfg.floor, ctx.hasBreakthrough) : null;
+  const L = cfg.channel?.laid, xw = B.x0 + (cfg.gallery.westEndInsetM ?? 0.3);
+  ctx.CH = L && (ctx.hasBreakthrough || !L.onlyWithBreakthrough) ? { ...L, x0: xw - 0.12, hi: L.innerWidthM / 2, outer: L.innerWidthM / 2 + L.wallThickM[1],
+    inH: cfg.channel.channelHeightCm / 100 } : null;   // hypothetical stretch of laid channel (diorama.json channel.laid)
+  ctx.FLOOR = cfg.floor ? floorSetup(cfg.floor, ctx.hasBreakthrough, ctx.CH) : null;
   return ctx;
 }
 function ringDepths(ctx) { const out = []; for (let d = 3; d < ctx.depth - 1.5; d += ctx.cfg.shaft.ringSpacingM) out.push(d); return out; }
@@ -116,7 +119,7 @@ const MATS = {};
 const LIN = { ground_flock: [0.117, 0.188, 0.025, 0.95], section_paint: [0.521, 0.716, 0.888, 0.85], rock_hewn: [0.434, 0.301, 0.133, 0.9],
   spoil_sandstone: [0.552, 0.361, 0.144, 0.95], wood_weathered: [0.195, 0.114, 0.06, 0.8], rope_hemp: [0.462, 0.323, 0.138, 0.85],
   base_walnut: [0.102, 0.042, 0.016, 0.35], enamel_black: [0.008, 0.007, 0.006, 0.5], brass: [0.584, 0.352, 0.068, 0.32], backstop: [0.0, 0.0, 0.0, 1.0],
-  floor_marl: [1.0, 1.0, 1.0, 0.85], sandstone_chunk: [0.48, 0.30, 0.12, 0.9] };
+  floor_marl: [1.0, 1.0, 1.0, 0.85], sandstone_chunk: [0.48, 0.30, 0.12, 0.9], channel_stone: [1.0, 1.0, 1.0, 0.85], channel_ballast: [0.42, 0.30, 0.14, 0.95] };
 export function mat(name) {
   if (!MATS[name]) { const [r, g, b, ro] = LIN[name]; MATS[name] = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(r, g, b), roughness: ro }); MATS[name].name = name; }
   return MATS[name];
@@ -339,21 +342,22 @@ export function buildGalleries(ctx) {
 // A dense heightfield 'skin' of wet trodden marl over the (flat) rock floor of the tubes, with a shallow runnel carrying the seepage
 // water west, a sump at the shaft foot and a few puddles. The water is a flat-per-slice resin surface: where the noisy mud rises
 // above it, the mud hides it, so every shoreline is organic.
-function resample(path, step = 0.03) {   // Chaikin-smoothed, evenly resampled, gently meandering polyline
+function resample(path, step = 0.03, straight = false) {   // Chaikin-smoothed, evenly resampled, gently meandering polyline
   let p = path.map((q) => q.slice());
   for (let it = 0; it < 3; it++) { const o = [p[0]]; for (let i = 0; i < p.length - 1; i++) { const [a, b] = [p[i], p[i + 1]];
     o.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]], [0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]); } o.push(p.at(-1)); p = o; }
   const out = [], S = []; let acc = 0;
   for (let i = 0; i < p.length - 1; i++) { const [ax, ay] = p[i], [bx, by] = p[i + 1], L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / step));
-    for (let k = 0; k < n; k++) { const t = k / n, x = ax + (bx - ax) * t; out.push([x, ay + (by - ay) * t + 0.025 * sn(x * 2.6, 0.0, 7.7)]); S.push(acc + L * t); } acc += L; }
+    for (let k = 0; k < n; k++) { const t = k / n, x = ax + (bx - ax) * t; out.push([x, ay + (by - ay) * t + (straight ? 0 : 0.025 * sn(x * 2.6, 0.0, 7.7))]); S.push(acc + L * t); } acc += L; }
   out.push(p.at(-1)); S.push(acc);
   return { pts: out, S, L: acc };
 }
-function floorSetup(F, breakthrough) {
+function floorSetup(F, breakthrough, CH) {
   let runs = F.runs.map((r) => ({ ...r }));
+  if (CH) runs.push({ name: 'laid channel', path: [[CH.x1, CH.y], [CH.x0, CH.y]], halfWidthM: [CH.hi, CH.hi], bottomM: [CH.waterBottomM, CH.waterBottomM], waterDepthM: CH.waterDepthM, inChannel: true });
   if (!breakthrough && runs.length > 1) {   // no septum: one continuous runnel past the shaft foot, no sump
     runs = [{ ...runs[0], path: [...runs[0].path, ...runs.slice(1).flatMap((r) => r.path)], bottomM: [runs[0].bottomM[0], runs.at(-1).bottomM[1]] }]; }
-  runs = runs.map((r) => { const R = resample(r.path); const x0 = Math.min(...R.pts.map((q) => q[0])) - 0.3, x1 = Math.max(...R.pts.map((q) => q[0])) + 0.3; return { ...r, ...R, x0, x1 }; });
+  runs = runs.map((r) => { const R = resample(r.path, 0.03, !!r.inChannel); const x0 = Math.min(...R.pts.map((q) => q[0])) - 0.3, x1 = Math.max(...R.pts.map((q) => q[0])) + 0.3; return { ...r, ...R, x0, x1 }; });
   const sump = F.sump && (breakthrough || !F.sump.onlyWithBreakthrough) ? F.sump : null;
   const pools = [...(sump ? [{ x: sump.x, y: sump.y, r: sump.rM, b: sump.bottomM, lev: sump.waterLevelM, sump: true }] : []),
     ...(F.puddles || []).map(([x, y, r]) => ({ x, y, r, b: F.puddleBottomM, lev: F.puddleLevelM }))];
@@ -367,7 +371,7 @@ function runAt(run, x, y) {   // nearest point on a run: distance, arc length, t
   const a = P[Math.max(0, bi - 1)], b = P[Math.min(P.length - 1, bi + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   return { d: Math.sqrt(best), s: run.S[bi], tx: (b[0] - a[0]) / L, ty: (b[1] - a[1]) / L, t: run.S[bi] / run.L };
 }
-const runHalfW = (run, t, s) => run.halfWidthM[0] + (run.halfWidthM[1] - run.halfWidthM[0]) * t + 0.02 * sn(s * 3.1, 1.0, 4.4);
+const runHalfW = (run, t, s) => run.halfWidthM[0] + (run.halfWidthM[1] - run.halfWidthM[0]) * t + (run.inChannel ? 0 : 0.02 * sn(s * 3.1, 1.0, 4.4));
 const runBottom = (run, t) => run.bottomM[0] + (run.bottomM[1] - run.bottomM[0]) * t;
 function poolD(P, x, y) { const a = Math.atan2(y - P.y, x - P.x); return Math.hypot(x - P.x, y - P.y) / (P.r * (1 + 0.22 * sn(Math.cos(a) * 1.6 + P.x, Math.sin(a) * 1.6, 3.3) + 0.08 * sn(Math.cos(a) * 5, Math.sin(a) * 5, 1.1))); }
 // floor height above Z_FLOOR at (x, y)
@@ -378,8 +382,11 @@ export function floorH(ctx, x, y) {
   for (const r of FL.runs) { if (x < r.x0 || x > r.x1) continue; const q = runAt(r, x, y), w = runHalfW(r, q.t, q.s);
     h = Math.min(h, runBottom(r, q.t) + (h - runBottom(r, q.t)) * sstep(w * 0.75, w + 0.04, q.d)); }
   for (const P of FL.pools) { const dn = poolD(P, x, y); if (dn < 1.6) h = Math.min(h, P.b + (h - P.b) * sstep(0.55, 1.25, dn)); }
+  const C = ctx.CH; if (C && x < C.x1 + 0.08) {   // levelled bed under the laid channel
+    const d = Math.max(Math.abs(y - C.y) - C.outer - 0.02, x - C.x1 - 0.02); h = Math.min(h, C.waterBottomM + (h - C.waterBottomM) * sstep(0, 0.06, d)); }
   return h;
 }
+export function inChannel(ctx, x, y) { const C = ctx.CH; return !!C && x < C.x1 + 0.02 && Math.abs(y - C.y) < C.outer + 0.01; }
 // water level above Z_FLOOR at (x, y), or null where there is no water body
 export function waterAt(ctx, x, y) {
   const FL = ctx.FLOOR; if (!FL) return null; let lev = null;
@@ -447,7 +454,7 @@ function roughBlock(l, w, h, seed) {
   g.computeVertexNormals(); return g;
 }
 export function buildStockpile(ctx) {
-  const C = ctx.cfg.channel; if (!C || C.builtAtThisMoment || !C.stockpile) return null;
+  const C = ctx.cfg.channel; if (!C || !C.stockpile) return null;
   const S = C.stockpile, R = rnd(77), out = [], lerp = ([a, b], t) => a + (b - a) * t;
   const place = (g, x, y, zBed, rz, tilt = 0) => { const m = new THREE.Mesh(g, mat('sandstone_chunk')); m.position.set(x, y, zBed); m.rotation.set(tilt, 0, rz); m.name = 'channel_stone'; out.push(m); return m; };
   // side-wall blocks: a bottom row and a second, shorter row on top
@@ -464,11 +471,55 @@ export function buildStockpile(ctx) {
   for (let k = 0; k < S.slabs; k++) { const t = C.coverSlabThicknessRangeCm, L = C.coverSlabLengthRangeCm;
     const th = lerp([t[0] / 100 * 1.3, t[1] / 100 * 0.6], R()), ln = lerp([L[0] / 100, L[1] / 100], 0.4 + 0.6 * R()), wd = lerp(S.slabWidthM, R());
     place(roughBlock(ln, wd, th, 51 + k), sx + 0.04 * (R() - 0.5), sy + 0.04 * (R() - 0.5), gz + zs + th / 2, 0.5 + 0.3 * (R() - 0.5), 0.03 * (R() - 0.5)); zs += th + 0.004; }
-  // a stake with a small board
-  const [ox, oy] = S.signOffsetM || [-0.2, -0.42], bx = S.x + ox, by = S.y + oy, gz2 = ctx.groundZ(bx, by);
-  const stake = rod([bx, by, gz2 - 0.1], [bx, by, gz2 + 0.62], 0.025, 'wood_weathered'); stake.name = 'channel_stake'; out.push(stake);
-  ctx.stockSign = { x: bx, y: by - 0.035, z: gz2 + 0.55, text: S.sign };
   return out;
+}
+// HYPOTHETICAL stretch of laid channel at the downstream (west) end of the P4 tunnel (diorama.json channel.laid; SCIENCE_FACTS.md
+// section 9): dry-masonry side walls of partly worked sandstone (back wall 3 courses, front wall 2), stepped at the construction front;
+// cover slabs on most of it, a few gaps near the front; loose sandstone ballast heaped over the downstream part, tapering at its front.
+export function buildChannel(ctx) {
+  const C = ctx.CH; if (!C) return null;
+  const R = rnd(91), lerp = ([a, b], t) => a + (b - a) * t, stones = [], Z = ctx.Z_FLOOR + C.waterBottomM;
+  const tint = () => { const g = R() < 0.18, v = 0.82 + 0.3 * R(); return g ? [0.24 * v, 0.225 * v, 0.19 * v] : [0.31 * v, 0.225 * v, 0.125 * v]; };   // buff sandstone, some greyer
+  const stone = (l, w, h, x, y, zBed, rz, seed, rx = 0) => { const g = roughBlock(l, w, h, seed), c = tint(), n = g.attributes.position.count;
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => c[i % 3]), 3));
+    const m = new THREE.Mesh(g, mat('channel_stone')); m.position.set(x, y, zBed + h / 2); m.rotation.set(rx, 0, rz); m.name = 'channel_block'; stones.push(m); return m; };
+  const walls = [{ s: 1, n: 3 }, { s: -1, n: 2 }]; let topZ = 0, lampAt = null;
+  for (const W of walls) {
+    let zc = Z, front = C.x1;
+    for (let k = 0; k < W.n; k++) {
+      const hk = C.inH / W.n, fr = k === 0 ? front : front - 0.18 - 0.35 * R(); front = fr;
+      let x = C.x0 - (k % 2 ? 0.17 : 0);
+      while (x < fr - 0.08) { const l = Math.min(lerp(C.blockLenM, R()), fr - x), wt = lerp(C.wallThickM, R()), h = hk * (0.94 + 0.1 * R());
+        stone(l - 0.012, wt, h, x + l / 2, C.y + W.s * (C.hi + wt / 2 + 0.004 * R()), zc, 0.03 * (R() - 0.5), 300 + stones.length); x += l + 0.006; }
+      if (W.s > 0 && k === W.n - 1) lampAt = [fr - 0.2, C.y + C.hi + 0.09, zc + hk + 0.01];
+      zc += hk;
+    }
+    topZ = Math.max(topZ, zc);
+  }
+  // cover slabs (25-50 cm across the channel, B p.28); open near the front so the water shows
+  const T = ctx.cfg.channel.coverSlabLengthRangeCm, gapsAt = [C.coveredToX + 0.3];
+  let x = C.x0;
+  while (x < C.coveredToX + 0.5) { const a = lerp(C.slabAlongM, R()), th = lerp(C.slabThickM, R()), across = Math.max(C.innerWidthM + 0.16, lerp([T[0] / 100, T[1] / 100], 0.3 + 0.7 * R()));
+    if (x > C.coveredToX && !gapsAt.some((g) => Math.abs(g - x) < 0.25)) { x += a + 0.12; continue; }
+    stone(a, across, th, x + a / 2, C.y + 0.02 * (R() - 0.5), topZ + 0.003, 0.06 * (R() - 0.5), 700 + stones.length, 0.02 * (R() - 0.5)); x += a + 0.012 + 0.02 * R(); }
+  // a few loose stones waiting at the front (blocks and one slab), clear of the water
+  for (let k = 0; k < 3; k++) { const lx = C.x1 + 0.25 + 0.3 * k, ly = 0.14 + 0.06 * R(), l = lerp(C.blockLenM, R()) * 0.85, h = k === 2 ? 0.09 : 0.15;
+    stone(l, k === 2 ? 0.34 : 0.17, h, lx, ly, ctx.Z_FLOOR + floorH(ctx, lx, ly) - 0.02, 0.5 * (R() - 0.5), 900 + k); }
+  // ballast heap over the downstream part: a heightfield with a cut face along the section plane
+  const xb = C.ballastToX, crest = topZ - ctx.Z_FLOOR + 0.1 + C.ballastAboveSlabsM, nx = Math.round((xb + 0.9 - C.x0) / 0.03), ny = 26, pos = [], idx = [], Y0 = 0.012;
+  const yTop = (x) => { const p = galleryParams(ctx, x, true); return p.wf / 2 + 0.15; };
+  const bh = (x, y) => { let h = crest * (0.9 + 0.2 * vn(x * 3, y * 3, 1.9)) + 0.02 * vn(x * 17, y * 17, 2.7);
+    h = Math.min(h, Math.max(0, xb - x) * 0.72 + 0.02 * vn(x * 9, y * 9, 7.1));   // angle of repose toward the front
+    const f = floorH(ctx, x, y); return h > f + 0.004 ? h : f - 0.015; };
+  for (let i = 0; i <= nx; i++) { const x = C.x0 + (xb + 0.9 - C.x0) * i / nx, ym = yTop(x);
+    for (let j = 0; j <= ny; j++) { const y = Y0 + (ym - Y0) * j / ny; pos.push(x, y, ctx.Z_FLOOR + bh(x, y)); } }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const a = i * (ny + 1) + j, b = a + ny + 1; idx.push(a, b, b + 1, a, b + 1, a + 1); }
+  const base = pos.length / 3;   // the cut face of the heap (section plane)
+  for (let i = 0; i <= nx; i++) { const x = C.x0 + (xb + 0.9 - C.x0) * i / nx; pos.push(x, Y0, ctx.Z_FLOOR + bh(x, Y0), x, Y0, ctx.Z_FLOOR - 0.03); }
+  for (let i = 0; i < nx; i++) { const a = base + 2 * i; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  const ballast = meshFrom(pos, idx, 'channel_ballast', 'channel_ballast');
+  ctx.channelLamp = lampAt;
+  return { meshes: [...stones, ballast] };
 }
 // black backstop behind the cavities: whatever sliver opens between meshes shows black rock, never the teal back face
 export function buildBackstop(ctx) {
@@ -668,14 +719,7 @@ export function buildBaseAndText(ctx) {
     pl.rotation.x = Math.PI / 2; pl.position.set(bx, y - 0.087, zz); pl.name = 'sign_' + side; out.add(pl);
   }
   if (ctx.FLOOR && ctx.FLOOR.F.label) out.add(card(ctx.FLOOR.F.label, 0.17, 0.35, ctx.Z_FLOOR - 0.3, 'LEFT', 'small'));
-  if (ctx.stockSign) {   // hand-lettered board on the stake by the channel stones
-    const s = ctx.stockSign, W = 1.0, H = 0.2;
-    const t = plaqueCanvas(W, H, (g) => { g.fillStyle = '#e9dcc0'; g.fillRect(0, 0, W, H); g.font = `600 0.075px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = CARD_INK; g.fillText(s.text, W / 2, H / 2 + 0.004, W - 0.06); });
-    const bd = new THREE.Mesh(new THREE.BoxGeometry(W + 0.03, 0.022, H + 0.03), new THREE.MeshStandardMaterial({ color: 0x6e5236, roughness: 0.9 }));
-    bd.position.set(s.x, s.y, s.z); bd.castShadow = bd.receiveShadow = true; out.add(bd);
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }));
-    pl.rotation.x = Math.PI / 2; pl.position.set(s.x, s.y - 0.0125, s.z); pl.name = 'sign_channel'; out.add(pl);
-  }
+  if (ctx.CH && ctx.CH.label) out.add(card('← ' + ctx.CH.label, 0.17, -5.8, ctx.Z_FLOOR - 0.3, 'LEFT', 'small'));   // hypothetical: says so on the card
   if (ctx.landingShadow) out.add(landingShadow(ctx));
   return { merged, group: out };
 }
