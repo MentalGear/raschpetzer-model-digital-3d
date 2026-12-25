@@ -1,3 +1,11 @@
+        import { params, tourEd } from './params.js';
+        import { QANAT } from './data.js';
+        import { selectSpotAt, setSelectionURL } from './selection.js';
+        import { spotSelId } from './fades.js';
+        import { poiSelectedId, poiGroups, flyToPoi } from './poi.js';
+        import { renderSpotPanel } from './panels.js';
+        import { attract, markInteraction, startAttract, stopAttract, attractTakeControl, attractResume } from './attract.js';
+        import { initTourEditor } from './tour-editor.js';
         function isTypingTarget(t) {
             return !!(t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)));
         }
@@ -12,7 +20,7 @@
             attract.shotStart = performance.now() - secs * 1000; attract.blendStart = performance.now();
             attract.capKey = undefined;   // the next frame shows the caption of exactly this moment (attractCaptionAt)
             attract.revealDone = false; attract.revealOpen = false;   // a manual jump shows the cut-through (and everything else) in action, not its resting state
-            lastInteraction = performance.now();
+            markInteraction();
         }
         // ← / → : the previous / next DOT, exactly as clicking it (a dot is a shot or a station inside one).
         function attractGotoDot(j) {
@@ -91,7 +99,7 @@
             // Any deliberate interaction ends the title screen (and is swallowed, so the same
             // touch doesn't also select or drag); every interaction resets the idle timer.
             const onInteract = ev => {
-                lastInteraction = performance.now();
+                markInteraction();
                 if (ev.type === 'keydown' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') &&
                     !ev.metaKey && !ev.ctrlKey && !ev.altKey && !ev.shiftKey && !isTypingTarget(ev.target) && !tourEd.open) {
                     // ← / → : previous / next station — tour shot, or (exploring) point of interest.
@@ -119,7 +127,7 @@
             const cb = document.getElementById('param-attract');
             if (cb) cb.addEventListener('change', e => {
                 params.attractMode = e.target.checked;
-                lastInteraction = performance.now();
+                markInteraction();
             });
             const rv = document.getElementById('param-attract-reveal');
             if (rv) rv.addEventListener('change', e => { params.attractReveal = e.target.value; });
@@ -158,4 +166,5 @@
             document.getElementById('at-resume').addEventListener('click', () => attractResume());
             document.getElementById('at-exit').addEventListener('click', () => stopAttract());
         }
-
+        export { isTypingTarget, attractGoto, attractGotoDot, buildAttractDots, updateAttractDots, TOUR_POI_ORDER,
+            TOUR_OMIT, poiStations, stepPoi, initAttract };

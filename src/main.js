@@ -1,3 +1,28 @@
+        import { params, setFrameNow, tourEd } from './params.js';
+        import './data.js';
+        import { updateSelectionMarker, updateSelectionDismiss } from './selection.js';
+        import { declutterBoardLabels, TEX, updateCutawayPlane, updateXsecCutawayPlane, fadeApply, fadeRestore,
+            updateQanatFade } from './fades.js';
+        import { geodata } from './geodata.js';
+        import './theme-board.js';
+        import { camera, renderer, controls, scene, init } from './init.js';
+        import { waterMats, flushRebuild } from './model.js';
+        import { updateEdgeFade, updateBuildingFade } from './context.js';
+        import './geology.js';
+        import { updatePoiScales, updateWalkway } from './poi.js';
+        import './labels.js';
+        import './ui.js';
+        import './timeline.js';
+        import { stepCamAnim, paintCameraReadout, writeCameraURLWhenSettled } from './camera.js';
+        import './inspector.js';
+        import { updateShaftCovers, updateShaftMarkers, updateVillaLook } from './site-details.js';
+        import './panels.js';
+        import { measureMode, updateMeasureOverlay, updateHitboxOverlay, updateFlow } from './tools.js';
+        import { skyDome, attract, shiftClocks, updateAttract, renderAttractFrame } from './attract.js';
+        import './tours.js';
+        import './tour-editor.js';
+        import './attract-ui.js';
+        import './app-hook.js';
         // A view of 0 × 0 (a background tab, a minimised window, a collapsing layout) is ignored: it
         // would make the camera's aspect NaN and leave only the background colour on screen until the
         // next resize. animate() re-syncs whenever the canvas and its container disagree.
@@ -24,18 +49,10 @@
             const now = performance.now();
             if (_lastFrameAt && now - _lastFrameAt > 1000) shiftClocks(now - _lastFrameAt - 16);   // tab hidden / stalled: resume where it left off
             _lastFrameAt = now;
-            frameNow = now;
+            setFrameNow(now);
             keepCanvasSized();
             flushRebuild();   // one model rebuild for all the slider moves since the last frame
-            if (camAnim) {
-                const k = camAnim.dur > 0 ? Math.min(1, (now - camAnim.t0) / camAnim.dur) : 1;
-                const q = camBlend({ pos: camAnim.fromP, target: camAnim.fromT }, { pos: camAnim.toP, target: camAnim.toT }, k);
-                camera.position.copy(q.pos); controls.target.copy(q.target);
-                if (k >= 1) camAnim = null;
-                _readoutDirty = true;
-                if (!_camURLPending) _camURLPendingSince = now;
-                _camURLPending = true; _camURLLastChange = now;
-            }
+            stepCamAnim(now);
             updateFlow(now);
             // Scroll the shared water ripple normal so the PBR gallery reads as flowing.
             if (waterMats.length && TEX.water) TEX.water.offset.y = -(now * 0.00012) % 1;
@@ -65,26 +82,10 @@
             fadeApply(now);
             if (attract.on) renderAttractFrame(now); else renderer.render(scene, camera);
             fadeRestore();
-            // Camera readout: throttled repaint (~10 Hz) driven by OrbitControls 'change'
-            // events and the fly-to animation above.
-            if (_readoutDirty && now - _readoutLastPaint > 100) {
-                updateCameraReadout();
-                _readoutDirty = false;
-                _readoutLastPaint = now;
-            }
-            // Shareable camera URL: debounced, not throttled — written once the camera has sat
-            // still for 3s since its last 'change' ... OR after 5s of this pending burst
-            // regardless, whichever comes first. The second clause is the actual fix for a real
-            // bug: OrbitControls' damping decay is FRAME-count-based, not wall-clock-based, so
-            // after a fast/large drag (or on a slower/lower-fps device) it can keep dispatching
-            // negligible 'change' events for many seconds — each one re-arming the first-clause
-            // 3s timer, so on its own that clause could starve forever and never write. The hard
-            // 5s cap guarantees a write happens soon after the interaction, even mid-coast.
-            if (_camURLPending && !attract.on && (now - _camURLLastChange > 3000 || now - _camURLPendingSince > 5000)) {
-                setCameraURL();
-                _camURLPending = false;
-            }
+            paintCameraReadout(now);           // the camera readout (~10 Hz)
+            writeCameraURLWhenSettled(now);    // the shareable camera URL, once the camera has settled
         }
 
         init();
         animate();
+        export { onResize };

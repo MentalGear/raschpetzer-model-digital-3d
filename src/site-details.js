@@ -1,9 +1,18 @@
+        import { params, REDUCE_MOTION, frameDt, easeTo } from './params.js';
+        import { SSOT } from './data.js';
+        import { worldPerPxAt } from './selection.js';
+        import { shaftMeshes } from './fades.js';
+        import { geodata, geoToScene, getTerrainHeight, metersToYDepth } from './geodata.js';
+        import { modelGroup, camera, renderer, controls } from './init.js';
+        import { villaAnchor } from './model.js';
+        import { tourLook, tourOpening } from './context.js';
+        import { siteFar, metersPerUnitH } from './poi.js';
+        import { attract } from './attract.js';
         // --- The Roman villa as a hypothetical reconstruction (data/site.json villa.reconstruction) ---
         // Built in METRES (the caller scales it): ground at y = 0, long axis along X, front (+Z)
         // downslope. Two looks of the same buildings: from afar a ghost (see-through, outlined: nothing
         // of it is excavated); at the villa a detailed one (solid, plaster / tile / stone, doors and
         // windows). updateVillaLook() cross-fades them as the camera arrives at / leaves the villa.
-        let villaAnchor = null;   // where the villa's house stands (scene), for the tour's villa stop
         // A dashed ribbon draped on the ground from scene point a to b (dashes, gaps and width in metres):
         // the assumed water line's real-width dashes (a 1-px dashed line vanished over the aerial photo).
         // extendM lengthens each dash at both ends (an outline under the dashes).
@@ -82,6 +91,8 @@
         const shaftMarkers = { k: 0, last: 0, list: [], mats: {} };
         const SM_PX = { pin: 40, pinR: 1.3, rim: 1.2, head: 4.6, ringIn: 7.5, ringOut: 10.5, fill: 7.5, ringM: 1.3 };
         let _smGeo = null;
+        // A rebuild starts the markers afresh (the old build's are disposed with the model).
+        function resetShaftMarkers() { shaftMarkers.list = []; shaftMarkers.mats = {}; _smGeo = null; }
         function shaftMarkerGeo() {
             if (_smGeo) return _smGeo;
             const P = SM_PX, flat = g => g.rotateX(-Math.PI / 2);
@@ -337,3 +348,6 @@
             apply(villaLook.detail, k * P, true);
             apply(villaLook.extra, P, false);
         }
+        export { dashedGroundRibbon, shaftCovers, addShaftCover, updateShaftCovers, shaftMarkers, resetShaftMarkers,
+            addShaftMarker, updateShaftMarkers, layoutShaftMarkers, villaWaterFrom, VILLA_COL, villaTextures,
+            buildVillaHouse, villaLook, updateVillaLook };

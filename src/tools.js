@@ -1,3 +1,18 @@
+        import { params } from './params.js';
+        import { SSOT, COL, SHAFTS, shaftById } from './data.js';
+        import { selectionMarker, selectAt, resetInspectorToEmpty, setSelectionURL, parseSelectionFromURL } from './selection.js';
+        import { shaftMeshes, spotMeshes, xsecMeshes } from './fades.js';
+        import { geodata, GEO_BBOX, geoView, QSCALE, pillarDefs, geoToScene, getTerrainHeight, metersPerYUnit,
+            surfaceMeters, floorMaslAtLon } from './geodata.js';
+        import { prefersDark } from './theme-board.js';
+        import { scene, modelGroup, camera, renderer, controls } from './init.js';
+        import { terrainFillMatRef, lastQanatPts } from './model.js';
+        import { metersPerXUnit } from './context.js';
+        import { lastGwPts } from './geology.js';
+        import { createTextSprite } from './labels.js';
+        import { flyTo } from './camera.js';
+        import { TAP_SAMPLE_RADIUS_PX, renderInfoPanel } from './inspector.js';
+        import { setPanelMode, isModalOpen, setModalOpen, closeOtherModals } from './panels.js';
         // --- Guided tour (fly P-7A → P9, showing each shaft's SSOT record) ---
         const tour = { active: false, idx: 0, playing: false, timer: null };
         let tourShafts = [];
@@ -687,7 +702,11 @@
             }
             renderInfoPanel(rec);
             setSelectionURL('shaft', shaftId);
-            currentSelectedShaftId = shaftId;
+            markProfileShaft(shaftId);
+        }
+        // Highlight this shaft's tick in the Qanat Profile chart (when it is open).
+        function markProfileShaft(id) {
+            currentSelectedShaftId = id;
             rebuildProfilePanel();
         }
         // The geological-section image toggle is SHARED between the profile modal and the
@@ -701,7 +720,8 @@
         }
         function toggleProfileImg(cb) { setGeoSection(cb.checked); }
         // X-axis basis is PROFILE-ONLY; it never moves the georeferenced 3D shafts.
-        function setProfileXMode(sel) { profileXMode = sel.value; rebuildProfilePanel(); }
+        function setProfileXMode(sel) { setProfileXModeTo(sel.value); }
+        function setProfileXModeTo(mode) { profileXMode = mode; rebuildProfilePanel(); }
         function buildProfileSVG() {
             const anchored = profileXMode === 'schematic-anchored';
             const schematic = profileXMode === 'schematic' || anchored;
@@ -812,7 +832,6 @@
         // --- Animated water flow ---------------------------------------------
         let flowAnim = false, flowGroup = null, lastFlowTime = null;
         const flowState = [];                 // {curve, mesh, phase, dir, speed}
-        let lastQanatPts = null, lastGwPts = null;
         function initFlow() {
             flowGroup = new THREE.Group(); scene.add(flowGroup);
             document.getElementById('param-flowanim').addEventListener('change', e => {
@@ -849,4 +868,7 @@
                 s.mesh.position.set(p.x, p.y + 0.05, p.z);
             }
         }
-
+        export { tour, stopTour, initTour, annotateMode, initAnnotations, addAnnotation, renderAnnotationMarkers,
+            exportVectorSVG, measureMode, setMeasureMode, projectToScreen, updateMeasureOverlay, updateHitboxOverlay,
+            addMeasurePoint, initMeasure, profileXMode, rebuildProfilePanel, markProfileShaft, setProfileXModeTo,
+            toggleProfile, flowAnim, initFlow, rebuildFlow, updateFlow };

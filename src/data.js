@@ -1,3 +1,4 @@
+        import { params } from './params.js';
         // Real Raschpëtzer figures (faithful, georeferenced layout / depth read-outs)
         const QANAT = { maxDepthM: 36, deepestShaft: 'P5', exploredFrac: 0.62 };
 
@@ -134,26 +135,6 @@
             const line = params.clipCenterline === 'fit' ? QANAT_LINE_FIT : QANAT_LINE_P3P9;
             return line.slope * lon + line.intercept;
         }
-        let pillarDefs = SHAFT_BASE.map(p => ({ id: p.id, x: p.x, z: p.z }));
-        // Map a real WGS84 coordinate into the current scene window (georeferenced placement).
-        function geoToScene(lat, lon) {
-            let u = (lon - geoView.west) / (geoView.east - geoView.west);
-            if (params.flipWE) u = 1 - u;
-            const v = (geoView.north - lat) / (geoView.north - geoView.south);
-            return { x: u * params.width - params.width / 2, z: v * params.depth - params.depth / 2 };
-        }
-        // In GeoData mode shafts sit at their real geo coords on the LiDAR terrain; otherwise
-        // they fall back to the schematic modelPos (scaled by QSCALE).
-        function applyQanatScale() {
-            pillarDefs = SHAFT_BASE.map(p => {
-                const rec = shaftById[p.id];
-                if (rec && rec.geo) {
-                    const s = geoToScene(rec.geo.lat, rec.geo.lon);
-                    return { id: p.id, x: s.x, z: s.z };
-                }
-                return { id: p.id, x: p.x * QSCALE, z: p.z * QSCALE };
-            });
-        }
         const REAL_DEPTH = Object.fromEntries(
             SHAFTS.filter(s => s.depthM != null).map(s => [s.id, s.depthM]));
         const REAL_FLOOR = Object.fromEntries(
@@ -169,4 +150,6 @@
             return { source: p.source || rec.source, loc: p.loc,
                      status: p.status || rec.status || 'documented', note: p.note };
         };
-
+        export { QANAT, SSOT, MODEL_CONFIG, COL, STRATA, COL_SHAFT_INFERRED, COL_QANAT_INFERRED, BASE_WIDTH, SHAFTS,
+            shaftById, TIMELINE, sliderToYear, yearToSlider, shaftTimeState, timelineEventAt, SHAFT_BASE,
+            QANAT_LAT_S, qanatCenterlineAt, REAL_DEPTH, REAL_FLOOR, AUX_SHAFTS, provOf };

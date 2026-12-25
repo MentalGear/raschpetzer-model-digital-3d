@@ -1,6 +1,42 @@
+        import { params } from './params.js';
+        import { QANAT, SSOT, COL, COL_SHAFT_INFERRED, COL_QANAT_INFERRED, shaftById, shaftTimeState, REAL_DEPTH,
+            REAL_FLOOR, AUX_SHAFTS } from './data.js';
+        import { urlCam } from './selection.js';
+        import { setBoardLabels, TEX, shaftMeshes, spotMeshes, xsecMeshes, strataMeshes, qanatMeshes,
+            GALLERY_SECTIONS, applyXrayMode, applyCutaway, applyXsecCutaway, pointOnRouteAtX, boardCollars,
+            disposeTree, applyEffectiveSubsurfaceOpacity } from './fades.js';
+        import { geodata, geodataInset, sampleGeoInsetMasl, geodataContext, baseTextures, GEO_BBOX, geoView,
+            pillarDefs, geoToScene, recomputeGeoView, geoVMul, getTerrainHeight, metersPerYUnit, surfaceMeters,
+            galleryFloorMeters, floorMaslAtLon, metersToYDepth, SHAFT_RADIUS_M, GALLERY_RADIUS_M } from './geodata.js';
+        import { prefersDark, sceneRadius, BOARD, boardMat, geologyDetailedNow, qanatDetailedNow, maslToY, sceneXToLon } from './theme-board.js';
+        import { modelGroup, camera, controls } from './init.js';
+        import { addContextApron, edgeFadeShader, tourLook, updateBuildings, updateDensityReadout, metersPerXUnit,
+            addScaleBarAndCompass, updateCompass, updateExagReadout, flowArrow } from './context.js';
+        import { addGeology } from './geology.js';
+        import { addPois, metersPerUnitH, addPaths, addOverlays } from './poi.js';
+        import { titleCase, createTextSprite } from './labels.js';
+        import { DEFAULT_CAM, updateZoomClamp } from './camera.js';
+        import { dashedGroundRibbon, shaftCovers, addShaftCover, resetShaftMarkers, addShaftMarker,
+            layoutShaftMarkers, villaWaterFrom, VILLA_COL, villaTextures, buildVillaHouse, villaLook } from './site-details.js';
+        import { renderAnnotationMarkers, rebuildProfilePanel, rebuildFlow } from './tools.js';
+        import { surfaceOnly, blueprintOnly, BLUEPRINT, attract, tourCut } from './attract.js';
         // Rebuild the model once, at the start of the next frame, however many times this is asked
         // for before then (a slider drag fires several `input` events per frame).
         let _rebuildWanted = false;
+        // What the last build made, read by the fades, the cutaways, the tours and the exports.
+        let terrainFillMatRef = null;   // last-built fill surface material, for the vector export's terrain fill colour
+        let lastTerrainSeg = { x: 0, z: 0 };   // last terrain tessellation (dev density readout)
+        let subsurfaceGroup;                   // all man-made underground structures (x-ray unit)
+        let terrainFadeMats = [];   // fill + contour-line materials driven by the opacity slider
+        let xsecClipMats = [];      // terrain/strata materials the qanat cross-section cutaway also slices (besides subsurfaceGroup)
+        let lastBasePts = [];       // current build's main-gallery route polyline (qanat cross-section cutaway hole placement)
+        let xsecRouteZ = 0;          // route's characteristic Z (qanat cutaway's fixed lengthwise cut position)
+        let xsecHollowMinX = 0, xsecHollowMaxX = 0;   // X-range where the hollow reconstructed bore actually exists this build
+        let waterMats = [];         // water materials whose normal scrolls in animate()
+        let initialViewSet = false; // snap camera to the computed 0°-horizon default on first build
+        let maxShaftLenUnits = 5; // updated each rebuild (procedural calibration)
+        let villaAnchor = null;   // where the villa's house stands (scene), for the tour's villa stop
+        let lastQanatPts = null;  // the gallery's path for the animated flow (in service only)
         let modelBuildCount = 0;   // builds so far (read by the tests through window.__app)
         function requestRebuild() { _rebuildWanted = true; }
         function flushRebuild() {
@@ -412,7 +448,7 @@
             //  plateau (~36 m). This is now the only layout.
             shaftMeshes.length = 0;
             shaftCovers.list = []; shaftCovers.stubMat = null; boardCollars.length = 0;
-            shaftMarkers.list = []; shaftMarkers.mats = {}; _smGeo = null;   // (the old build's are disposed with it)
+            resetShaftMarkers();   // (the old build's are disposed with it)
             const kit = qanatMaterials();
             const route = buildShafts(kit);
             const gallery = buildGallery(kit, route);
@@ -809,8 +845,7 @@
             // Board look: labels that would overlap on screen are hidden (documented shafts first),
             // re-checked whenever the camera moves — see declutterBoardLabels().
             layoutShaftMarkers();   // the new markers (and lifted names) where the old ones stood
-            boardLabelList = boardLabels.sort((a, b) => a.pri - b.pri || a.i - b.i).map(b => b.lbl);
-            _boardLabelKey = '';
+            setBoardLabels(boardLabels.sort((a, b) => a.pri - b.pri || a.i - b.i).map(b => b.lbl));
             maxShaftLenUnits = localMaxLen || 5;          // calibrates metres for non-geo modes
             // The current build's route polyline + its characteristic Z, for the qanat cutaway
             // (a lengthwise cut through the route's centreline — see xsecRouteZ's use below).
@@ -1671,4 +1706,6 @@
                 }
             }
         }
-
+        export { terrainFillMatRef, lastTerrainSeg, subsurfaceGroup, terrainFadeMats, xsecClipMats, lastBasePts,
+            xsecRouteZ, xsecHollowMinX, xsecHollowMaxX, waterMats, maxShaftLenUnits, villaAnchor, lastQanatPts,
+            modelBuildCount, requestRebuild, flushRebuild, buildParametricModel };

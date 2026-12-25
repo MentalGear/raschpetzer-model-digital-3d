@@ -1,3 +1,8 @@
+        import { SSOT, shaftById } from './data.js';
+        import { clearSelectionMarker, resetInspectorToEmpty } from './selection.js';
+        import { openDetailRows, statusBadge, citeChip } from './inspector.js';
+        import { exportVectorSVG, toggleProfile } from './tools.js';
+        import { poiStations, stepPoi } from './attract-ui.js';
         // "Faber 1988/2015" → a full reference line for the UI.
         function sourceCite(id) {
             const s = id && SSOT.sources && SSOT.sources[id];
@@ -234,4 +239,5 @@
             // initLightbox — so this never fires for the lightbox alone).
             window.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeAllModals(); });
         }
-
+        export { sourceCite, renderSpotPanel, setPanelMode, showInspector, initInfoPanel, initLightbox, isModalOpen,
+            setModalOpen, closeOtherModals, closeAllModals, openLegendModal, initSourcesModal };

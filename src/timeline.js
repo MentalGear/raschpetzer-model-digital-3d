@@ -1,3 +1,6 @@
+        import { params } from './params.js';
+        import { SHAFTS, TIMELINE, sliderToYear, yearToSlider, shaftTimeState, timelineEventAt } from './data.js';
+        import { buildParametricModel } from './model.js';
         // --- Timeline slider: colour bands per era + a live year/period readout ------
         const TL_KIND_COLORS = {
             build: '#e08a2b', use: '#2f7fd6', dormant: '#7c8794',
@@ -103,6 +106,7 @@
         // the most). The heavy model rebuild only fires when the discrete shaft/gallery STATE
         // actually changes (state signature), so playback stays smooth between transitions.
         let tlT = 1, tlPlaying = false, tlRAF = null, tlLastTs = 0, tlSig = null;
+        function setTlT(t) { tlT = t; }   // the slider position only (the caller syncs the thumb)
         const TL_SWEEP_MS = 16000;
         function tlStateSig(year) {
             let s = (year >= 131 ? 'G' : '') + (year >= 140 && year <= 350 ? 'S' : '');
@@ -170,4 +174,4 @@
             document.getElementById('tl-present').addEventListener('click', () => { tlPause(); tlSetT(1, true); });
             updateTimelineReadout();
         }
-
+        export { updateTimelineReadout, tlT, setTlT, tlPause, setupTimeline };

@@ -1,3 +1,19 @@
+        import { params, DEFAULT_PARAMS, PARAM_CONTROLS, PRESET_KEEP, getParam, setParam, setHydrateControlsHook,
+            scheduleParamsURLWrite } from './params.js';
+        import { SHAFTS, yearToSlider } from './data.js';
+        import { showToast } from './selection.js';
+        import { applyTerrainOpacity, applyXrayMode, applyCutaway, rebuildXsecStrataCut, qanatFade, rebuildFaded,
+            applyEffectiveSubsurfaceOpacity, applyUndergroundOpacity, applyXrayOpacity } from './fades.js';
+        import { loadContextTextures, GEO_BBOX, GEO_VIEW_SPAN, recomputeGeoView } from './geodata.js';
+        import { themeOverride, applyTheme } from './theme-board.js';
+        import { requestRebuild, buildParametricModel } from './model.js';
+        import { updateTimelineReadout, tlT, setTlT, tlPause, setupTimeline } from './timeline.js';
+        import { resetView, topView, boardView, presetView, applyNavMode, orbitBy, startNavHold, stopNavHold,
+            startLiftHold, liftBy, updateZoomClamp } from './camera.js';
+        import { setupShaftInteraction } from './inspector.js';
+        import { tour, stopTour, annotateMode, measureMode, setMeasureMode, profileXMode, setProfileXModeTo,
+            toggleProfile } from './tools.js';
+        import { onResize } from './main.js';
         function setupUI() {
             function bind(id, key, lblId) {
                 const sl = document.getElementById(id);
@@ -248,7 +264,7 @@
                     }
                     // The "P2-P3 anchored" profile spacing is dev-only; its dropdown option
                     // disappears on exit, so fall back to plain schematic to keep control+chart in sync.
-                    if (profileXMode === 'schematic-anchored') { profileXMode = 'schematic'; rebuildProfilePanel(); }
+                    if (profileXMode === 'schematic-anchored') setProfileXModeTo('schematic');
                     if (measureMode) setMeasureMode(false);   // leave measure mode with dev
                     if (annotateMode) document.getElementById('btn-annotate').click();   // and annotate mode,
                     if (tour.active) stopTour();                                          // the shaft-by-shaft tour,
@@ -715,7 +731,7 @@
                 // Timeline slider position is derived (tlT), not a direct params.year mirror —
                 // reuse the same path applyPreset() uses so the slider thumb agrees too.
                 if (params.year !== DEFAULT_PARAMS.year) {
-                    tlT = yearToSlider(params.year);
+                    setTlT(yearToSlider(params.year));
                     const yearSl = document.getElementById('param-year');
                     if (yearSl) yearSl.value = Math.round(tlT * 1000);
                     updateTimelineReadout();
@@ -724,7 +740,7 @@
                 syncBaseLayerUI();
                 syncConditionalOptions();
             }
-            hydrateControlsHook = hydrateControlsFromParams;   // the tour editor applies whole scenes through it
+            setHydrateControlsHook(hydrateControlsFromParams);   // the tour editor applies whole scenes through it
             const PRESETS = {
                 overview: { year: 2025, controls: {},
                     cam: () => presetView('iso') },
@@ -759,7 +775,7 @@
                 applyTerrainOpacity(params.terrainOpacity);
                 applyEffectiveSubsurfaceOpacity();
                 tlPause();
-                tlT = yearToSlider(preset.year);
+                setTlT(yearToSlider(preset.year));
                 params.year = preset.year;
                 const yearSl = document.getElementById('param-year');
                 if (yearSl) yearSl.value = Math.round(tlT * 1000);
@@ -776,4 +792,4 @@
             hydrateControlsFromParams();   // reflect any ?ui=-restored params into the controls
             setupShaftInteraction();
         }
-
+        export { setupUI };

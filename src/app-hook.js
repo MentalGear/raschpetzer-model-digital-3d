@@ -1,3 +1,17 @@
+        import { params, DEFAULT_PARAMS, hydrateControlsHook, tourEd, paramsDiff } from './params.js';
+        import { worldPerPxAt } from './selection.js';
+        import { qanatFade, LAYER_FADE_MS, layerFades, rebuildFaded } from './fades.js';
+        import { geodata, pillarDefs, getTerrainHeight } from './geodata.js';
+        import { scene, camera, controls, renderer, modelGroup } from './init.js';
+        import { villaAnchor, modelBuildCount, buildParametricModel } from './model.js';
+        import { metersPerUnitH } from './poi.js';
+        import { camSet } from './camera.js';
+        import { shaftCovers, villaLook } from './site-details.js';
+        import { annotateMode, flowAnim } from './tools.js';
+        import { attract, attractCaptionAt, stopAttract, attractRevealAt } from './attract.js';
+        import { tourFromBuiltIn } from './tours.js';
+        import { tourEdOpen, tourEdClose } from './tour-editor.js';
+        import { attractGoto, attractGotoDot } from './attract-ui.js';
         // window.__app: the one door through which the browser tests (tests/*.spec.js) reach the
         // app's state and functions. Each entry is a getter, so a value that the app replaces (the
         // model group on every rebuild, the camera after init, hydrateControlsHook once the panel

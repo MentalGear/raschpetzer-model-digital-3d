@@ -1,3 +1,13 @@
+        import { params, DEFAULT_PARAMS, PARAM_CONTROLS, hydrateControlsHook, tourEd } from './params.js';
+        import { SSOT } from './data.js';
+        import { applyTerrainOpacity, applyXrayMode, rebuildFaded, applyEffectiveSubsurfaceOpacity } from './fades.js';
+        import { geodata, geoToScene, getTerrainHeight, metersToYDepth } from './geodata.js';
+        import { sceneBackgroundColor, sceneZToLat, sceneXToLon } from './theme-board.js';
+        import { camera, scene, controls } from './init.js';
+        import { poiGroups, metersPerUnitH } from './poi.js';
+        import { DEFAULT_CAM, easeInOut, camSet, updateZoomClamp } from './camera.js';
+        import { skyDome, attract, buildAttractShots, attractPose, attractCaptionAt, attractRevealMode } from './attract.js';
+        import { teToast } from './tour-editor.js';
         // --- Camera paths set by hand (camera path editor) ---------------------------------
         // A path = keyframes captured from the normal camera controls. Stored as data in
         // geographic terms — lat / lon / metres above ground — so it survives changes to the
@@ -9,7 +19,6 @@
         // never lower than TOUR_MIN_AGL_M above the ground, no roll.
         const TOUR_MIN_AGL_M = 20;
         const TOUR_DRAFT_KEY = 'rasch-tour-path-';
-        let autoTownPoints = null;
         function tourPathData(name) {
             try { const d = localStorage.getItem(TOUR_DRAFT_KEY + name); if (d) return JSON.parse(d); } catch (e) {}
             const t = SSOT.tour && SSOT.tour.paths && SSOT.tour.paths[name];
@@ -494,4 +503,9 @@
             if (!spots.length) return null;
             return { id: tourUid('t'), name: String(t.name || 'Imported tour').slice(0, 80) || 'Imported tour', created: Date.now(), updated: Date.now(), spots };
         }
-
+        export { geoKeyToScene, sceneToGeoKey, tourPathShot, TOUR_SCENE_KEYS, TOUR_KEY_CONTROLS, TOUR_REVEALS,
+            TOUR_QR, sceneClone, sceneEq, sceneSnapshot, viewSnapshot, viewRestore, tourBaseScene, tourSpotScene,
+            applyScene, tourUid, toursLoad, toursSave, kioskTour, photoStore, tourPhotoURL, tourPreloadPhotos,
+            photoInline, photoFromFile, spotCamScene, userTourTimes, userTourSpotStart, userTourShot,
+            userTourSpotIndex, userTourSpotAt, userTourStep, userTourRevealAt, userTourRouteProgress,
+            tourFromBuiltIn, tourFromPath, tourSanitize };

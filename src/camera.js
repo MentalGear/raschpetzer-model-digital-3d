@@ -1,8 +1,16 @@
+        import { params, REDUCE_MOTION, tourEd } from './params.js';
+        import { MODEL_CONFIG } from './data.js';
+        import { setCameraURL } from './selection.js';
+        import { getTerrainHeight, metersToYDepth } from './geodata.js';
+        import { camera, controls, renderer, modelGroup } from './init.js';
+        import { lastBasePts, xsecRouteZ } from './model.js';
+        import { updateCompass } from './context.js';
+        import { metersPerUnitH } from './poi.js';
+        import { attract } from './attract.js';
         // --- Camera helpers: default view + smooth fly-to ---
         const _cc = MODEL_CONFIG.camera || { position: [0, 20, 96], target: [2, 3, 0] };
         const DEFAULT_CAM = { pos: new THREE.Vector3(..._cc.position), target: new THREE.Vector3(..._cc.target) };
         let camAnim = null;
-        const REDUCE_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         // Every camera move goes through these: flyTo (an animated move; ms = 'auto' scales the time
         // with the distance), camSet (a cut), camBlend (one frame of a move, also the title tour's
         // glides). "Reduce motion" turns every move into a cut.
@@ -24,6 +32,16 @@
             const pos = from.pos.clone().lerp(to.pos, e), target = from.target.clone().lerp(to.target, e);
             if (arc) pos.y += Math.sin(Math.PI * e) * arc * from.pos.distanceTo(to.pos);
             return { pos, target };
+        }
+        function stopCamAnim() { camAnim = null; }
+        // One frame of a flyTo (from animate).
+        function stepCamAnim(now) {
+            if (!camAnim) return;
+            const k = camAnim.dur > 0 ? Math.min(1, (now - camAnim.t0) / camAnim.dur) : 1;
+            const q = camBlend({ pos: camAnim.fromP, target: camAnim.fromT }, { pos: camAnim.toP, target: camAnim.toT }, k);
+            camera.position.copy(q.pos); controls.target.copy(q.target);
+            if (k >= 1) camAnim = null;
+            noteCameraMoved(now);
         }
         function camSet(pos, target) {
             camAnim = null;
@@ -277,14 +295,45 @@
         // --- Camera readout (azimuth / elevation / distance) + "Level horizon" button ---
         let _readoutDirty = true, _readoutLastPaint = 0;
         // Shareable camera URL: debounced rather than throttled like the readout above — the
-        // URL is only rewritten once the camera has been at rest for 3s (see the check in
-        // animate()), not continuously while navigating, since a URL rewrite is pure overhead
+        // URL is only rewritten once the camera has been at rest for 3s (see
+        // writeCameraURLWhenSettled), not continuously while navigating, since a URL rewrite is pure overhead
         // mid-drag and the shared link only matters once the user has settled on a view. See
         // setCameraURL/parseCameraFromURL.
         // _camURLPendingSince is the rising-edge timestamp (first 'change' of this pending
         // burst), separate from _camURLLastChange (the most recent one) — see the write
-        // condition in animate() for why both are needed.
+        // condition in writeCameraURLWhenSettled for why both are needed.
         let _camURLPending = false, _camURLLastChange = 0, _camURLPendingSince = 0;
+        // The camera moved (a controls 'change' or a frame of a flyTo): repaint the readout, and
+        // (re)arm the shareable-URL write.
+        function noteCameraMoved(now) {
+            _readoutDirty = true;
+            if (!_camURLPending) _camURLPendingSince = now;
+            _camURLPending = true; _camURLLastChange = now;
+        }
+        function cancelCameraURLWrite() { _camURLPending = false; }
+        // Camera readout: throttled repaint (~10 Hz) driven by OrbitControls 'change'
+        // events and the fly-to animation (from animate).
+        function paintCameraReadout(now) {
+            if (_readoutDirty && now - _readoutLastPaint > 100) {
+                updateCameraReadout();
+                _readoutDirty = false;
+                _readoutLastPaint = now;
+            }
+        }
+        // Shareable camera URL: debounced, not throttled — written once the camera has sat
+        // still for 3s since its last 'change' ... OR after 5s of this pending burst
+        // regardless, whichever comes first. The second clause is the actual fix for a real
+        // bug: OrbitControls' damping decay is FRAME-count-based, not wall-clock-based, so
+        // after a fast/large drag (or on a slower/lower-fps device) it can keep dispatching
+        // negligible 'change' events for many seconds — each one re-arming the first-clause
+        // 3s timer, so on its own that clause could starve forever and never write. The hard
+        // 5s cap guarantees a write happens soon after the interaction, even mid-coast.
+        function writeCameraURLWhenSettled(now) {
+            if (_camURLPending && !attract.on && (now - _camURLLastChange > 3000 || now - _camURLPendingSince > 5000)) {
+                setCameraURL();
+                _camURLPending = false;
+            }
+        }
         function updateCameraReadout() {
             const el = document.getElementById('camera-readout');
             if (!el) return;
@@ -300,9 +349,7 @@
             updateCameraReadout();
             updateCompassNeedle();
             controls.addEventListener('change', () => {
-                _readoutDirty = true;
-                if (!_camURLPending) _camURLPendingSince = performance.now();
-                _camURLPending = true; _camURLLastChange = performance.now();
+                noteCameraMoved(performance.now());
                 updateCompassNeedle(); updateCompass();
             });
             // Re-assert the Normal-mode tilt clamp when the user starts navigating again (the
@@ -341,4 +388,7 @@
                 controls.target.z + off.z * scale);
             flyTo(levelPos, controls.target.clone(), 700);
         }
-
+        export { DEFAULT_CAM, camAnim, easeInOut, flyTo, camBlend, stopCamAnim, stepCamAnim, camSet, resetView,
+            topView, boardView, presetView, applyNavMode, setupTouchGestureExclusivity, orbitBy, startNavHold,
+            stopNavHold, startLiftHold, liftBy, updateZoomClamp, setupZoomToCursor, cancelCameraURLWrite,
+            paintCameraReadout, writeCameraURLWhenSettled, setupCameraReadout };
