@@ -540,7 +540,7 @@
             else if (d && Array.isArray(d.spots)) raw = [d];
             else if (d && d.defaultTour && Array.isArray(d.defaultTour.spots)) raw = [d.defaultTour];
             else if (d && Array.isArray(d.keys)) raw = [tourFromPath(d, file.name.replace(/\.json$/i, ''))];
-            else if (d && d.paths && d.paths.town && Array.isArray(d.paths.town.keys)) raw = [tourFromPath(d.paths.town, 'Town flight (data/tour.json)')];
+            else if (d && d.paths && d.paths.town && Array.isArray(d.paths.town.keys)) raw = [tourFromPath(d.paths.town, 'Town flight (data/render/tour.json)')];
             const lib = tourEd.lib, names = new Set(lib.tours.map(t => t.name));
             let ok = 0, skipped = 0, first = null;
             for (const r of raw) {

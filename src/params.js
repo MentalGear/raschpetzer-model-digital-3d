@@ -57,8 +57,8 @@
             otherBuildings: 'none',        // town buildings that are not landmarks: 'none' | 'ghost' | 'full'
             mountainName: true,           // write the name into the hillside (and drop the floating far-away marker)
             showQanat: true,              // the subsurface (shafts, gallery, water); off = only the ground surface
-            showWalkTown: false,          // visitor route: on foot from the town centre (data/tour.json walkway)
-            showWalkParking: false,       // visitor route: from the car park (data/tour.json walkwayParking)
+            showWalkTown: false,          // visitor route: on foot from the town centre (data/render/tour.json walkway)
+            showWalkParking: false,       // visitor route: from the car park (data/render/tour.json walkwayParking)
             hqAssets: /[?&]hq=0\b/.test(location.search) ? false : (/[?&]hq=1\b/.test(location.search) || Math.max(innerWidth, innerHeight) * (window.devicePixelRatio || 1) >= 1900),   // high-quality textures: HQ building atlases + finer context aerial; on by itself on big screens (?hq=0 / ?hq=1 override)
             attractReveal: 'mixed',       // how the tour reveals the qanat: 'mixed' (slice for the wide shot, trench for close-ups) | 'cut' (terrain trench) | 'slice' (whole landscape cut along the qanat) | 'split' (split screen)
             attractBlur: false,           // frosted-glass (backdrop blur) panels and captions everywhere — GPU-heavy, so off by default

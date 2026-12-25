@@ -30,7 +30,7 @@ const url = 'https://wms.inspire.geoportail.lu/geoserver/el/ows'
   + '&format=image/jpeg';
 
 const OUT_IMG = new URL('../assets/hillshade-walferdange.jpg', import.meta.url);
-const OUT_META = new URL('../data/hillshade.json', import.meta.url);
+const OUT_META = new URL('../data/render/hillshade.json', import.meta.url);
 
 console.log('› fetching LiDAR DTM relief', LAYER, WIDTH + '×' + HEIGHT, '…');
 const res = await fetch(url);
@@ -68,4 +68,4 @@ const meta = {
   }
 };
 writeFileSync(OUT_META, JSON.stringify(meta, null, 2) + '\n');
-console.log('› wrote data/hillshade.json');
+console.log('› wrote data/render/hillshade.json');

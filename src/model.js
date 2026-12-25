@@ -603,7 +603,7 @@
                             return;
                         }
                         // The info board's fill coding (dark stipple / open, open-topped, flared foot) from the
-                        // ILLUSTRATIVE table data/gallery.json boardShafts; without it, documented = dark + flared.
+                        // ILLUSTRATIVE table data/render/gallery.json boardShafts; without it, documented = dark + flared.
                         const BT = SSOT.gallery.gallery.boardShafts;
                         const fk = BT && BT.fill && BT.fill[p.id], dark = fk ? fk !== 'open' : solid;   // 'lined': a dark masonry lining round an open core (P-4)
                         const flare = BT ? ((BT.flare || {})[p.id] || 0) : (solid ? 1 : 0), openTop = BT ? ((BT.openTop || {})[p.id] || 0) : 0;
@@ -712,7 +712,7 @@
                 }
             });
             // Board look: the postulated shafts the info board draws dashed between two documented ones
-            // (no surveyed position: placed from the illustrative table data/gallery.json boardShafts).
+            // (no surveyed position: placed from the illustrative table data/render/gallery.json boardShafts).
             if (QD) ((SSOT.gallery.gallery.boardShafts || {}).postulated || []).forEach(q => {
                 const A = shaftBaseById[q.from], B = shaftBaseById[q.to];
                 if (!A || !B || shaftHeadY[q.from] == null || shaftHeadY[q.to] == null) return;
@@ -824,7 +824,7 @@
                 lines.forEach(([l, d]) => { const m = bsLine(l, zAt, d && !dash ? T * 0.6 : T, lm, false, d); m.renderOrder = 5; subsurfaceGroup.add(m); });
             }
             // Board look: the floor sediment / spoil in the open tunnel — grey stipple with a dark top
-            // edge — from the ILLUSTRATIVE table data/gallery.json boardSediment (traced from the site's
+            // edge — from the ILLUSTRATIVE table data/render/gallery.json boardSediment (traced from the site's
             // information panel; no survey of the silt exists). Each segment's profile [[t, h], …] gives
             // the thickness h (fraction of the tunnel height) at t along the stretch between two shafts.
             function boardSediment(points) {

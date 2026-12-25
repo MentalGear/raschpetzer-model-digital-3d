@@ -14,7 +14,7 @@
             document.documentElement.dataset.theme = (themeOverride === 'auto') ? '' : themeOverride;
 
             camera = new THREE.PerspectiveCamera(CAM.fov, container.clientWidth / container.clientHeight, CAM.near, CAM.far);
-            // Low, wide oblique angle matching the reference panorama (from model-config.json) —
+            // Low, wide oblique angle matching the reference panorama (from data/render/model-config.json) —
             // unless the URL carries a shared camera position (?cam=..., see setCameraURL/
             // parseCameraFromURL above), which takes precedence so a shared link reproduces the
             // exact view it was copied from.

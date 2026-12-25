@@ -188,7 +188,7 @@
         let poiSelectedId = null;
         let poiActiveId = null;          // the enlarged POI: the selection, or the tour's current stop
         const POI_ACTIVE_SCALE = 2.4;    // how much the active POI's circle (and label) grows
-        // A point the tour passes is enlarged while the tour is there, unless data/poi.json says
+        // A point the tour passes is enlarged while the tour is there, unless data/render/poi.json says
         // "tourExpand": false (a landmark that is only named, e.g. the station).
         function poiTourExpands(id) {
             const pg = poiGroups.find(p => p.disc.userData.id === id);
@@ -224,9 +224,9 @@
             if (!params.showPois || !list.length) return;
             const isGeo = geodata.ready;
             list.forEach(poi => {
-                if (poi.floatingMarker === false) return;   // a landmark area only (data/poi.json, e.g. the château): no floating circle / label
+                if (poi.floatingMarker === false) return;   // a landmark area only (data/render/poi.json, e.g. the château): no floating circle / label
                 const DIAM = POI_DIAM * (poi.site ? 1.35 : 1);   // the whole-site marker is a little larger
-                const LIFT = POI_LIFT * (poi.lift || 1);   // optional per-POI stagger (data/poi.json `lift`)
+                const LIFT = POI_LIFT * (poi.lift || 1);   // optional per-POI stagger (data/render/poi.json `lift`)
                 let x, z;
                 if (poi.anchorShaft) {
                     const pd = pillarDefs.find(d => d.id === poi.anchorShaft);
@@ -510,7 +510,7 @@
         }
 
         // --- The way to the site: from the town along Rue Jean Mercatoris --------------------------
-        // data/tour.json `walkway` (a real foot route, OpenStreetMap, sampled from the town to the
+        // data/render/tour.json `walkway` (a real foot route, OpenStreetMap, sampled from the town to the
         // visitor gallery). Drawn on the ground as the title tour glides toward the plateau: it
         // grows along the route between the camera's departure from `fromKey` and its arrival at
         // `toKey`. Rebuilt with a screen-constant width (like the far-view line).

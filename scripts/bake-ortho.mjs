@@ -1,6 +1,6 @@
 // Bake the georeferenced base-map ortho for the qanat window into assets/.
 // Fetches the Luxembourg national orthophoto (ACT, geoportail.lu open data, INSPIRE WMS)
-// for GEO_BBOX as a single georeferenced JPEG, and records provenance in data/ortho.json.
+// for GEO_BBOX as a single georeferenced JPEG, and records provenance in data/render/ortho.json.
 //
 // The image is committed to the repo (the static build never refetches), so this runs
 // on-demand, not in predev/prebuild. Network required. Usage: node scripts/bake-ortho.mjs
@@ -29,7 +29,7 @@ const url = 'https://wms.inspire.geoportail.lu/geoserver/oi/ows'
   + '&format=image/jpeg';
 
 const OUT_IMG = new URL('../assets/ortho-walferdange.jpg', import.meta.url);
-const OUT_META = new URL('../data/ortho.json', import.meta.url);
+const OUT_META = new URL('../data/render/ortho.json', import.meta.url);
 
 console.log('› fetching ACT ortho', LAYER, WIDTH + '×' + HEIGHT, '…');
 const res = await fetch(url);
@@ -65,4 +65,4 @@ const meta = {
   }
 };
 writeFileSync(OUT_META, JSON.stringify(meta, null, 2) + '\n');
-console.log('› wrote data/ortho.json');
+console.log('› wrote data/render/ortho.json');

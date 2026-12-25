@@ -60,7 +60,7 @@ source; documented facts are visually distinguished from inferred/schematic ones
   itself after 45 s). A "▶ Title screen" button sits on the 3D view.
 - **Camera path editor** (Tools → 🎥 Camera path): place keyframes and via points with the
   normal camera controls, preview the route and the tour with a safe-area overlay; paths are
-  stored as lat / lon / metres above ground in `data/tour.json` (`paths.town`).
+  stored as lat / lon / metres above ground in `data/render/tour.json` (`paths.town`).
 - **Title tour extras**: the tour opens with one continuous flight from "You are here" past
   the town hall and over the sports complex up toward the site, always looking at the
   Raschpëtzer (the overview closes the loop); a building that covers a marker (or is right
@@ -70,12 +70,12 @@ source; documented facts are visually distinguished from inferred/schematic ones
   **name label** (menu: *Site name label*, on by default, replaces the floating far-away
   marker) and, while the flight climbs toward the plateau, a
   **line draws the foot route** from the town along Rue Jean Mercatoris to the visitor
-  gallery (`walkway` in `data/tour.json`, OpenStreetMap foot route); the final overview shows it
+  gallery (`walkway` in `data/render/tour.json`, OpenStreetMap foot route); the final overview shows it
   together with the car park route (other colour) and QR codes for the site and the car park; the tour has a **sky** (deep blue to haze at the horizon) and opens low and close
   to the kiosk before rising and pulling back; **station dots** (bottom right) show where you
   are in the tour (progress inside the current one) and any dot can be tapped to jump there
   (the sports complex in the town flight is a station of its own: the camera lingers there
-  for 5 s — `hold` / `station` keys in `data/tour.json`);
+  for 5 s — `hold` / `station` keys in `data/render/tour.json`);
   a station photo per stop (data/poi.json `tourPhoto`; stand-ins until real photos
   arrive), the wide qanat shot **slices the whole landscape** along the qanat line (close-ups
   still dig a trench; Settings → *Reveal the qanat by*), the town context **dissolves at the edge of the data** (the aerial drains of colour and melts into the horizon while pale elevation contour lines appear and fade out)
@@ -116,7 +116,7 @@ src/                       # the app (Three.js r187): classic scripts sharing on
                            #   loaded in the order index.html lists them (params → data → … → main)
 vendor/three.min.js        # three.js + OrbitControls as the global THREE (npm run vendor:three)
 assets/                    # baked terrain, buildings, map drapes, photos; data.bundle.js (generated)
-data/                      # ── Single Source of Truth (edit here) ──
+data/                      # ── Single Source of Truth: the FACTS (moves to raschpetzer-database) ──
   sources.json             #   bibliography / citation registry
   site.json                #   headline facts, dataset (FAIR) metadata, CRS registry, regions, villa, timeline
   shafts.json              #   per-shaft records (position, depth, floor, notes, provenance)
@@ -124,15 +124,22 @@ data/                      # ── Single Source of Truth (edit here) ──
   geology.json             #   strata, dip, structure, groundwater
   hydrology.json           #   flows, springs, chemistry
   paradata.json            #   reasoning behind modeled/inferred choices
-  poi.json                 #   visitor points of interest (parking, P5, spring, landmarks)
-  tour.json                #   the title-screen tour: camera path, walking routes
+  poi.json                 #   visitor points of interest: places, positions, texts, sources
   osm-shafts.json          #   OpenStreetMap shaft nodes (georeference cross-check)
-  hillshade.json, ortho.json   # provenance of the baked map drapes
+  render/                  # ── the app's RENDER CONFIG (presentation choices, stays in this repo) ──
+    model-config.json      #   camera, colours, scene scale
+    tour.json              #   the title-screen tour: camera path, walking routes
+    hillshade.json, ortho.json   # provenance of the baked map drapes
+    poi.json               #   per-POI icon, colour, marker behaviour, photos (merged by id)
+    gallery.json           #   boardShafts / boardSediment: the info-board look (illustrative)
+    geology.json           #   boardProfile: the info-board strata trace (illustrative)
   lidar/                   #   raw LiDAR sample cache (input of bake-lidar.mjs)
-  model-config.json        #   visualization-only config (camera, colours, scene scale) — NOT facts
 scripts/
-  validate.mjs             # SSOT validation (CI gate)
+  validate-facts.mjs       # validates data/*.json alone (moves to the database repo as is)
+  validate.mjs             # runs validate-facts, then the render config + cross-checks (CI gate)
+  ssot.mjs                 # merges data/*.json with data/render/*.json (used by bake + validate)
   bake.mjs                 # validate → assets/data.bundle.js + docs/RASCHPETZER_DATA.md
+  bundle-diff.mjs          # compare two baked bundles (byte-identical? deep-equal?)
   build.mjs                # bake → dist/ (the deployed site)
   bake-*.mjs, sample-lidar.mjs, bake-buildings3d.py   # one-off bakes of terrain, maps, buildings
 tests/                     # browser tests (Playwright): npm test, npm run test:visual
@@ -140,6 +147,7 @@ diorama/                   # standalone page /diorama/: the miniature diorama of
                            #   construction (art-style preview, own ES-module three.js r187, ~5.4 MB kit glb);
                            #   reads ../data/shafts.json; see diorama/README.md
 docs/
+  ARCHITECTURE.md          # how the app is laid out: scripts, data flow, tests, CI, database repo
   RASCHPETZER_DATA.md      # human-readable knowledge base (GENERATED — do not edit)
   DATA_CREDIBILITY.md      # which sources are trusted for what, and the checks derived from that
   BACKLOG.md
@@ -149,11 +157,13 @@ docs/
 
 The dataset is the source of truth; the app and the docs are generated from it.
 
-- **Edit** `data/*.json`, then run `bun run bake`. This validates the data, writes
+- **Edit** `data/*.json` (facts) or `data/render/*.json` (presentation), then run `bun run bake`. This validates the data, writes
   the runtime bundle (`assets/data.bundle.js` → `window.SSOT`), and regenerates
   `docs/RASCHPETZER_DATA.md`. **Never edit the generated files.**
 - **Validate** at any time / in CI: `bun run validate` (checks referential
-  integrity, status enums, that documented facts carry a source, ranges, CRS).
+  integrity, status enums, that documented facts carry a source, ranges, CRS,
+  the credibility invariants, then the render config and its cross-checks).
+  `bun run validate:facts` checks the facts alone, as the database repo will.
 - **Provenance model**: values are plain scalars with a sparse `_prov` sibling map
   (per-field `source`/`locator`/`status` overriding record defaults). Two axes:
   `knowledgeStatus` (documented → inferred → reconstructed → hypothetical /
@@ -164,10 +174,15 @@ The dataset is the source of truth; the app and the docs are generated from it.
 
 ### Facts vs. visualization config
 
-`data/` (everything except `model-config.json`) holds **citable facts** and drives
-the geometry. `model-config.json` holds **visualization-only** settings (camera,
-colours, scene-scale slider defaults). The parametric sliders are a *display
+`data/*.json` holds **citable facts** (with their sources, paradata and provenance)
+and drives the geometry; these files will move to the shared `raschpetzer-database`
+repo. `data/render/*.json` holds the app's **presentation choices**: camera,
+colours, scene scale, the tour's camera paths, POI icons and photos, and the
+illustrative info-board traces. A render file named like a fact file is merged
+into it by `scripts/ssot.mjs` (it may only add keys, never change a fact); the
+others become their own `SSOT` key. The parametric sliders are a *display
 lens*: real-metre read-outs (info panel, measurements) are invariant to them.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ### Terrain data (LiDAR sampling)
 
