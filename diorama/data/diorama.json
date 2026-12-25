@@ -6,7 +6,22 @@
   "trueTopM": 2.5,
   "trueBottomM": 3.0,
   "k": 5.0,
-  "_note": "top 2.5 m and bottom 3 m at true scale, the middle drawn k times shorter"
+  "_note": "top 2.5 m and bottom 3 m at true scale, the middle drawn k times shorter",
+  "bracket": {
+   "_doc": "Painted square bracket '[' on the cut face, beside the depth ruler, spanning exactly the compressed band: from trueTopM down to (depth - trueBottomM), positions from zd() like the ruler ticks. Same ink as the ruler. It pairs with the NOT TO SCALE card through a short leader from its middle.",
+   "offsetM": 1.35,
+   "tickM": 0.22,
+   "lineM": 0.03,
+   "tickLineM": 0.035,
+   "breakMarkInsetM": 0.0,
+   "pairsWith": "notToScale",
+   "leaderM": 0.32,
+   "cardGapM": 0.06,
+   "explainLines": ["The middle {mid} m are drawn {k}× shorter.", "People and tools are true size."],
+   "explainLineStepM": 0.36,
+   "captionClearM": 0.06,
+   "_captionClearM": "the cut-view story caption cards above the gallery are moved down, if needed, to keep this gap below the bracket's bottom tick"
+  }
  },
  "STRATA": [
   {

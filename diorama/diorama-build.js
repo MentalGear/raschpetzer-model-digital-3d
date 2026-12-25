@@ -684,6 +684,13 @@ function circledMarker(n, x, z, size = 0.42) {
 }
 // face mask: G = rock (1) / opening (0) [alpha-tested]; R = rim levels: 0.45 hewn rock (8 cm), 0.7 crevice, 1.0 lit lip
 // at the very edge; B = painted ink (ruler). r5 (critic r4 issue 1): no dark gradient trough any more.
+// the scale bracket "[" beside the depth ruler: spans exactly zd(C_TOP)..zd(C_BOT), the compressed band (diorama.json compression.bracket)
+export function scaleBracket(ctx) {
+  const c = ctx.cfg.compression.bracket;
+  if (!c || !(ctx.C_BOT > ctx.C_TOP)) return null;
+  const x = ctx.X0 + 0.17 + c.offsetM, zTop = ctx.zd(ctx.C_TOP), zBot = ctx.zd(ctx.C_BOT);
+  return { cfg: c, x, zTop, zBot, zMid: (zTop + zBot) / 2, tick: c.tickM, leader: c.pairsWith === 'notToScale' ? c.leaderM : 0, topM: ctx.C_TOP, botM: ctx.C_BOT };
+}
 export function faceMask(ctx) {
   const { X0, X1, Z_BOT } = ctx, zTop = ctx.faceTop, W = X1 - X0, H = zTop - Z_BOT, PPM = 220;
   const cv = document.createElement('canvas'); cv.width = Math.round(W * PPM); cv.height = Math.round(H * PPM);
@@ -712,8 +719,15 @@ export function faceMask(ctx) {
   for (const d of ticks) { const fl = d === Math.round(ctx.depth), z = d === 0 ? ctx.surf(X0, 0) - 0.05 : fl ? ctx.Z_FLOOR : ctx.zd(d), L = fl ? 0.1 : d % 10 === 0 ? 0.42 : 0.26;
     g.lineWidth = 0.035 * PPM; g.beginPath(); g.moveTo(...P([rx, z])); g.lineTo(...P([rx + L, z])); g.stroke();
     if (d) g.fillText(fl ? `${d} m: gallery floor` : `${d} m`, ...P([fl ? rx - 0.05 : rx + 0.5, fl ? z - 0.3 : z])); }
-  for (const zz of [ctx.zd(ctx.C_TOP) - 0.15, ctx.zd(ctx.C_BOT) + 0.15]) {
+  const BR = scaleBracket(ctx), inset = BR ? BR.cfg.breakMarkInsetM ?? 0.15 : 0.15;
+  for (const zz of [ctx.zd(ctx.C_TOP) - inset, ctx.zd(ctx.C_BOT) + inset]) {
     g.lineWidth = 0.03 * PPM; g.beginPath(); for (let k = 0; k <= 4; k++) { const p = P([rx - 0.24 + k * 0.12, zz + (k % 2 ? 0.05 : -0.05)]); k ? g.lineTo(...p) : g.moveTo(...p); } g.stroke();
+  }
+  if (BR) {   // the "[" around the compressed band (same ink and weight as the ruler), ticks pointing at the card; leader from its middle
+    g.lineCap = 'butt'; g.lineJoin = 'miter';
+    g.lineWidth = BR.cfg.lineM * PPM; g.beginPath(); g.moveTo(...P([BR.x + BR.tick, BR.zTop])); g.lineTo(...P([BR.x, BR.zTop])); g.lineTo(...P([BR.x, BR.zBot])); g.lineTo(...P([BR.x + BR.tick, BR.zBot])); g.stroke();
+    if (BR.leader) { g.lineWidth = BR.cfg.tickLineM * PPM; g.beginPath(); g.moveTo(...P([BR.x, BR.zMid])); g.lineTo(...P([BR.x + BR.leader, BR.zMid])); g.stroke(); }
+    g.lineCap = 'round';
   }
   g.globalCompositeOperation = 'source-over';
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = true; tex.anisotropy = 8;
@@ -758,15 +772,24 @@ export function buildBaseAndText(ctx) {
   }
   const ST = ctx.story, NB = ctx.neighbours;
   out.add(card('← Water seeps out here', 0.24, ctx.G.eastEndX + 0.75, ctx.Z_IF + 0.28, 'LEFT', 'small'));
-  const zm = (zd(ctx.C_TOP) + zd(ctx.C_BOT)) / 2, midM = ctx.C_BOT - ctx.C_TOP;
-  out.add(card('NOT TO SCALE', 0.46, -0.85, zm + 0.5, 'RIGHT'));
-  out.add(card(`The middle ${Number.isInteger(midM) ? midM : midM.toFixed(1)} m are drawn ${ctx.K}× shorter. People and tools are true size.`, 0.2, -0.85, zm - 0.05, 'RIGHT', 'small'));
-  const zg = ctx.Z_FLOOR + ctx.G.heightM;
-  out.add(card(ST.caption || ctx.cfg.story.genericNoData, 0.19, -1.05, zg + 1.05, 'RIGHT', 'cut'));
-  if (ctx.hasBreakthrough) out.add(card(ST.breakthrough.caption.replace('{from}', ST.incoming.fromShaft), 0.19, -1.05, zg + 0.62, 'RIGHT', 'cut'));
+  const zm = (zd(ctx.C_TOP) + zd(ctx.C_BOT)) / 2, midM = ctx.C_BOT - ctx.C_TOP, midS = Number.isInteger(midM) ? midM : midM.toFixed(1);
+  const BR = scaleBracket(ctx);
+  if (BR && BR.leader) {   // the card pair sits beside the bracket's middle, the leader points at the title
+    const t = 0.46, xL = BR.x + BR.leader + BR.cfg.cardGapM + t * 1.1 * 0.4, hT = t * 1.1 * 1.45;
+    out.add(card('NOT TO SCALE', t, xL, BR.zMid, 'LEFT'));
+    BR.cfg.explainLines.forEach((s, i) => out.add(card(s.replace('{mid}', midS).replace('{k}', ctx.K), 0.2, xL - (t - 0.2) * 1.1 * 0.4,
+      BR.zMid - hT / 2 - 0.2 * 1.1 * 0.725 - 0.04 - i * BR.cfg.explainLineStepM, 'LEFT', 'small')));
+  } else {
+    out.add(card('NOT TO SCALE', 0.46, -0.85, zm + 0.5, 'RIGHT'));
+    out.add(card(`The middle ${midS} m are drawn ${ctx.K}× shorter. People and tools are true size.`, 0.2, -0.85, zm - 0.05, 'RIGHT', 'small'));
+  }
+  const zg = ctx.Z_FLOOR + ctx.G.heightM, capH = 0.19 * 1.1 * 1.45;
+  const zCap = BR ? Math.min(zg + 1.05, BR.zBot - BR.cfg.tickLineM / 2 - BR.cfg.captionClearM - capH / 2) : zg + 1.05;   // keep clear of the bracket's bottom tick
+  out.add(card(ST.caption || ctx.cfg.story.genericNoData, 0.19, -1.05, zCap, 'RIGHT', 'cut'));
+  if (ctx.hasBreakthrough) out.add(card(ST.breakthrough.caption.replace('{from}', ST.incoming.fromShaft), 0.19, -1.05, Math.min(zg + 0.62, zCap - 0.34), 'RIGHT', 'cut'));
   const inc = ST.incoming ? NB.west && NB.west.id === ST.incoming.fromShaft ? NB.west : { id: ST.incoming.fromShaft, distM: null } : null;
   const westTxt = inc ? `← tunnel from shaft ${inc.id}${inc.distM ? ` (${inc.distM} m)` : ''}` : NB.west ? `← tunnel toward shaft ${NB.west.id}${NB.west.distM ? ` (${NB.west.distM} m)` : ''}` : '← tunnel continues';
-  out.add(card(westTxt, 0.2, X0 + 0.75, zg + 0.3, 'LEFT', 'small'));
+  out.add(card(westTxt, 0.2, X0 + 0.5, zg + 0.3, 'LEFT', 'small'));   // nearer the ruler: room for the breakthrough card, moved down under the scale bracket
   if (ST.outgoing) out.add(card('working face →', 0.17, ctx.G.eastEndX - 0.2, zg + 0.3, 'RIGHT', 'cut'));
   (ST.features || []).forEach((f, i) => out.add(card(f.caption, 0.17, -1.05, zg + 1.45 + 0.4 * i, 'RIGHT', 'cut')));
   if (ctx.showPlatforms) {
