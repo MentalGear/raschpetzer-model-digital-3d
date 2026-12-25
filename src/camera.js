@@ -2,7 +2,6 @@
         const _cc = MODEL_CONFIG.camera || { position: [0, 20, 96], target: [2, 3, 0] };
         const DEFAULT_CAM = { pos: new THREE.Vector3(..._cc.position), target: new THREE.Vector3(..._cc.target) };
         let camAnim = null;
-        const REDUCE_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         // Every camera move goes through these: flyTo (an animated move; ms = 'auto' scales the time
         // with the distance), camSet (a cut), camBlend (one frame of a move, also the title tour's
         // glides). "Reduce motion" turns every move into a cut.

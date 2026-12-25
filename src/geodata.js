@@ -164,6 +164,26 @@
         // QSCALE only scales the schematic modelPos fallback (procedural mode).
         let geoView = { west: 6.144, east: 6.156, south: 49.662413, north: 49.670188 };  // ~866 m square
         let QSCALE = 1;   // schematic-modelPos scale (procedural fallback only)
+        let pillarDefs = SHAFT_BASE.map(p => ({ id: p.id, x: p.x, z: p.z }));
+        // Map a real WGS84 coordinate into the current scene window (georeferenced placement).
+        function geoToScene(lat, lon) {
+            let u = (lon - geoView.west) / (geoView.east - geoView.west);
+            if (params.flipWE) u = 1 - u;
+            const v = (geoView.north - lat) / (geoView.north - geoView.south);
+            return { x: u * params.width - params.width / 2, z: v * params.depth - params.depth / 2 };
+        }
+        // In GeoData mode shafts sit at their real geo coords on the LiDAR terrain; otherwise
+        // they fall back to the schematic modelPos (scaled by QSCALE).
+        function applyQanatScale() {
+            pillarDefs = SHAFT_BASE.map(p => {
+                const rec = shaftById[p.id];
+                if (rec && rec.geo) {
+                    const s = geoToScene(rec.geo.lat, rec.geo.lon);
+                    return { id: p.id, x: s.x, z: s.z };
+                }
+                return { id: p.id, x: p.x * QSCALE, z: p.z * QSCALE };
+            });
+        }
         function recomputeGeoView() {
             const fullLon = GEO_BBOX.east - GEO_BBOX.west, fullLat = GEO_BBOX.north - GEO_BBOX.south;
             const cLon = (GEO_BBOX.west + GEO_BBOX.east) / 2, cLat = (GEO_BBOX.south + GEO_BBOX.north) / 2;

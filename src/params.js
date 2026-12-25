@@ -139,6 +139,8 @@
             const path = key.split('.'), last = path.pop();
             path.reduce((o, k) => o[k], params)[last] = v;
         }
+        // The visitor's "reduce motion" setting: every camera move becomes a cut.
+        const REDUCE_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         // --- The frame clock. animate() sets frameNow once per frame; everything that eases over
         // time takes its step from it, so all of a frame's animations agree on the time.
         let frameNow = 0;
