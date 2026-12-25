@@ -1,3 +1,8 @@
+        import { params } from './params.js';
+        import { QANAT, SSOT, MODEL_CONFIG, BASE_WIDTH, shaftById, SHAFT_BASE, QANAT_LAT_S, qanatCenterlineAt } from './data.js';
+        import { renderer, modelGroup } from './init.js';
+        import { maxShaftLenUnits, buildParametricModel } from './model.js';
+        import { metersPerXUnit } from './context.js';
         // --- GeoData source: real DEM elevations around the Raschpëtzer qanat
         //     (Walferdange / Helmsange, Luxembourg). Fetched client-side at runtime;
         //     falls back to a baked morphological grid if the network is unavailable. ---
@@ -382,3 +387,8 @@
         const SHAFT_RADIUS_M = (SSOT.site.site.shaftDiameterRangeM[0] + SSOT.site.site.shaftDiameterRangeM[1]) / 4;
         const GALLERY_RADIUS_M = ((SSOT.site.site.galleryWidthRangeM[0] + SSOT.site.site.galleryWidthRangeM[1]) / 2 +
             (SSOT.site.site.galleryHeightRangeM[0] + SSOT.site.site.galleryHeightRangeM[1]) / 2) / 4;
+        export { geodata, geodataInset, loadInsetGeoData, sampleGeoInsetMasl, CONTEXT_BBOX, geodataContext,
+            loadContextGeoData, contextTextures, loadContextTextures, baseTextures, loadBaseTextures,
+            overlayTextures, loadOverlayTextures, GEO_BBOX, GEO_VIEW_SPAN, geoView, QSCALE, pillarDefs, geoToScene,
+            recomputeGeoView, loadGeoData, geoVMul, getTerrainHeight, metersPerYUnit, surfaceMeters,
+            galleryFloorMeters, floorMaslAtLon, metersToYDepth, SHAFT_RADIUS_M, GALLERY_RADIUS_M };

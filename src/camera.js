@@ -1,3 +1,12 @@
+        import { params, REDUCE_MOTION, tourEd } from './params.js';
+        import { MODEL_CONFIG } from './data.js';
+        import { setCameraURL } from './selection.js';
+        import { getTerrainHeight, metersToYDepth } from './geodata.js';
+        import { camera, controls, renderer, modelGroup } from './init.js';
+        import { lastBasePts, xsecRouteZ } from './model.js';
+        import { updateCompass } from './context.js';
+        import { metersPerUnitH } from './poi.js';
+        import { attract } from './attract.js';
         // --- Camera helpers: default view + smooth fly-to ---
         const _cc = MODEL_CONFIG.camera || { position: [0, 20, 96], target: [2, 3, 0] };
         const DEFAULT_CAM = { pos: new THREE.Vector3(..._cc.position), target: new THREE.Vector3(..._cc.target) };
@@ -379,4 +388,7 @@
                 controls.target.z + off.z * scale);
             flyTo(levelPos, controls.target.clone(), 700);
         }
-
+        export { DEFAULT_CAM, camAnim, easeInOut, flyTo, camBlend, stopCamAnim, stepCamAnim, camSet, resetView,
+            topView, boardView, presetView, applyNavMode, setupTouchGestureExclusivity, orbitBy, startNavHold,
+            stopNavHold, startLiftHold, liftBy, updateZoomClamp, setupZoomToCursor, cancelCameraURLWrite,
+            paintCameraReadout, writeCameraURLWhenSettled, setupCameraReadout };

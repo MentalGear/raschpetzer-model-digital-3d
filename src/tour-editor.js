@@ -1,3 +1,18 @@
+        import { tourEd } from './params.js';
+        import { showToast } from './selection.js';
+        import { rebuildFaded } from './fades.js';
+        import { geodata } from './geodata.js';
+        import { controls, camera, scene, renderer } from './init.js';
+        import { poiGroups, metersPerUnitH } from './poi.js';
+        import { camAnim, flyTo, stopCamAnim, camSet, applyNavMode, updateZoomClamp } from './camera.js';
+        import { measureMode, setMeasureMode } from './tools.js';
+        import { ATTRACT_FOV, ATTRACT_BG, ensureSky, attract, markInteraction, startAttract, stopAttract } from './attract.js';
+        import { geoKeyToScene, sceneToGeoKey, TOUR_SCENE_KEYS, TOUR_KEY_CONTROLS, TOUR_REVEALS, sceneClone, sceneEq,
+            sceneSnapshot, viewSnapshot, viewRestore, tourBaseScene, tourSpotScene, applyScene, tourUid, toursLoad,
+            toursSave, photoStore, tourPhotoURL, photoInline, photoFromFile, spotCamScene, userTourTimes,
+            userTourSpotStart, userTourShot, userTourSpotIndex, tourFromBuiltIn, tourFromPath, tourSanitize } from './tours.js';
+        import { isTypingTarget, attractGoto } from './attract-ui.js';
+        import { onResize } from './main.js';
         // --- Editor state helpers ------------------------------------------------------------------
         const teEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const teFmt = t => Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0');
@@ -856,3 +871,4 @@
                 else if (mod && k === 'y') { e.preventDefault(); teRedo(); }
             });
         }
+        export { teToast, tourEdOpen, tourEdClose, initTourEditor };

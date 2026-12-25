@@ -3,7 +3,7 @@
 // Dependency-free (Node fs only). Usage: node scripts/build.mjs   (or: npm run build)
 import { execSync } from 'node:child_process';
 import {
-  rmSync, mkdirSync, cpSync, copyFileSync, existsSync, statSync, readFileSync, writeFileSync,
+  rmSync, mkdirSync, cpSync, copyFileSync, existsSync, statSync, readFileSync, writeFileSync, readdirSync,
 } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -43,7 +43,7 @@ copyFile('manifest.json');
 mkdirSync(abs('dist/vendor'), { recursive: true });
 copyFile('vendor/three.min.js');   // three.js + OrbitControls (npm run vendor:three); not the database submodule
 copyDir('css');      // the page's styles
-copyDir('src');      // the app's scripts (classic scripts, loaded in order by index.html)
+copyDir('src');      // the app's ES modules (index.html loads src/main.js, which imports the rest)
 copyDir('assets');   // data.bundle.js (generated), terrain + building data, images
 copyDir('docs');     // the app's docs
 copyDir('diorama');  // the miniature diorama page (/diorama/): its own ES-module three.js, kit glb, config
@@ -76,14 +76,23 @@ const version = (() => {
 })();
 const indexPath = abs('dist/index.html');
 const busted = readFileSync(indexPath, 'utf8').replace(
-  /<script src="([^"]+)"><\/script>/g,
-  (whole, src) => /^https?:\/\//.test(src) ? whole : `<script src="${src}?v=${version}"></script>`
+  /<script (type="module" )?src="([^"]+)"><\/script>/g,
+  (whole, type, src) => /^https?:\/\//.test(src) ? whole : `<script ${type || ''}src="${src}?v=${version}"></script>`
 ).replace(
   /<link rel="stylesheet" href="([^"]+)">/g,
   (whole, href) => /^https?:\/\//.test(href) ? whole : `<link rel="stylesheet" href="${href}?v=${version}">`
 );
 writeFileSync(indexPath, busted);
-console.log('› cache-busted <script src> and stylesheet refs with ?v=' + version);
+// The modules import each other by relative URL ('./params.js'): version those too, or a cached
+// module from the previous deploy could be paired with fresh ones. Every import of a file gets the
+// same URL, so each module is still loaded (and evaluated) once.
+const srcDir = abs('dist/src');
+for (const f of readdirSync(srcDir).filter(f => f.endsWith('.js'))) {
+  const file = srcDir + '/' + f;
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/(\bfrom\s*|\bimport\s*)'(\.\/[\w.-]+\.js)'/g,
+    (whole, head, spec) => `${head}'${spec}?v=${version}'`));
+}
+console.log('› cache-busted <script src>, stylesheet and module import refs with ?v=' + version);
 
 // 4. Report.
 console.log('› copied into dist/:');

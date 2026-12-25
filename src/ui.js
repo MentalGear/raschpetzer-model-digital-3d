@@ -1,3 +1,19 @@
+        import { params, DEFAULT_PARAMS, PARAM_CONTROLS, PRESET_KEEP, getParam, setParam, setHydrateControlsHook,
+            scheduleParamsURLWrite } from './params.js';
+        import { SHAFTS, yearToSlider } from './data.js';
+        import { showToast } from './selection.js';
+        import { applyTerrainOpacity, applyXrayMode, applyCutaway, rebuildXsecStrataCut, qanatFade, rebuildFaded,
+            applyEffectiveSubsurfaceOpacity, applyUndergroundOpacity, applyXrayOpacity } from './fades.js';
+        import { loadContextTextures, GEO_BBOX, GEO_VIEW_SPAN, recomputeGeoView } from './geodata.js';
+        import { themeOverride, applyTheme } from './theme-board.js';
+        import { requestRebuild, buildParametricModel } from './model.js';
+        import { updateTimelineReadout, tlT, setTlT, tlPause, setupTimeline } from './timeline.js';
+        import { resetView, topView, boardView, presetView, applyNavMode, orbitBy, startNavHold, stopNavHold,
+            startLiftHold, liftBy, updateZoomClamp } from './camera.js';
+        import { setupShaftInteraction } from './inspector.js';
+        import { tour, stopTour, annotateMode, measureMode, setMeasureMode, profileXMode, setProfileXModeTo,
+            toggleProfile } from './tools.js';
+        import { onResize } from './main.js';
         function setupUI() {
             function bind(id, key, lblId) {
                 const sl = document.getElementById(id);
@@ -776,4 +792,4 @@
             hydrateControlsFromParams();   // reflect any ?ui=-restored params into the controls
             setupShaftInteraction();
         }
-
+        export { setupUI };

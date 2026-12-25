@@ -1,3 +1,12 @@
+        import { params } from './params.js';
+        import { COL, shaftById } from './data.js';
+        import { shaftMeshes, spotMeshes, spotSelId, xsecMeshes, strataMeshes } from './fades.js';
+        import { scene, camera, renderer, controls } from './init.js';
+        import { lastBasePts } from './model.js';
+        import { setPoiHighlight } from './poi.js';
+        import { renderInfoPanel, renderStrataPanel, renderXsecPanel, renderQanatPanel } from './inspector.js';
+        import { renderSpotPanel } from './panels.js';
+        import { projectToScreen } from './tools.js';
         // Selection highlight: a single camera-facing ring, repositioned at the raycast hit
         // point of whatever was clicked (shaft, spring/villa, gallery cross-section hotspot) —
         // one mechanism for every inspectable type instead of type-specific highlight logic per
@@ -205,3 +214,6 @@
                 }
             }
         }
+        export { selectionMarker, initSelectionMarker, selectAt, selectSpotAt, updateSelectionMarker, worldPerPxAt,
+            showToast, clearSelectionMarker, resetInspectorToEmpty, updateSelectionDismiss, setSelectionURL,
+            parseSelectionFromURL, setCameraURL, urlCam, pendingSelection, restoreSelectionFromURL };

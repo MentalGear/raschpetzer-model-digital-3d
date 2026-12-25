@@ -1,3 +1,4 @@
+        import { params } from './params.js';
         // Real Raschpëtzer figures (faithful, georeferenced layout / depth read-outs)
         const QANAT = { maxDepthM: 36, deepestShaft: 'P5', exploredFrac: 0.62 };
 
@@ -149,4 +150,6 @@
             return { source: p.source || rec.source, loc: p.loc,
                      status: p.status || rec.status || 'documented', note: p.note };
         };
-
+        export { QANAT, SSOT, MODEL_CONFIG, COL, STRATA, COL_SHAFT_INFERRED, COL_QANAT_INFERRED, BASE_WIDTH, SHAFTS,
+            shaftById, TIMELINE, sliderToYear, yearToSlider, shaftTimeState, timelineEventAt, SHAFT_BASE,
+            QANAT_LAT_S, qanatCenterlineAt, REAL_DEPTH, REAL_FLOOR, AUX_SHAFTS, provOf };

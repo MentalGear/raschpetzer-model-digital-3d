@@ -1,3 +1,11 @@
+        import { params } from './params.js';
+        import { COL, STRATA, AUX_SHAFTS } from './data.js';
+        import { strataMeshes } from './fades.js';
+        import { geodata, pillarDefs, getTerrainHeight, metersToYDepth, SHAFT_RADIUS_M } from './geodata.js';
+        import { sceneRadius, GEO, COVER_M, strataColumnYs, BOARD_BANDS, boardBands, boardMat, geologyDetailedNow } from './theme-board.js';
+        import { modelGroup } from './init.js';
+        import { xsecClipMats } from './model.js';
+        import { createTextSprite } from './labels.js';
         let lastGwPts = null;   // the groundwater line's path, for the animated flow
         // Geological cross-section on the camera-facing cut plane: real strata bands
         // (weathered rock / Luxembourg sandstone / marl+limestone / keuper) plus the
@@ -249,4 +257,4 @@
                 modelGroup.add(dd);
             }
         }
-
+        export { lastGwPts, addGeology };

@@ -1,3 +1,17 @@
+        import { params, frameDt } from './params.js';
+        import { SSOT, COL } from './data.js';
+        import { selectionMarker, worldPerPxAt } from './selection.js';
+        import { spotMeshes } from './fades.js';
+        import { geodata, overlayTextures, GEO_BBOX, geoView, pillarDefs, geoToScene, getTerrainHeight, metersToYDepth } from './geodata.js';
+        import { sceneXToLon } from './theme-board.js';
+        import { modelGroup, camera, controls, renderer, scene } from './init.js';
+        import { lastBasePts } from './model.js';
+        import { tourOpening, inContextApron } from './context.js';
+        import { titleCase, createTextSprite } from './labels.js';
+        import { flyTo } from './camera.js';
+        import { attract } from './attract.js';
+        import { userTourSpotAt, userTourRouteProgress } from './tours.js';
+        import { TOUR_OMIT } from './attract-ui.js';
         // (Surveyed springs + boreholes from geoportail.lu WFS were removed from the
         // visualization — see docs/BACKLOG.md. The WFS spring coordinates could not be
         // corroborated to survey accuracy, and the boreholes carried no depth/log data.)
@@ -740,5 +754,6 @@
                 lift += 0.03; order += 1;
             }
         }
-
-
+        export { poiSelectedId, poiTourExpands, setPoiHighlight, POI_DIAM, POI_LIFT, POI_SCREEN_PX, poiGroups,
+            addPois, SITE_LOD, siteFar, metersPerUnitH, flyToPoi, updatePoiScales, updateWalkway, addPaths,
+            addOverlays };

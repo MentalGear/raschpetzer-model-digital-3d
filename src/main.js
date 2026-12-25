@@ -1,3 +1,28 @@
+        import { params, setFrameNow, tourEd } from './params.js';
+        import './data.js';
+        import { updateSelectionMarker, updateSelectionDismiss } from './selection.js';
+        import { declutterBoardLabels, TEX, updateCutawayPlane, updateXsecCutawayPlane, fadeApply, fadeRestore,
+            updateQanatFade } from './fades.js';
+        import { geodata } from './geodata.js';
+        import './theme-board.js';
+        import { camera, renderer, controls, scene, init } from './init.js';
+        import { waterMats, flushRebuild } from './model.js';
+        import { updateEdgeFade, updateBuildingFade } from './context.js';
+        import './geology.js';
+        import { updatePoiScales, updateWalkway } from './poi.js';
+        import './labels.js';
+        import './ui.js';
+        import './timeline.js';
+        import { stepCamAnim, paintCameraReadout, writeCameraURLWhenSettled } from './camera.js';
+        import './inspector.js';
+        import { updateShaftCovers, updateShaftMarkers, updateVillaLook } from './site-details.js';
+        import './panels.js';
+        import { measureMode, updateMeasureOverlay, updateHitboxOverlay, updateFlow } from './tools.js';
+        import { skyDome, attract, shiftClocks, updateAttract, renderAttractFrame } from './attract.js';
+        import './tours.js';
+        import './tour-editor.js';
+        import './attract-ui.js';
+        import './app-hook.js';
         // A view of 0 × 0 (a background tab, a minimised window, a collapsing layout) is ignored: it
         // would make the camera's aspect NaN and leave only the background colour on screen until the
         // next resize. animate() re-syncs whenever the canvas and its container disagree.
@@ -63,3 +88,4 @@
 
         init();
         animate();
+        export { onResize };

@@ -1,3 +1,18 @@
+        import { params } from './params.js';
+        import { MODEL_CONFIG } from './data.js';
+        import { initSelectionMarker, urlCam, pendingSelection, restoreSelectionFromURL } from './selection.js';
+        import { loadPBRTextures } from './fades.js';
+        import { loadInsetGeoData, loadContextGeoData, loadContextTextures, loadBaseTextures, loadOverlayTextures,
+            loadGeoData } from './geodata.js';
+        import { themeOverride, sceneBackgroundColor } from './theme-board.js';
+        import { buildParametricModel } from './model.js';
+        import { setupUI } from './ui.js';
+        import { applyNavMode, setupTouchGestureExclusivity, updateZoomClamp, setupZoomToCursor, setupCameraReadout } from './camera.js';
+        import { initInfoPanel, initLightbox, openLegendModal, initSourcesModal } from './panels.js';
+        import { initTour, initAnnotations, initMeasure, initFlow } from './tools.js';
+        import { attract, watchLoading, startAttract } from './attract.js';
+        import { initAttract } from './attract-ui.js';
+        import { onResize } from './main.js';
         let scene, camera, renderer, controls, modelGroup;   // created by init()
         let contourMaterial, crossSectionMaterial;
         function init() {
@@ -167,4 +182,4 @@
 
             window.addEventListener('resize', onResize);
         }
-
+        export { scene, camera, renderer, controls, modelGroup, init };

@@ -1,3 +1,25 @@
+        import { params, REDUCE_MOTION, tourEd } from './params.js';
+        import { QANAT, SSOT } from './data.js';
+        import { resetInspectorToEmpty } from './selection.js';
+        import { qanatFade, rebuildFaded, updateQanatFade, applyEffectiveSubsurfaceOpacity } from './fades.js';
+        import { geodata, CONTEXT_BBOX, geodataContext, contextTextures, baseTextures, geoToScene, getTerrainHeight,
+            metersToYDepth } from './geodata.js';
+        import { strataColumnYs, BOARD, BOARD_BANDS, boardBands, boardMat, geologyDetailedNow, strataColors } from './theme-board.js';
+        import { scene, renderer, camera, controls, modelGroup } from './init.js';
+        import { subsurfaceGroup, lastBasePts, xsecRouteZ, villaAnchor } from './model.js';
+        import { buildingsGroup, buildingsBuild, B3, wantHqBuildings, bldTexPending } from './context.js';
+        import { poiTourExpands, POI_DIAM, POI_LIFT, POI_SCREEN_PX, poiGroups, metersPerUnitH, updatePoiScales } from './poi.js';
+        import { titleCaseHTML } from './labels.js';
+        import { DEFAULT_CAM, camAnim, easeInOut, flyTo, camBlend, stopCamAnim, applyNavMode, updateZoomClamp,
+            cancelCameraURLWrite } from './camera.js';
+        import { shaftCovers, shaftMarkers, villaWaterFrom } from './site-details.js';
+        import { sourceCite, setPanelMode, closeAllModals } from './panels.js';
+        import { tour, stopTour, annotateMode, measureMode, setMeasureMode } from './tools.js';
+        import { tourPathShot, TOUR_QR, viewSnapshot, viewRestore, tourSpotScene, applyScene, kioskTour,
+            tourPhotoURL, tourPreloadPhotos, userTourShot, userTourStep, userTourRevealAt } from './tours.js';
+        import { tourEdOpen, tourEdClose } from './tour-editor.js';
+        import { buildAttractDots, updateAttractDots, TOUR_POI_ORDER } from './attract-ui.js';
+        import { onResize } from './main.js';
         // --- Title screen / kiosk attract mode -----------------------------------------
         // A DVD-menu-style title card over a looping ~90 s camera tour: from the town (the
         // "You are here" kiosk) → overview from above → the qanat → a fly-by of each point of
@@ -606,3 +628,7 @@
             controls.enabled = false;
             document.body.classList.remove('attract-manual');
         }
+        export { ATTRACT_FOV, surfaceOnly, blueprintOnly, BLUEPRINT, ATTRACT_BG, skyDome, ensureSky, attract,
+            markInteraction, buildAttractShots, attractPose, attractCaptionAt, watchLoading, startAttract,
+            stopAttract, shiftClocks, updateAttract, attractRevealAt, attractRevealMode, renderAttractFrame, tourCut,
+            attractTakeControl, attractResume };

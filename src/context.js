@@ -1,3 +1,14 @@
+        import { params, frameDt, tourEd } from './params.js';
+        import { SSOT } from './data.js';
+        import { worldPerPxAt, showToast } from './selection.js';
+        import { geodata, CONTEXT_BBOX, geodataContext, contextTextures, geoView, geoToScene, getTerrainHeight,
+            metersPerYUnit, metersToYDepth } from './geodata.js';
+        import { sceneXToLon } from './theme-board.js';
+        import { modelGroup, renderer, scene, camera, controls } from './init.js';
+        import { lastTerrainSeg, subsurfaceGroup, buildParametricModel } from './model.js';
+        import { poiGroups, metersPerUnitH } from './poi.js';
+        import { createTextSprite } from './labels.js';
+        import { surfaceOnly, blueprintOnly, BLUEPRINT, attract } from './attract.js';
         // Surrounding-context apron: the whole CONTEXT_BBOX (town, valley, plateau) as a coarse
         // terrain sheet draped with the context topographic map (or the 2019 aerial when a
         // satellite base layer is active). Sits just below the modelled window, which draws
@@ -584,4 +595,6 @@
             cone.renderOrder = 7;
             (subsurfaceGroup || modelGroup).add(cone);   // gallery flow arrows are subsurface
         }
-
+        export { addContextApron, buildingsGroup, buildingsBuild, B3, wantHqBuildings, bldTexPending, edgeFadeShader,
+            updateEdgeFade, updateBuildingFade, tourLook, tourOpening, updateBuildings, inContextApron,
+            updateDensityReadout, metersPerXUnit, addScaleBarAndCompass, updateCompass, updateExagReadout, flowArrow };

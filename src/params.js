@@ -231,4 +231,5 @@
         }
         document.addEventListener('input', onParamControlEvent);
         document.addEventListener('change', onParamControlEvent);
-
+        export { params, DEFAULT_PARAMS, PARAM_CONTROLS, PRESET_KEEP, getParam, setParam, REDUCE_MOTION, setFrameNow,
+            frameDt, easeTo, hydrateControlsHook, setHydrateControlsHook, tourEd, paramsDiff, scheduleParamsURLWrite };

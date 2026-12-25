@@ -1,3 +1,25 @@
+        import { params } from './params.js';
+        import { QANAT, SSOT, COL, COL_SHAFT_INFERRED, COL_QANAT_INFERRED, shaftById, shaftTimeState, REAL_DEPTH,
+            REAL_FLOOR, AUX_SHAFTS } from './data.js';
+        import { urlCam } from './selection.js';
+        import { setBoardLabels, TEX, shaftMeshes, spotMeshes, xsecMeshes, strataMeshes, qanatMeshes,
+            GALLERY_SECTIONS, applyXrayMode, applyCutaway, applyXsecCutaway, pointOnRouteAtX, boardCollars,
+            disposeTree, applyEffectiveSubsurfaceOpacity } from './fades.js';
+        import { geodata, geodataInset, sampleGeoInsetMasl, geodataContext, baseTextures, GEO_BBOX, geoView,
+            pillarDefs, geoToScene, recomputeGeoView, geoVMul, getTerrainHeight, metersPerYUnit, surfaceMeters,
+            galleryFloorMeters, floorMaslAtLon, metersToYDepth, SHAFT_RADIUS_M, GALLERY_RADIUS_M } from './geodata.js';
+        import { prefersDark, sceneRadius, BOARD, boardMat, geologyDetailedNow, qanatDetailedNow, maslToY, sceneXToLon } from './theme-board.js';
+        import { modelGroup, camera, controls } from './init.js';
+        import { addContextApron, edgeFadeShader, tourLook, updateBuildings, updateDensityReadout, metersPerXUnit,
+            addScaleBarAndCompass, updateCompass, updateExagReadout, flowArrow } from './context.js';
+        import { addGeology } from './geology.js';
+        import { addPois, metersPerUnitH, addPaths, addOverlays } from './poi.js';
+        import { titleCase, createTextSprite } from './labels.js';
+        import { DEFAULT_CAM, updateZoomClamp } from './camera.js';
+        import { dashedGroundRibbon, shaftCovers, addShaftCover, resetShaftMarkers, addShaftMarker,
+            layoutShaftMarkers, villaWaterFrom, VILLA_COL, villaTextures, buildVillaHouse, villaLook } from './site-details.js';
+        import { renderAnnotationMarkers, rebuildProfilePanel, rebuildFlow } from './tools.js';
+        import { surfaceOnly, blueprintOnly, BLUEPRINT, attract, tourCut } from './attract.js';
         // Rebuild the model once, at the start of the next frame, however many times this is asked
         // for before then (a slider drag fires several `input` events per frame).
         let _rebuildWanted = false;
@@ -1684,4 +1706,6 @@
                 }
             }
         }
-
+        export { terrainFillMatRef, lastTerrainSeg, subsurfaceGroup, terrainFadeMats, xsecClipMats, lastBasePts,
+            xsecRouteZ, xsecHollowMinX, xsecHollowMaxX, waterMats, maxShaftLenUnits, villaAnchor, lastQanatPts,
+            modelBuildCount, requestRebuild, flushRebuild, buildParametricModel };

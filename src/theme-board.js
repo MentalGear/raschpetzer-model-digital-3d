@@ -1,3 +1,10 @@
+        import { params } from './params.js';
+        import { SSOT, MODEL_CONFIG, STRATA, shaftById, REAL_FLOOR } from './data.js';
+        import { geodata, geoView, pillarDefs, geoVMul, getTerrainHeight, surfaceMeters, floorMaslAtLon,
+            metersToYDepth } from './geodata.js';
+        import { scene, modelGroup } from './init.js';
+        import { buildParametricModel } from './model.js';
+        import { tourLook, metersPerXUnit } from './context.js';
         // Dark-mode preference. Defaults to following the OS/browser, but the panel-bottom
         // "Theme" toggle can pin it to light/dark regardless (persisted across visits).
         let themeOverride = (() => {
@@ -228,4 +235,6 @@ float bDots(vec2 q, float r0, float jit) {
             if (params.flipWE) u = 1 - u;
             return geoView.west + u * (geoView.east - geoView.west);
         }
-
+        export { themeOverride, prefersDark, applyTheme, sceneBackgroundColor, sceneRadius, GEO, COVER_M,
+            strataColumnYs, BOARD, BOARD_BANDS, boardBands, boardMat, geologyDetailedNow, qanatDetailedNow,
+            strataColors, maslToY, sceneZToLat, sceneXToLon };

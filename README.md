@@ -115,10 +115,10 @@ python3 -m http.server 8000  # then open http://localhost:8000/
 ## Project structure
 
 ```
-index.html                 # the page: markup, and the list of scripts in loading order
+index.html                 # the page: markup, three.js and the baked data, then the app (src/main.js)
 css/app.css                # the styles
-src/                       # the app (Three.js r187): classic scripts sharing one global scope,
-                           #   loaded in the order index.html lists them (params → data → … → main)
+src/                       # the app (Three.js r187): native ES modules, no bundler; main.js imports
+                           #   the rest (see docs/ARCHITECTURE.md for the module rules)
 vendor/three.min.js        # three.js + OrbitControls as the global THREE (npm run vendor:three)
 vendor/raschpetzer-database/   # ── the FACTS: git submodule of the raschpetzer-database repo, pinned to a commit ──
   data/*.json              #   sources, site, shafts, gallery, geology, hydrology, paradata, poi, osm-shafts

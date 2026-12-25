@@ -1,3 +1,13 @@
+        import { params, REDUCE_MOTION, frameDt, easeTo } from './params.js';
+        import { SSOT } from './data.js';
+        import { worldPerPxAt } from './selection.js';
+        import { shaftMeshes } from './fades.js';
+        import { geodata, geoToScene, getTerrainHeight, metersToYDepth } from './geodata.js';
+        import { modelGroup, camera, renderer, controls } from './init.js';
+        import { villaAnchor } from './model.js';
+        import { tourLook, tourOpening } from './context.js';
+        import { siteFar, metersPerUnitH } from './poi.js';
+        import { attract } from './attract.js';
         // --- The Roman villa as a hypothetical reconstruction (data/site.json villa.reconstruction) ---
         // Built in METRES (the caller scales it): ground at y = 0, long axis along X, front (+Z)
         // downslope. Two looks of the same buildings: from afar a ghost (see-through, outlined: nothing
@@ -338,3 +348,6 @@
             apply(villaLook.detail, k * P, true);
             apply(villaLook.extra, P, false);
         }
+        export { dashedGroundRibbon, shaftCovers, addShaftCover, updateShaftCovers, shaftMarkers, resetShaftMarkers,
+            addShaftMarker, updateShaftMarkers, layoutShaftMarkers, villaWaterFrom, VILLA_COL, villaTextures,
+            buildVillaHouse, villaLook, updateVillaLook };

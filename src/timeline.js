@@ -1,3 +1,6 @@
+        import { params } from './params.js';
+        import { SHAFTS, TIMELINE, sliderToYear, yearToSlider, shaftTimeState, timelineEventAt } from './data.js';
+        import { buildParametricModel } from './model.js';
         // --- Timeline slider: colour bands per era + a live year/period readout ------
         const TL_KIND_COLORS = {
             build: '#e08a2b', use: '#2f7fd6', dormant: '#7c8794',
@@ -171,4 +174,4 @@
             document.getElementById('tl-present').addEventListener('click', () => { tlPause(); tlSetT(1, true); });
             updateTimelineReadout();
         }
-
+        export { updateTimelineReadout, tlT, setTlT, tlPause, setupTimeline };

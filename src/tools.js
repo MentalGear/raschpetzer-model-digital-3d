@@ -1,3 +1,18 @@
+        import { params } from './params.js';
+        import { SSOT, COL, SHAFTS, shaftById } from './data.js';
+        import { selectionMarker, selectAt, resetInspectorToEmpty, setSelectionURL, parseSelectionFromURL } from './selection.js';
+        import { shaftMeshes, spotMeshes, xsecMeshes } from './fades.js';
+        import { geodata, GEO_BBOX, geoView, QSCALE, pillarDefs, geoToScene, getTerrainHeight, metersPerYUnit,
+            surfaceMeters, floorMaslAtLon } from './geodata.js';
+        import { prefersDark } from './theme-board.js';
+        import { scene, modelGroup, camera, renderer, controls } from './init.js';
+        import { terrainFillMatRef, lastQanatPts } from './model.js';
+        import { metersPerXUnit } from './context.js';
+        import { lastGwPts } from './geology.js';
+        import { createTextSprite } from './labels.js';
+        import { flyTo } from './camera.js';
+        import { TAP_SAMPLE_RADIUS_PX, renderInfoPanel } from './inspector.js';
+        import { setPanelMode, isModalOpen, setModalOpen, closeOtherModals } from './panels.js';
         // --- Guided tour (fly P-7A → P9, showing each shaft's SSOT record) ---
         const tour = { active: false, idx: 0, playing: false, timer: null };
         let tourShafts = [];
@@ -853,4 +868,7 @@
                 s.mesh.position.set(p.x, p.y + 0.05, p.z);
             }
         }
-
+        export { tour, stopTour, initTour, annotateMode, initAnnotations, addAnnotation, renderAnnotationMarkers,
+            exportVectorSVG, measureMode, setMeasureMode, projectToScreen, updateMeasureOverlay, updateHitboxOverlay,
+            addMeasurePoint, initMeasure, profileXMode, rebuildProfilePanel, markProfileShaft, setProfileXModeTo,
+            toggleProfile, flowAnim, initFlow, rebuildFlow, updateFlow };

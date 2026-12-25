@@ -6,26 +6,39 @@ tests and CI, and how the facts come from the shared `raschpetzer-database` repo
 ## Overview
 
 A static page with no build step at runtime. `index.html` loads three.js (`vendor/three.min.js`,
-the global `THREE`), the baked data and terrain as plain scripts (`assets/*.js`), then the app
-as **classic scripts** from `src/`, in the order `index.html` lists them. They share one global
-scope: a later file uses what an earlier one declared. Styles are in `css/app.css`.
+the global `THREE`) and the baked data and terrain (`assets/*.js`, which set `window.SSOT`,
+`window.BAKED_*`, `window.RASCH_*`) as classic scripts, then the app as **native ES modules**:
+`<script type="module" src="src/main.js">`. Each file in `src/` imports what it uses from the
+others and exports what they use; no bundler, so it runs as is on any static host (GitHub
+Pages, `python3 -m http.server`). Styles are in `css/app.css`.
 
 ```
-index.html ── vendor/three.min.js
-           ── assets/geodata-*.js, buildings*.js, vectors/paths-*.js   (baked terrain, buildings, map vectors)
-           ── assets/data.bundle.js                                    (window.SSOT, generated)
-           ── src/params.js → data.js → … → main.js                    (the app)
+index.html ── vendor/three.min.js                                      (classic: THREE)
+           ── assets/geodata-*.js, buildings*.js, vectors/paths-*.js   (classic: baked terrain, buildings, map vectors)
+           ── assets/data.bundle.js                                    (classic: window.SSOT, generated)
+           ── src/main.js  (module) ── imports params.js, data.js, … tour-editor.js, attract-ui.js, app-hook.js
 ```
 
-## The scripts in `src/` (loading order)
+**Module rules.** An imported binding is read-only, so a top-level variable is assigned only in the
+file that declares it; another file changes it through a small function there (`setFrameNow`,
+`setTlT`, `setHydrateControlsHook`, `stopCamAnim`, `markInteraction`, …). The modules import each
+other in cycles, which ES modules allow as long as nothing reads another module's `let`/`const`
+while the modules are still being evaluated. Only `params.js` and `data.js` are read that early
+(the `params` defaults, `MODEL_CONFIG`, `SSOT`, `shaftById`, `REDUCE_MOTION`, `PARAM_CONTROLS`), and
+they import nothing from later files, so they are always evaluated first. Keep it so: a
+top-level statement that reads another module's value must read one of those two, or run inside
+`init()`. `main.js` imports every module, in the order below, then calls `init()` and starts the
+render loop.
+
+## The modules in `src/` (in `main.js`'s import order)
 
 | File | Role |
 |---|---|
-| `params.js` | The `params` state of every panel option, its defaults, `setParam`, the `?ui=` URL state, the frame clock `frameDt`. |
+| `params.js` | The `params` state of every panel option, its defaults, `setParam`, the `?ui=` URL state, the frame clock `frameDt`, `REDUCE_MOTION`. |
 | `data.js` | Reads `window.SSOT`: `MODEL_CONFIG`, colours (`COL`, `STRATA`), `SHAFTS` / `shaftById`, timeline maths, the qanat centre line. |
 | `selection.js` | The selection ring, `selectAt`, toasts, the inspector's empty state. |
 | `fades.js` | Layer fades between rebuilds, terrain opacity, x-ray, cutaway planes, board-label declutter. |
-| `geodata.js` | The LiDAR terrain grid (`GEO_BBOX`), sampling, scene ↔ lon/lat/masl conversions, `floorMaslAtLon` (the gallery floor). |
+| `geodata.js` | The LiDAR terrain grid (`GEO_BBOX`), the view window (`geoView`) and the shaft positions in it (`pillarDefs`), sampling, scene ↔ lon/lat/masl conversions, `floorMaslAtLon` (the gallery floor). |
 | `theme-board.js` | Light/dark theme, the standard strata columns and the info-board ("board look") geometry helpers. |
 | `init.js` | `init()`: renderer, camera, controls, lights, first model build. |
 | `model.js` | `buildParametricModel()`: clears the old model, then calls the builders in order (`buildTerrainSurface`, `buildContourLines`, `buildSkirtWalls`, `buildQanat` → `qanatMaterials` / `buildShafts` / `buildGallery` / `buildGalleryExtras` / `setInitialModelView`, `buildRegionLabels`, `buildContextApron`, `buildHiresInset`, `buildVilla`), then paths, POIs, geology, scale bar; `requestRebuild` coalesces rebuilds to one per frame. |
@@ -105,7 +118,8 @@ from the database's `geology.json`. See `diorama/README.md`.
 `vendor/three.min.js`, `css/`, `src/`, `assets/`, `docs/` and `diorama/` into `dist/`, plus,
 from the submodule, `data/shafts.json` (for the diorama) and `docs/RASCHPETZER_DATA.md` and
 `docs/DATA_CREDIBILITY.md` (so the site keeps serving them where it did). The commit SHA is
-appended to every script and stylesheet URL for cache busting. The
+appended to every script and stylesheet URL, and to every module import in `dist/src/`
+(`from './params.js?v=<sha>'`), for cache busting. The
 **Deploy** workflow publishes `dist/` to GitHub Pages on every push to `main`.
 
 ## Tests and CI

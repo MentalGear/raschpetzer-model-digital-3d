@@ -1,3 +1,4 @@
+        import { renderer } from './init.js';
         // pickTarget: optional userData object. When given, the label stays raycastable and
         // tagged with it (e.g. a shaft's { name }) so the label text is as clickable as the
         // shaft itself; every other label keeps the default no-op raycast (decorative-only —
@@ -118,4 +119,4 @@
             sprite.__textLabel = true;
             return sprite;
         }
-
+        export { titleCase, titleCaseHTML, disposeMaterial, createTextSprite };

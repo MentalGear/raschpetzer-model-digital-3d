@@ -1,3 +1,11 @@
+        import { params, tourEd } from './params.js';
+        import { QANAT } from './data.js';
+        import { selectSpotAt, setSelectionURL } from './selection.js';
+        import { spotSelId } from './fades.js';
+        import { poiSelectedId, poiGroups, flyToPoi } from './poi.js';
+        import { renderSpotPanel } from './panels.js';
+        import { attract, markInteraction, startAttract, stopAttract, attractTakeControl, attractResume } from './attract.js';
+        import { initTourEditor } from './tour-editor.js';
         function isTypingTarget(t) {
             return !!(t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)));
         }
@@ -158,4 +166,5 @@
             document.getElementById('at-resume').addEventListener('click', () => attractResume());
             document.getElementById('at-exit').addEventListener('click', () => stopAttract());
         }
-
+        export { isTypingTarget, attractGoto, attractGotoDot, buildAttractDots, updateAttractDots, TOUR_POI_ORDER,
+            TOUR_OMIT, poiStations, stepPoi, initAttract };

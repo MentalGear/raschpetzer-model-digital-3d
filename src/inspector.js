@@ -1,3 +1,14 @@
+        import { params } from './params.js';
+        import { SSOT, shaftById, REAL_FLOOR, provOf } from './data.js';
+        import { selectAt, selectSpotAt, clearSelectionMarker, resetInspectorToEmpty, setSelectionURL,
+            parseSelectionFromURL } from './selection.js';
+        import { shaftMeshes, spotMeshes, spotSelId, xsecMeshes, strataMeshes, qanatMeshes, clipHidesHit } from './fades.js';
+        import { camera, renderer, modelGroup } from './init.js';
+        import { lastBasePts } from './model.js';
+        import { SITE_LOD, flyToPoi } from './poi.js';
+        import { renderSpotPanel, setPanelMode, showInspector } from './panels.js';
+        import { annotateMode, addAnnotation, measureMode, addMeasurePoint, markProfileShaft } from './tools.js';
+        import { attract } from './attract.js';
         // --- Shaft hover (tooltip, shown only after a long dwell) + click (info panel) ---
         const raycaster = new THREE.Raycaster();
         const ndc = new THREE.Vector2();
@@ -419,3 +430,5 @@
             body.innerHTML = h;
             showInspector();
         }
+        export { TAP_SAMPLE_RADIUS_PX, setupShaftInteraction, openDetailRows, statusBadge, citeChip, renderInfoPanel,
+            renderStrataPanel, renderXsecPanel, renderQanatPanel };

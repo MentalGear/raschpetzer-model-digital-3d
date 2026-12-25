@@ -635,30 +635,7 @@
     </div>
     </div>
 
-    <script src="src/params.js"></script>
-    <script src="src/data.js"></script>
-    <script src="src/selection.js"></script>
-    <script src="src/fades.js"></script>
-    <script src="src/geodata.js"></script>
-    <script src="src/theme-board.js"></script>
-    <script src="src/init.js"></script>
-    <script src="src/model.js"></script>
-    <script src="src/context.js"></script>
-    <script src="src/geology.js"></script>
-    <script src="src/poi.js"></script>
-    <script src="src/labels.js"></script>
-    <script src="src/ui.js"></script>
-    <script src="src/timeline.js"></script>
-    <script src="src/camera.js"></script>
-    <script src="src/inspector.js"></script>
-    <script src="src/site-details.js"></script>
-    <script src="src/panels.js"></script>
-    <script src="src/tools.js"></script>
-    <script src="src/attract.js"></script>
-    <script src="src/tours.js"></script>
-    <script src="src/tour-editor.js"></script>
-    <script src="src/attract-ui.js"></script>
-    <script src="src/app-hook.js"></script>
-    <script src="src/main.js"></script>
+    <!-- The app: ES modules from src/ (main.js imports the rest); three.js and the baked data above are classic scripts that set globals. -->
+    <script type="module" src="src/main.js"></script>
 </body>
 </html>

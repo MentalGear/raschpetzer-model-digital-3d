@@ -1,3 +1,12 @@
+        import { params, REDUCE_MOTION, frameDt, easeTo } from './params.js';
+        import { geodata, getTerrainHeight, metersToYDepth } from './geodata.js';
+        import { strataColumnYs, BOARD_BANDS, boardBands, boardMat, geologyDetailedNow, strataColors } from './theme-board.js';
+        import { camera, renderer, controls, modelGroup, scene } from './init.js';
+        import { subsurfaceGroup, terrainFadeMats, xsecClipMats, lastBasePts, xsecRouteZ, xsecHollowMinX,
+            xsecHollowMaxX, buildParametricModel } from './model.js';
+        import { buildingsGroup } from './context.js';
+        import { disposeMaterial } from './labels.js';
+        import { easeInOut } from './camera.js';
         // Board look: the shaft labels in priority order, and the camera state they were last decluttered for.
         let boardLabelList = [], _boardLabelKey = '';
         // A new build's labels (in priority order): decluttered afresh on the next frame.
@@ -451,4 +460,9 @@
             params.xrayOpacity = v;
             applyEffectiveSubsurfaceOpacity();
         }
-
+        export { setBoardLabels, declutterBoardLabels, TEX, loadPBRTextures, shaftMeshes, spotMeshes, spotSelId,
+            xsecMeshes, strataMeshes, qanatMeshes, GALLERY_SECTIONS, applyTerrainOpacity, applyXrayMode,
+            applyCutaway, updateCutawayPlane, clipHidesHit, applyXsecCutaway, updateXsecCutawayPlane,
+            pointOnRouteAtX, rebuildXsecStrataCut, qanatFade, boardCollars, LAYER_FADE_MS, layerFades, fadeApply,
+            fadeRestore, disposeTree, rebuildFaded, updateQanatFade, applyEffectiveSubsurfaceOpacity,
+            applyUndergroundOpacity, applyXrayOpacity };
