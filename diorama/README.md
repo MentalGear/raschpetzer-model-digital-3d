@@ -12,7 +12,7 @@ What it shows:
 - **The cut face:** the geology, a depth ruler, and the shaft drawn "not to scale" (the middle section is drawn 5× shorter and says so).
 - **The gallery:** the P5 team digging east at a fresh working face, and the team from P4 breaking through a rock septum, with lamp light showing through the hole.
 - **The seepage line:** where the water came out while the gallery was being dug.
-- **The gallery floor:** wet trodden marl with rubble and pick scars; seepage water running west in a shallow runnel to a sump at the shaft foot; wet streaks below the seepage line. The water channel is not built yet; its sandstone lies ready on the surface (SCIENCE_FACTS.md section 9).
+- **The gallery floor:** wet trodden marl with rubble and pick scars; seepage water running west in a shallow runnel to a sump at the shaft foot; wet streaks below the seepage line. A short stretch of the dry-masonry water channel is shown already laid at the west end of the P4 tunnel, labelled as hypothetical (the timing is not recorded). It runs on the gallery axis, so the cut face shows it cut open lengthwise: back wall, water space with 5 cm of seepage, cover slabs and ballast, with small annotations. A few channel stones still lie on the surface (SCIENCE_FACTS.md section 9).
 - **Plaques:** a brass plaque with volume and basket counts, and a strip map of the 720 m tunnel.
 
 ### Files in this folder
@@ -72,7 +72,7 @@ The capture scripts (`render_rt.js`) and the Blender kit script (`build_diorama.
 
 | part | file(s) | role |
 |---|---|---|
-| Data (single config) | `data/diorama.json`, the app's `../data/shafts.json` | strata, compression, terrain, heap, gallery, platforms evidence, per-shaft story, signs, water levels, floor water, channel dimensions and stones |
+| Data (single config) | `data/diorama.json`, the app's `../data/shafts.json` | strata, compression, terrain, heap, gallery, platforms evidence, per-shaft story, signs, water levels, floor water, channel dimensions, the hypothetical laid stretch and stones |
 | Engine builder | `diorama-build.js` | builds everything that follows from data at load time (~0.2 s): block faces and section shader, terrain, heap, shaft, galleries, septum and hole, ladders and landing, ropes, plinth, plaques, strip map, all cards and the painted ruler |
 | Engine runtime | `diorama-rt.js` | loads the kit, merges meshes by material, the "painted resin" detail shaders, lighting, the figure contact check, scatter (gravel, static grass), post-processing |
 | Hand-made kit | `build_diorama.py` → `p5_kit.glb` + `kit_meta.json` | figures, windlass, baskets, tools, trees, shelter, poles, lamps |
@@ -119,7 +119,7 @@ Critic scripts are in `critic/`.
 - **Landing:** the half-landing on the lowest ring is "maybe a ladder landing". No wood or beam holes were found.
 - **Breakthrough scene:** the P4 and P5 teams meeting at the septum is a teaching scene, not a documented event. The section P5 → P4 is described on B p.23.
 - **Water line:** the seepage line is schematic (construction time). It is not the operating water level.
-- **Floor water and channel stones:** the runnel, sump and puddles (`floor` in diorama.json) and the stockpile of channel stones (`channel.stockpile`) are reconstructions; the brochure says nothing about drainage while digging or where the stones came from.
+- **Floor water and channel stones:** the runnel, sump and puddles (`floor` in diorama.json) the stockpile of channel stones (`channel.stockpile`) and the laid channel stretch (`channel.laid`) are reconstructions; the brochure says nothing about drainage while digging, where the stones came from, or whether the channel was laid in stretches. The laid stretch carries a "(hypothetical)" card.
 - **Views:** `?view=floor` is a low close-up of the gallery floor (also the "gallery floor" button).
 - **Colours:** blue is sandstone, not water, as on the trail panel; the plaque says this.
 - **Clothing:** wool tunics and hooded capes in muted dyes. Generic Gallo-Roman workwear.

@@ -135,7 +135,7 @@ const DETAIL_GLSL = /* glsl */`
     float det=dot(sx,r1)*fd; vec3 g=sign(det)*(dH.x*r1+dH.y*r2); return normalize(abs(det)*n-g); }
 `;
 const KIND = { wood_oak: 1, wood_oak_x: 1, wood_weathered: 1, base_walnut: 1, thatch: 1, bark: 2, birch_bark: 2,
-  spoil_sandstone: 3, sandstone_chunk: 3, section_paint: 4, rock_hewn: 7, ground_flock: 8, wicker: 9, rope_hemp: 9, floor_marl: 10 };
+  spoil_sandstone: 3, sandstone_chunk: 3, section_paint: 4, rock_hewn: 7, ground_flock: 8, wicker: 9, rope_hemp: 9, floor_marl: 10, channel_ballast: 3 };
 const BUMP = { 1: 1.2, 2: 2.5, 3: 3.0, 4: 2.4, 5: 3.0, 6: 1.6, 7: 2.5, 8: 1.0, 9: 1.5 };
 
 function paintify(mat, opts = {}) {
@@ -220,7 +220,8 @@ function paintify(mat, opts = {}) {
             diffuseColor.rgb *= mix(1.0, 0.52, wetK); }
           diffuseColor.rgb *= mix(0.05, 1.0, smoothstep(${(ctx.X0 + 0.3).toFixed(2)}, ${(ctx.X0 + ctx.G.westFadeM).toFixed(2)}, vW.x));   // P4 tunnel fades into the dark
         }` : ''}
-        ${opts.section ? 'diffuseColor.rgb *= detail(4, vW).y;' : `diffuseColor.rgb *= 0.9 + 0.2*fbm(vW*${opts.scale || '3.0'});`}`);
+        ${opts.section ? 'diffuseColor.rgb *= detail(4, vW).y;' : `diffuseColor.rgb *= 0.9 + 0.2*fbm(vW*${opts.scale || '3.0'});`}
+        ${opts.fade ? `diffuseColor.rgb *= mix(0.05, 1.0, smoothstep(${(ctx.X0 + 0.3).toFixed(2)}, ${(ctx.X0 + ctx.G.westFadeM).toFixed(2)}, vW.x));   // fades into the dark with the P4 tunnel` : ''}`);
   };
   if (opts.mask) { mat.alphaMap = FACE.tex; mat.alphaTest = 0.5; }
   mat.customProgramCacheKey = () => JSON.stringify(opts);
@@ -235,10 +236,10 @@ const glbURL = Q.get('glb') || './p5_kit.glb';
 const ENG = new THREE.Group(); ENG.rotation.x = -Math.PI / 2;
 const T0 = performance.now();
 const terrainMesh = DB.buildTerrain(ctx), heapMesh = DB.buildHeap(ctx), shaftMesh = DB.buildShaft(ctx), galMeshes = DB.buildGalleries(ctx);
-const FLOOR = DB.buildFloor(ctx), STOCK = DB.buildStockpile(ctx) || [];   // construction-time floor: wet marl skin + seepage water; channel stones
+const FLOOR = DB.buildFloor(ctx), STOCK = DB.buildStockpile(ctx) || [], CHAN = DB.buildChannel(ctx);   // construction-time floor: wet marl skin + seepage water; channel stones
 const FACES = DB.buildFaces(ctx), FIT = DB.buildShaftFittings(ctx, KIT), TXT = DB.buildBaseAndText(ctx);
 const FACE = DB.faceMask(ctx);
-[terrainMesh, heapMesh, shaftMesh, ...galMeshes, ...(FLOOR ? [FLOOR.skin] : []), ...STOCK, ...FACES.sides, ...FIT.meshes, ...TXT.merged, DB.buildBackstop(ctx)].forEach((m) => ENG.add(m));
+[terrainMesh, heapMesh, shaftMesh, ...galMeshes, ...(FLOOR ? [FLOOR.skin] : []), ...STOCK, ...(CHAN ? CHAN.meshes : []), ...FACES.sides, ...FIT.meshes, ...TXT.merged, DB.buildBackstop(ctx)].forEach((m) => ENG.add(m));
 const WATER_T = { value: 0 };
 if (FLOOR) { FLOOR.water.material = waterMaterial(); FLOOR.water.receiveShadow = true; FLOOR.water.renderOrder = 2;
   const wg = new THREE.Group(); wg.rotation.x = -Math.PI / 2; wg.add(FLOOR.water); scene.add(wg); }
@@ -262,9 +263,9 @@ function waterMaterial() {
           float still = vnoise(vec3(vFu*14.0, t*0.2)) * 0.6;
           float h = mix(still, streak*0.6 + chev*0.35, clamp(vFlow, 0.0, 1.0)) * 0.006;
           normal = perturbW(-vViewPosition, normal, vec2(dFdx(h), dFdy(h)) * 60.0, faceDirection);
-          diffuseColor.rgb *= 0.9 + 0.25*vnoise(vec3(vFu*6.0, 2.0));
+          diffuseColor.rgb *= (0.9 + 0.25*vnoise(vec3(vFu*6.0, 2.0))) * mix(0.55, 1.0, run);   // standing water reads darker (deeper, clear over dark mud)
           diffuseColor.rgb += vec3(0.10, 0.10, 0.085) * smoothstep(0.95, 1.3, streak) * clamp(vFlow, 0.0, 1.0) * smoothstep(1.0, 0.4, abs(v));   // pale drift lines along the flow
-          wSheen = (0.25 + 0.75 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0)) * mix(0.35 + 0.9 * smoothstep(0.55, 0.85, vnoise(vec3(vFu*9.0, 6.0))), 0.7 + 0.6 * smoothstep(0.6, 1.2, streak), run)   // pools: darker, mottled reflections
+          wSheen = (0.25 + 0.75 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0)) * mix(0.12 + 1.4 * smoothstep(0.62, 0.9, vnoise(vec3(vFu*7.0, 6.0 + t*0.15))), 0.7 + 0.6 * smoothstep(0.6, 1.2, streak), run)   // pools: dark mirror with a few bright reflections
                  + 1.2 * smoothstep(0.8, 0.95, vnoise(vec3((u - t*0.6)*26.0, v*7.0, 5.0))) * run * smoothstep(1.0, 0.3, abs(v)); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += vec3(0.30, 0.29, 0.26) * wSheen;   // resin sheen: the lit tunnel mirrored in the wet surface (stays readable without a light above it)`);
@@ -272,6 +273,7 @@ function waterMaterial() {
   return m;
 }
 const TXTG = new THREE.Group(); TXTG.rotation.x = -Math.PI / 2; TXTG.add(TXT.group); scene.add(TXTG);
+if (CHAN) TXTG.add(CHAN.section);   // cut faces of the laid channel, in the cut plane
 { const fm = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.521, 0.716, 0.888), roughness: 0.55 });
   paintify(fm, { section: true, kind: 4, mask: true }); FACES.front.material = fm; FACES.front.castShadow = FACES.front.receiveShadow = true;
   const fg = new THREE.Group(); fg.rotation.x = -Math.PI / 2; fg.add(FACES.front); scene.add(fg); }
@@ -309,6 +311,10 @@ new GLTFLoader().load(glbURL, (gltf) => {
   if (!ctx.hasBreakthrough) root.children.filter((n) => n.userData.story === 'breakthrough').forEach((n) => root.remove(n));   // r5: no P4-team scene without story data
   if (FLOOR) root.children.filter((n) => n.name === 'trickle' || n.name === 'puddle').forEach((n) => root.remove(n));   // the engine's floor water replaces the kit's (it sat under the mud)
   const dFloor = Z_FLOOR - KIT.Z_FLOOR, dHoist = ctx.hoistZ - KIT.hoist_z;
+  if (ctx.channelLamp) {   // the P4 team's lamp would stand in the runnel: set it on the laid channel wall instead
+    const [lx, ly, lz] = ctx.channelLamp, L0 = root.children.find((n) => n.name === 'oil_lamp_p4');
+    if (L0) { const dx = lx - L0.position.x, dy = (lz + 0.03 - dFloor) - L0.position.y, dz = -ly - L0.position.z;
+      root.children.filter((n) => n.name === 'oil_lamp_p4' || n.name === 'lamp_flame_p4').forEach((n) => { n.position.x += dx; n.position.y += dy; n.position.z += dz; }); } }
   root.children.forEach((n) => { if (n.userData.anchor === 'floor') n.position.y += dFloor; else if (n.userData.anchor === 'hoist') n.position.y += dHoist; });
   root.updateMatrixWorld(true);
   window.__figcheck = checkFigures(root);
@@ -325,7 +331,7 @@ new GLTFLoader().load(glbURL, (gltf) => {
       for (let i = 0; i < c.count; i++) { a[3 * i] = c.getX(i); a[3 * i + 1] = c.getY(i); a[3 * i + 2] = c.getZ(i); } vcol = new THREE.BufferAttribute(a, 3); }
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
     if (vcol) g.setAttribute('color', vcol);
-    if (o.material.name === 'sandstone_chunk' || o.material.name === 'stone_grey') { g.deleteAttribute('normal'); const mv = mergeVertices(g, 1e-3); mv.computeVertexNormals(); g.copy(mv); }
+    if (o.material.name === 'sandstone_chunk' || o.material.name === 'stone_grey' || o.material.name === 'channel_stone') { g.deleteAttribute('normal'); const mv = mergeVertices(g, 1e-3); mv.computeVertexNormals(); g.copy(mv); }
     if (o.material.name === 'sandstone_chunk') {
       const wx = o.matrixWorld.elements[12], wy = o.matrixWorld.elements[13], wz = o.matrixWorld.elements[14];
       const h = Math.abs(Math.sin(wx * 12.9898 + wz * 78.233) * 43758.5453) % 1;
@@ -375,6 +381,7 @@ new GLTFLoader().load(glbURL, (gltf) => {
     if (name === 'wood_oak_x') mat.color.set(0x7a5634);   // dark oak drum + beams: separates the windlass from the heap
     if (name.startsWith('foliage')) mat.vertexColors = true;
     if (name === 'sandstone_chunk') { mat.flatShading = true; mat.vertexColors = true; mat.color.set(0xb8945e); }
+    if (name === 'channel_stone') mat.vertexColors = true;   // rounded, smooth-shaded blocks
     if (name === 'spoil_sandstone') mat.color.set(0xb89055);   // ochre sand base
     if (name.startsWith('foliage') || name === 'ground_flock') {   // olive, less saturated (refs: H ~58 deg, S 0.5-0.6)
       const hsl = {}; mat.color.getHSL(hsl, THREE.SRGBColorSpace);
@@ -382,7 +389,7 @@ new GLTFLoader().load(glbURL, (gltf) => {
     }
     if (name === 'backdrop' || name === 'table_felt') continue;
     const kind = KIND[name] ?? (name.startsWith('foliage') ? 5 : name.startsWith('tunic') ? 6 : 0);
-    paintify(mat, { section: name === 'section_paint', flock: name === 'ground_flock', scale: name.startsWith('foliage') ? '6.0' : '3.0', kind });
+    paintify(mat, { section: name === 'section_paint', flock: name === 'ground_flock', scale: name.startsWith('foliage') ? '6.0' : '3.0', kind, fade: name.startsWith('channel_') });
     if (name.startsWith('skin')) { mat.roughness = 0.8; }
     if (name.startsWith('foliage')) mat.envMapIntensity = 0.5;
     mat.userData.name = name;
@@ -395,7 +402,9 @@ new GLTFLoader().load(glbURL, (gltf) => {
   // lamp glow in the gallery (point light, no shadow)
   const lamp = new THREE.PointLight(0xffa04a, 1.6, 3, 2); lamp.position.set(3.32, Z_FLOOR + 1.15, -0.45); scene.add(lamp);
   if (ctx.hasBreakthrough) { const se = ctx.G.septum[1]; const seep = new THREE.PointLight(0xffa04a, 2.2, 1.8, 2); seep.position.set(se + 0.12, Z_FLOOR + 0.92, 0.05); scene.add(seep); }   // P5 side: warm light shows through the hole   // P5 side: light shows through the hole
-  if (ctx.hasBreakthrough) { const lampP4 = new THREE.PointLight(0xff9a40, 0.8, 3.2, 2); lampP4.position.set(-4.2, Z_FLOOR + 0.25, -0.42); scene.add(lampP4); }   // P4 team's lamp back in the tunnel
+  if (ctx.hasBreakthrough) { const lampP4 = new THREE.PointLight(0xff9a40, 0.8, 3.2, 2); lampP4.position.set(-4.2, Z_FLOOR + 0.25, -0.42);
+    if (ctx.channelLamp) { const [lx, ly, lz] = ctx.channelLamp; lampP4.position.set(lx, lz + 0.22, -(ly - 0.04)); lampP4.intensity = 0.55; }   // on the floor by the channel front, dimmer: no blow-out on the stones
+    scene.add(lampP4); }   // P4 team's lamp back in the tunnel
   TXT.group.children.forEach((c) => { if (c.userData.tag === 'cut') cutOnly.push(c); else if (c.userData.tag === 'small') smallOnly.push(c); });
   window.__stats = { meshes, drawCallsAfterMerge: groups.size, tris: Math.round(tris), materials: groups.size, engineBuildMs: Math.round(buildMs),
     shaft: ctx.shaftId, depth: ctx.depth, depthEstimated: ctx.depthEstimated, platforms: PLAT, platformsShown: ctx.showPlatforms, platformNotes: FIT.notes,
@@ -466,7 +475,7 @@ function addScatter(model) {
   // gallery floor: marl rubble and pick chips, denser at the wall feet and the working faces, never in the water
   const RUB = [0x6f6b5e, 0x84806f, 0x5a584e, 0x9a9584, 0x7a6a4c].map((c) => new THREE.Color(c).multiplyScalar(0.55));
   const nRubble = byName.floor_marl ? scatter(byName.floor_marl, LOW ? 1200 : 3200, 0.01, 0.05, (p, n) => { if (n.y < 0.5) return false;
-    const x = p.x, y = -p.z; if (DB.waterAt(ctx, x, y) !== null) return false;
+    const x = p.x, y = -p.z; if (DB.waterAt(ctx, x, y) !== null || DB.inChannel(ctx, x, y)) return false;
     const near = Math.max(Math.min(1, Math.max(0, (y - 0.38) / 0.25)), Math.exp(-((x - G_EAST + 0.4) ** 2) / 0.3), ctx.hasBreakthrough ? Math.exp(-((x - ctx.G.septum[0] + 0.25) ** 2) / 0.2) : 0);
     return R() < 0.15 + 0.85 * near; }, chipGeo, chipMat, RUB, 1.0, 0.35, 2.2) : 0;
   // static-grass tuft: 7 thin tapered blades
@@ -583,7 +592,7 @@ const VIEWS = {
   hero:  { pos: B(28, -34, 22), tgt: B(0, 4, -6.6), foc: B(1.0, 0, -5.0), lens: 41, ap: 7, max: 14 },   // r6: focus on the middle of the cut face (all face labels sharp)   // r4: 1 m lower aim + 41 mm: tree tops in frame   // wider than round 1 so the plaques fit
   cut:   { pos: B(3, -33, -4), tgt: B(0.4, 2, -6.2), foc: B(0.6, 0, -6), lens: 45, ap: 4, max: 8 },
   close: { pos: B(4.2, -5.6, 5.2), tgt: B(-0.4, 1.4, 0.9), foc: B(-0.6, 0.3, 1.0), lens: 60, ap: 58, max: 60, ev: 0.2 },   // r5: +0.2 EV
-  floor: { pos: B(2.9, -2.3, Z_FLOOR + 1.75), tgt: B(0.7, 0.38, Z_FLOOR + 0.05), foc: B(1.2, 0.4, Z_FLOOR + 0.05), lens: 32, ap: 22, max: 30, ev: 0.35 },   // low close-up of the gallery floor (seepage, channel stones)
+  floor: { pos: B(-3.4, -5.0, Z_FLOOR + 1.9), tgt: B(-3.9, 0.25, Z_FLOOR - 0.05), foc: B(-4.8, 0.1, Z_FLOOR + 0.2), lens: 24, ap: 14, max: 22, ev: 0.35 },   // low close-up of the gallery floor (seepage, channel stones)
 };
 let focusPoint = new THREE.Vector3(), cutOnly = [], smallOnly = [];
 function setLens(mm) { camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan((18 / camera.aspect) / mm)); camera.updateProjectionMatrix(); }
@@ -592,7 +601,7 @@ function setView(name) {
   setLens(v.lens); focusPoint.copy(v.foc); apPx = v.ap; maxPx = v.max; renderer.toneMappingExposure = 0.95 * Math.pow(2, v.ev || 0);
   cutOnly.forEach((m) => m.visible = name === 'cut');
   smallOnly.forEach((m) => m.visible = name !== 'hero');   // too small to read at hero distance (x-height ~3 px)   // story caption only in the cut-face view
-  controls.update();
+  controls.update(); dirty = true;
 }
 function setTurntable(f, n = 144) {
   const a = THREE.MathUtils.degToRad(-60) + 2 * Math.PI * f / n, c = B(0, 5.5, -5.6);
@@ -617,7 +626,6 @@ function renderFrame() {
   if (mini) { quad.material = dofMat; renderer.setRenderTarget(rtHalf); renderer.render(postScene, postCam); }
   post.uniforms.tBlur.value = rtHalf.texture; post.uniforms.halfTexel.value.set(1 / rtHalf.width, 1 / rtHalf.height);
   post.uniforms.seed.value = (post.uniforms.seed.value + 17.0) % 1000.0;
-  if (!Q.has('headless')) WATER_T.value = performance.now() / 1000;   // the water streams west (stills: t = 0)
   quad.material = post; renderer.setRenderTarget(null); renderer.render(postScene, postCam);
 }
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; renderer.setSize(innerWidth, innerHeight); makeRT(); });
@@ -631,4 +639,18 @@ window.diorama = {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; },   // readPixels forces a full GPU sync
   stats: () => ({ ...window.__stats, scatter: window.__scatter }),
 };
-if (!Q.has('headless')) renderer.setAnimationLoop(() => { if (modelReady) { controls.update(); renderFrame(); } });
+// battery: draw only when something changed (camera, view, resize, toggle), never while the tab is hidden; the water animation
+// redraws at most 30 times a second and only when the camera is close to the gallery; none at low quality
+let dirty = true, lastDraw = -1e9;
+const markDirty = () => { dirty = true; };
+controls.addEventListener('change', markDirty);
+['resize', 'pointerup'].forEach((e) => addEventListener(e, markDirty));
+document.addEventListener('visibilitychange', markDirty);
+document.querySelectorAll('#ui button, #mini').forEach((el) => el.addEventListener('click', markDirty));
+const GAL_C = new THREE.Vector3(0, Z_FLOOR + 0.5, -0.4);
+if (!Q.has('headless')) renderer.setAnimationLoop((t) => {
+  if (!modelReady || document.hidden) return;
+  if (FLOOR && !LOW && t - lastDraw >= 33 && camera.position.distanceTo(GAL_C) < 16) { WATER_T.value = t / 1000; dirty = true; }
+  if (!dirty && t - lastDraw < 2000) return;   // 0.5 fps idle refresh catches late-loading textures
+  dirty = false; lastDraw = t; renderFrame();
+});
