@@ -7,9 +7,11 @@
 //
 // Committed to the repo (the static build never refetches). Network required.
 // Usage: node scripts/bake-basemaps.mjs
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
-const GEO_BBOX = { west: 6.138, east: 6.162, south: 49.6618, north: 49.6708 };
+// The terrain grid's extent, single-sourced in data/render/model-config.json (geoBBox; the app reads the same).
+const { west, east, south, north } = JSON.parse(readFileSync(new URL('../data/render/model-config.json', import.meta.url), 'utf8')).geoBBox;
+const GEO_BBOX = { west, east, south, north };
 // topomap (vector-rendered) and the 2019 winter ortho (0.20 m native) are baked at hi-res;
 // the 1967 historical ortho is scanned film near its useful limit, so it stays at 2048.
 const HIRES = 4096;   // ~0.42 m/px over the ~1.7 km window

@@ -19,6 +19,7 @@ const ta = read(a), tb = read(b);
 const A = ssotOf(ta), B = ssotOf(tb);
 
 const diffs = [], orders = [];
+const show = v => { const t = JSON.stringify(v); return t && t.length > 100 ? t.slice(0, 97) + '…' : t; };
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 function cmp(x, y, path) {
   if (Array.isArray(x) && Array.isArray(y)) {
@@ -35,7 +36,7 @@ function cmp(x, y, path) {
     for (const k of common) cmp(x[k], y[k], `${path}.${k}`);
     return;
   }
-  if (!Object.is(x, y)) diffs.push(`${path}: ${JSON.stringify(x)} vs ${JSON.stringify(y)}`);
+  if (!Object.is(x, y)) diffs.push(`${path}: ${show(x)} vs ${show(y)}`);
 }
 cmp(A, B, 'SSOT');
 

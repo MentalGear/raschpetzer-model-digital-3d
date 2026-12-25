@@ -4,10 +4,11 @@
 //
 // The image is committed to the repo (the static build never refetches), so this runs
 // on-demand, not in predev/prebuild. Network required. Usage: node scripts/bake-ortho.mjs
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
-// Must match index.html GEO_BBOX so the drape's per-vertex UV = lon/lat fraction.
-const GEO_BBOX = { west: 6.138, east: 6.162, south: 49.6618, north: 49.6708 };
+// The terrain grid's extent, single-sourced in data/render/model-config.json (geoBBox; the app reads the same).
+const { west, east, south, north } = JSON.parse(readFileSync(new URL('../data/render/model-config.json', import.meta.url), 'utf8')).geoBBox;
+const GEO_BBOX = { west, east, south, north };
 const LAYER = 'OI_OrthoimageCoverage_RGB_2019';   // matches the 2019 ACT LiDAR terrain epoch
 const YEAR = 2019;
 const WIDTH = 4096;   // ~0.42 m/px over the window (2019 ACT ortho native GSD is 0.20 m)
