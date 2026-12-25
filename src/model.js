@@ -43,8 +43,63 @@
             lastTerrainSeg = { x: segX, z: segZ };   // for the dev density readout
             const halfW = params.width / 2;
             const halfD = params.depth / 2;
+            const ctx = { segX, segZ, halfW, halfD, isGeo: geodata.ready };   // shared by the builders below
+            const { isGeo } = ctx;
 
-            // --- 1. Fill surface mesh (plain light cream; pushed back so contour lines sit on top) ---
+            buildTerrainSurface(ctx);   // the fill surface (and its map drape)
+            buildContourLines(ctx);     // contour lines and their height labels
+            buildSkirtWalls(ctx);       // the block's side walls
+            const route = buildQanat(ctx);   // shafts, gallery and its extras; the first camera view
+            const boardLook = buildRegionLabels(ctx);   // place names
+            buildContextApron(ctx);     // buildings and the context terrain around the window
+            buildHiresInset(ctx);       // the denser LiDAR patch over the site
+            buildVilla(ctx, route, boardLook);   // the inferred villa
+
+            // (Surveyed springs / boreholes and the schematic "Haedchen source" marker were
+            // removed from the visualization — the WFS spring positions were not reliable enough
+            // to show as fact, and the boreholes carried no usable data. See docs/BACKLOG.md.)
+            addPaths(halfW, halfD);   // forest/hiking paths (OSM), draped on the terrain
+            addPois(halfW, halfD);    // floating visitor points of interest (data/poi.json)
+
+            // --- Geological cross-section (strata + groundwater) ---
+            addGeology(halfW, halfD);
+            addOverlays(halfW, halfD);   // draped thematic overlays (aquifer / contours / spot / break)
+
+            // --- 3D scale bar (accurate metres) + north arrow ---
+            addScaleBarAndCompass(halfW, halfD, isGeo);
+
+            // X-ray overlays: every depthTest-off object (shafts, tunnel, flow, water,
+            // overflow, groundwater, markers) must render in the TRANSPARENT pass, above
+            // the (transparent) terrain fill, so the qanat + everything underground always
+            // shows through the terrain at any opacity. depthTest-off + renderOrder ≥ 4
+            // (fill=0, strata=2) guarantees it.
+            modelGroup.traverse(o => {
+                const m = o.material;
+                if (m && m.depthTest === false) {
+                    m.transparent = true;
+                    if (o.renderOrder === 0) o.renderOrder = 4;
+                }
+            });
+
+            applyXrayMode();             // set subsurface depthTest/renderOrder for the current x-ray mode
+            applyCutaway();              // (re)attach the look-inside clip plane if enabled
+            applyXsecCutaway();          // (re)attach the qanat cross-section cutaway plane if enabled
+            applyEffectiveSubsurfaceOpacity();   // subsurface opacity multiplier (whichever of the two sliders is live)
+            updateCompass();
+            updateExagReadout();
+            renderAnnotationMarkers();   // keep note markers on the (possibly new) surface
+            rebuildFlow();               // rebuild animated-flow particles for the new paths
+            rebuildProfilePanel();       // refresh the profile chart if it's open
+            updateDensityReadout();      // refresh the dev density readout (segX/segZ just recomputed)
+        }
+
+        // The model's builders, called by buildParametricModel in this order. Each adds its meshes to
+        // modelGroup (or subsurfaceGroup) and its bookkeeping lists, as the one long function did.
+        // ctx: { segX, segZ (terrain tessellation), halfW, halfD (half the block's size), isGeo }.
+
+        // The fill surface.
+        function buildTerrainSurface({ segX, segZ, halfD }) {
+            // --- Fill surface mesh (plain light cream; pushed back so contour lines sit on top) ---
             const surfGeo = new THREE.PlaneGeometry(params.width, params.depth, segX, segZ);
             surfGeo.rotateX(-Math.PI / 2);
             const pos = surfGeo.attributes.position;
@@ -134,8 +189,11 @@
                 modelGroup.add(depthMesh);
                 xsecClipMats.push(depthMat);   // must clip in lockstep with fillMat (same reasoning as above)
             }
+        }
 
-            // --- 2. CONTOUR LINES as real geometry (marching squares over the height field) ---
+        // Contour lines.
+        function buildContourLines({ segX, segZ, halfW, halfD, isGeo }) {
+            // --- CONTOUR LINES as real geometry (marching squares over the height field) ---
             // This renders the topography the way the reference does: thin brown
             // iso-elevation curves, not a shaded surface.
             // Same grid as the fill surface (segX×segZ) so the contour polylines and the fill
@@ -156,7 +214,6 @@
             }
             const sp = params.contourSpacing;
             const linePos = [], idxPos = [];           // regular vs bold "index" contours
-            const isGeo = geodata.ready;
             const mpu = metersPerYUnit();
             const labelTargetX = -halfW * 0.32;        // column where elevation labels stack
             const idxLabel = {};                       // level -> {x,y,z,dist}
@@ -262,8 +319,11 @@
                 });
             }
             }   // end base-layer 'contours' gate
+        }
 
-            // --- 3. Thin block skirt. Camera-facing front wall is semi-transparent
+        // The block skirt.
+        function buildSkirtWalls({ segX, segZ, halfW, halfD }) {
+            // --- Thin block skirt. Camera-facing front wall is semi-transparent
             //         so the subsurface horizon shows through (per the brief). ---
             // Walls fade with the terrain-opacity slider too (baseOpacity × slider); the
             // strata cross-section is intentionally excluded so it stays readable.
@@ -340,8 +400,12 @@
             // Base
             // Bottom floor intentionally omitted: the flat base cap read as an unrealistic
             // "floor" at low angles, so the block is left open at the bottom (culled).
+        }
 
-            // --- 3. Raschpëtzer shafts + qanat tunnel ---
+        // The qanat: shafts, gallery, extras, and the first camera view. Returns the route
+        // { basePts, auxPts, shaftBaseById } (the villa reads it).
+        function buildQanat(ctx) {
+            // --- Raschpëtzer shafts + qanat tunnel ---
             //  Faithful (georeferenced) layout: the gallery floor follows the SURVEYED
             //  elevations (near-level ~355 m, gentle West-down slope); shaft depth =
             //  ground surface minus gallery floor, so the deepest shafts fall under the
@@ -349,6 +413,16 @@
             shaftMeshes.length = 0;
             shaftCovers.list = []; shaftCovers.stubMat = null; boardCollars.length = 0;
             shaftMarkers.list = []; shaftMarkers.mats = {}; _smGeo = null;   // (the old build's are disposed with it)
+            const kit = qanatMaterials();
+            const route = buildShafts(kit);
+            const gallery = buildGallery(kit, route);
+            buildGalleryExtras(ctx, kit, route, gallery);
+            setInitialModelView(route.basePts);
+            return route;
+        }
+
+        // The qanat's shared materials and the board look's drawing helpers.
+        function qanatMaterials() {
             // Honesty encoding: a shaft whose DEPTH is documented (P5, P3, P1, P-4, P-7A,
             // P-5A) is drawn solid; one whose depth is only inferred from the gallery model
             // is drawn translucent. (Plan POSITIONS are schematic for all — see the caption.)
@@ -494,6 +568,11 @@
                 const m = new THREE.Mesh(g, mat); m.raycast = () => {};
                 return m;
             }
+            return { ugDT, QD, mkShaftMat, capSolidMat, belowFaintMat, ghostFillMat, ghostFillFaintMat, cageMat, cageFaintMat, BS, bsWestOf, bsWS, bsFill, bsHullMat, bsLineMat, bsPrism, bsLine };
+        }
+
+        // The shafts (one per pillarDef), their markers and board labels.
+        function buildShafts({ ugDT, QD, mkShaftMat, capSolidMat, belowFaintMat, ghostFillMat, ghostFillFaintMat, cageMat, cageFaintMat, BS, bsWestOf, bsWS, bsFill, bsHullMat, bsLineMat, bsPrism, bsLine }) {
             const surf = pillarDefs.map(p => getTerrainHeight(p.x, p.z));
             // Research status (fig 6-4) also colours each SHAFT's own body black/grey —
             // a separate per-shaft fact from the gallery-segment tube colouring above (they
@@ -741,7 +820,11 @@
             const mpuNow = metersPerYUnit();
             shaftMeshes.forEach(m => m.userData.depthMeters =
                 (m.userData.depthM != null) ? m.userData.depthM : m.userData.depthUnits * mpuNow);
+            return { basePts, auxPts, shaftBaseById };
+        }
 
+        // The gallery: the tunnel through the shaft bases, in whichever look is chosen.
+        function buildGallery({ ugDT, QD, BS, bsWestOf, bsWS, bsFill, bsLineMat, bsPrism, bsLine }, { basePts, auxPts, shaftBaseById }) {
             // Tunnel polyline through the shaft bases: solid explored core +
             // dashed inferred ends.
             function tunnelTube(points, color, pickable = false, allowWaterPBR = true) {
@@ -1150,7 +1233,11 @@
                     modelGroup.add(s);
                 });
             }
+            return { galleryBuilt, inService };
+        }
 
+        // Flow arrows, cross-section hotspots, the visitor gallery and the overflow channel.
+        function buildGalleryExtras({ isGeo }, { ugDT, QD, BS, bsFill, bsLineMat, bsPrism, bsLine }, { basePts, shaftBaseById }, { galleryBuilt, inService }) {
             // Gallery flow arrows only while the qanat is carrying water (Roman service,
             // 140–350); once dormant/dry the gallery is silted so no flow is shown.
             if (inService && params.showGeology) {
@@ -1296,7 +1383,10 @@
                     }
                 }
             }
+        }
 
+        // The first (default) camera view, framed on the route.
+        function setInitialModelView(basePts) {
             // Default / reset camera: azimuth 358° (just west of due south), elevation 21°,
             // distance 142.8 units — a shallow, near-level three-quarter view centred on the
             // qanat, framing its full length. Matches the readout's own convention: azimuth =
@@ -1322,8 +1412,11 @@
                     initialViewSet = true;
                 }
             }
+        }
 
-            // --- 6. Region labels (placed per terrain source; flip-aware in GeoData) ---
+        // Region labels. Returns whether the board look is on (the villa reads it).
+        function buildRegionLabels({ halfW, isGeo }) {
+            // --- Region labels (placed per terrain source; flip-aware in GeoData) ---
             function placeLabel(text, x, yOff, color, size) {
                 const s = createTextSprite(text, color, size);
                 s.position.set(x, getTerrainHeight(x, 0) + yOff, 0);
@@ -1351,6 +1444,11 @@
                 m.scale.set(6.5, 1.2, 1); m.position.set(vx, getTerrainHeight(vx, vz) + 1.4, vz);
                 modelGroup.add(m);
             }
+            return boardLook;
+        }
+
+        // The context: buildings and the terrain apron around the window.
+        function buildContextApron({ halfW, halfD, isGeo }) {
             // --- "Ghost" valley context: a faded, low-res terrain apron extending WEST from the
             // window toward the inferred villa, so the recipient site sits on ground rather than
             // floating. Uses real (in-bbox) LiDAR via getTerrainHeight; on by default, toggleable.
@@ -1376,7 +1474,10 @@
                     modelGroup.add(apron);
                 }
             }
+        }
 
+        // The hi-res LiDAR inset.
+        function buildHiresInset({ isGeo }) {
             // --- Hi-res LiDAR inset: a small, denser patch (see scripts/sample-lidar.mjs /
             // bake-lidar.mjs --out/--var) covering just the immediate qanat-shaft area, laid
             // on top of the coarser main terrain grid. Heights are mapped into the MAIN
@@ -1439,8 +1540,11 @@
                 insetMesh.userData.isMapLayer = true;   // vector export's raster-map capture isolates this too
                 modelGroup.add(insetMesh);
             }
+        }
 
-            // --- 6a. Inferred recipient villa at the valley (west) end (SSOT: site.villa).
+        // The inferred villa.
+        function buildVilla({ halfW, halfD, isGeo }, { basePts, auxPts }, boardLook) {
+            // --- Inferred recipient villa at the valley (west) end (SSOT: site.villa).
             // The qanat fed a Roman estate downslope to the west; the exact site is not
             // established, so it's drawn as a faded box with a dashed (inferred) outline. ---
             const villa = SSOT.site.villa;
@@ -1566,42 +1670,5 @@
                     conn.computeLineDistances(); conn.renderOrder = 9; modelGroup.add(conn); villaLook.extra.push(conn);
                 }
             }
-
-            // (Surveyed springs / boreholes and the schematic "Haedchen source" marker were
-            // removed from the visualization — the WFS spring positions were not reliable enough
-            // to show as fact, and the boreholes carried no usable data. See docs/BACKLOG.md.)
-            addPaths(halfW, halfD);   // forest/hiking paths (OSM), draped on the terrain
-            addPois(halfW, halfD);    // floating visitor points of interest (data/poi.json)
-
-            // --- 7. Geological cross-section (strata + groundwater) ---
-            addGeology(halfW, halfD);
-            addOverlays(halfW, halfD);   // draped thematic overlays (aquifer / contours / spot / break)
-
-            // --- 8. 3D scale bar (accurate metres) + north arrow ---
-            addScaleBarAndCompass(halfW, halfD, isGeo);
-
-            // X-ray overlays: every depthTest-off object (shafts, tunnel, flow, water,
-            // overflow, groundwater, markers) must render in the TRANSPARENT pass, above
-            // the (transparent) terrain fill, so the qanat + everything underground always
-            // shows through the terrain at any opacity. depthTest-off + renderOrder ≥ 4
-            // (fill=0, strata=2) guarantees it.
-            modelGroup.traverse(o => {
-                const m = o.material;
-                if (m && m.depthTest === false) {
-                    m.transparent = true;
-                    if (o.renderOrder === 0) o.renderOrder = 4;
-                }
-            });
-
-            applyXrayMode();             // set subsurface depthTest/renderOrder for the current x-ray mode
-            applyCutaway();              // (re)attach the look-inside clip plane if enabled
-            applyXsecCutaway();          // (re)attach the qanat cross-section cutaway plane if enabled
-            applyEffectiveSubsurfaceOpacity();   // subsurface opacity multiplier (whichever of the two sliders is live)
-            updateCompass();
-            updateExagReadout();
-            renderAnnotationMarkers();   // keep note markers on the (possibly new) surface
-            rebuildFlow();               // rebuild animated-flow particles for the new paths
-            rebuildProfilePanel();       // refresh the profile chart if it's open
-            updateDensityReadout();      // refresh the dev density readout (segX/segZ just recomputed)
         }
 

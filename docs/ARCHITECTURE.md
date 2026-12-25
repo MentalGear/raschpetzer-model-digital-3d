@@ -28,7 +28,7 @@ index.html ── vendor/three.min.js
 | `geodata.js` | The LiDAR terrain grid (`GEO_BBOX`), sampling, scene ↔ lon/lat/masl conversions, `floorMaslAtLon` (the gallery floor). |
 | `theme-board.js` | Light/dark theme, the standard strata columns and the info-board ("board look") geometry helpers. |
 | `init.js` | `init()`: renderer, camera, controls, lights, first model build. |
-| `model.js` | `buildParametricModel()`: terrain, contours, shafts, gallery, labels, villa, geology; `requestRebuild` coalesces rebuilds to one per frame. |
+| `model.js` | `buildParametricModel()`: clears the old model, then calls the builders in order (`buildTerrainSurface`, `buildContourLines`, `buildSkirtWalls`, `buildQanat` → `qanatMaterials` / `buildShafts` / `buildGallery` / `buildGalleryExtras` / `setInitialModelView`, `buildRegionLabels`, `buildContextApron`, `buildHiresInset`, `buildVilla`), then paths, POIs, geology, scale bar; `requestRebuild` coalesces rebuilds to one per frame. |
 | `context.js` | The surrounding town apron, context buildings (and the HQ set), edge fades. |
 | `geology.js` | The geological cross-section on the cut plane and the groundwater band. |
 | `poi.js` | Points of interest: floating markers, icons, photos, walking routes, declutter. |
