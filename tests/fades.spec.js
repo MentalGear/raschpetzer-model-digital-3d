@@ -8,8 +8,8 @@ import { openApp, waitSim, toggle, waitFadesDone, expectNoErrors } from './harne
 async function hookRender(page) {
   await page.evaluate(() => {
     window.__rec = null; window.__recT = -1;
-    const r0 = renderer.render.bind(renderer);
-    renderer.render = (s, c) => {
+    const r0 = __app.renderer.render.bind(__app.renderer);
+    __app.renderer.render = (s, c) => {
       if (window.__rec && window.__recT !== window.__simT) {   // once per frame (the split view renders twice)
         window.__recT = window.__simT;
         window.__rec.push(window.__probe(s));
@@ -33,13 +33,13 @@ function maxStep(a) {
 }
 
 const LAYER_PROBE = `
-  const f = layerFades[0];
-  return f ? { n: layerFades.length, dir: f.dir, t: f.t } : { n: 0 };`;
+  const f = __app.layerFades[0];
+  return f ? { n: __app.layerFades.length, dir: f.dir, t: f.t } : { n: 0 };`;
 
 test('a layer toggle cross-fades over ~450 ms and leaves no fade behind', async ({ page }) => {
   const { errors } = await openApp(page);
   await hookRender(page);
-  expect(await page.evaluate(() => LAYER_FADE_MS)).toBe(450);
+  expect(await page.evaluate(() => __app.LAYER_FADE_MS)).toBe(450);
   for (const id of ['param-contour-lines', 'param-pois', 'param-villa', 'param-geology']) {
     for (const pass of ['off', 'on']) {
       const tr = await record(page, LAYER_PROBE, () => toggle(page, id), 1200);
@@ -51,7 +51,7 @@ test('a layer toggle cross-fades over ~450 ms and leaves no fade behind', async 
       for (let i = 1; i < active.length; i++) expect(active[i].t, label).toBeGreaterThanOrEqual(active[i - 1].t);
       expect(tr[tr.length - 1].n, label).toBe(0);
       // the fade gives every material its own transparency flag back
-      expect(await page.evaluate(() => { let n = 0; scene.traverse(o => { const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach(q => { if (q.userData._fadeTr != null) n++; }); }); return n; }), label).toBe(0);
+      expect(await page.evaluate(() => { let n = 0; __app.scene.traverse(o => { const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach(q => { if (q.userData._fadeTr != null) n++; }); }); return n; }), label).toBe(0);
     }
   }
   expectNoErrors(errors);
@@ -60,15 +60,15 @@ test('a layer toggle cross-fades over ~450 ms and leaves no fade behind', async 
 test('the x-ray switch dips the qanat out and back without a jump', async ({ page }) => {
   const { errors } = await openApp(page);
   await hookRender(page);
-  expect(await page.evaluate(() => qanatFade.k)).toBe(1);
-  const tr = await record(page, 'return qanatFade.k;', () => toggle(page, 'param-underground'), 3000);
+  expect(await page.evaluate(() => __app.qanatFade.k)).toBe(1);
+  const tr = await record(page, 'return __app.qanatFade.k;', () => toggle(page, 'param-underground'), 3000);
   expect(Math.min(...tr)).toBeLessThanOrEqual(0.001);
   expect(tr[tr.length - 1]).toBe(1);
   expect(maxStep(tr)).toBeLessThan(0.2);
-  expect(await page.evaluate(() => params.xrayUnderground)).toBe(false);
+  expect(await page.evaluate(() => __app.params.xrayUnderground)).toBe(false);
   await toggle(page, 'param-underground');
   await waitSim(page, 3000);
-  expect(await page.evaluate(() => [qanatFade.k, params.xrayUnderground])).toEqual([1, true]);
+  expect(await page.evaluate(() => [__app.qanatFade.k, __app.params.xrayUnderground])).toEqual([1, true]);
   expectNoErrors(errors);
 });
 
@@ -104,9 +104,9 @@ test('the board look fades in and out with the qanat and the presets', async ({ 
 test('the tour opens and closes its cut at the P5 stop without a pop', async ({ page }) => {
   const { errors } = await openApp(page, { tour: true });
   await hookRender(page);
-  const j = await page.evaluate(() => attract.dotMap.findIndex(m => /P5/.test(m.label)));
+  const j = await page.evaluate(() => __app.attract.dotMap.findIndex(m => /P5/.test(m.label)));
   expect(j).toBeGreaterThanOrEqual(0);
-  await page.evaluate(j => attractGotoDot(j), j);
+  await page.evaluate(j => __app.attractGotoDot(j), j);
   await waitSim(page, 200);
   const tr = await record(page, INK_PROBE, async () => {}, 9000);
   const max = Math.max(...tr);

@@ -9,9 +9,10 @@
 //   drawing, so late textures still appear) for a screenshot that is the same on every run.
 // - Page errors and console errors are collected; expectNoErrors() fails a test on any.
 //
-// The specs read the app's script-scope globals (params, attract, layerFades, …) through
-// page.evaluate. Those exist because the app is a classic script; app() is the one place to
-// change if they move behind a hook.
+// The specs reach the app's state and functions (params, attract, layerFades, …) only through
+// window.__app (src/app-hook.js), never as page globals. Until the app has set it up, and for a
+// reference commit older than the hook (the visual baselines), __app falls back to looking each
+// name up in the page's global scope, which a classic-script app of that age exposes.
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +22,14 @@ export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const APP_ROOT = process.env.APP_ROOT ? path.resolve(process.env.APP_ROOT) : REPO;
 const ORIGIN = 'http://app.local';
 const READY_MS = 240_000;
+
+function appHook() {
+  // window.__app as the app sets it; before that (or in a commit without the hook), a stand-in that
+  // reads the page's globals by name and gives undefined for a name not (yet) declared
+  let real = null;
+  const fallback = new Proxy({}, { get: (_, k) => { if (typeof k !== 'string') return undefined; try { return (0, eval)(k); } catch { return undefined; } } });
+  Object.defineProperty(window, '__app', { configurable: true, get: () => real || fallback, set: v => { real = v; } });
+}
 
 function simClock() {
   let T = 1000;
@@ -86,6 +95,7 @@ export async function openApp(page, opts = {}) {
   const done = () => { net.inflight = Math.max(0, net.inflight - 1); net.last = Date.now(); };
   page.on('requestfinished', done); page.on('requestfailed', done);
   await serveApp(page);
+  await page.addInitScript(appHook);
   await page.addInitScript(simClock);
   const ui = Object.assign({}, opts.tour ? {} : { attractMode: false }, opts.ui || {});
   const q = new URLSearchParams();
@@ -94,11 +104,11 @@ export async function openApp(page, opts = {}) {
   const qs = q.toString() + (opts.query ? '&' + opts.query : '');
   await page.goto(ORIGIN + '/index.html' + (qs ? '?' + qs : ''));
   if (opts.tour) {
-    await page.waitForFunction(() => typeof attract !== 'undefined' && attract.on && attract.shots.length
+    await page.waitForFunction(() => __app.attract && __app.attract.on && __app.attract.shots.length
       && !document.getElementById('loading'), null, { timeout: READY_MS });
   } else {
-    await page.waitForFunction(() => typeof geodata !== 'undefined' && geodata.ready && typeof modelGroup !== 'undefined'
-      && modelGroup && modelGroup.children.length > 5 && !document.getElementById('loading'), null, { timeout: READY_MS });
+    await page.waitForFunction(() => __app.geodata && __app.geodata.ready
+      && __app.modelGroup && __app.modelGroup.children.length > 5 && !document.getElementById('loading'), null, { timeout: READY_MS });
   }
   return { errors };
 }
@@ -159,13 +169,13 @@ export function setValue(page, id, value) {
 
 /** Leave the title-screen tour for the explore view, and keep it from starting again. */
 export async function leaveTour(page) {
-  await page.evaluate(() => { if (attract.on) stopAttract(); params.attractMode = false; });
+  await page.evaluate(() => { if (__app.attract.on) __app.stopAttract(); __app.params.attractMode = false; });
   await waitSim(page, 2500);
 }
 
 /** Wait until every map-layer fade has finished and the qanat fade has settled. */
 export async function waitFadesDone(page) {
-  await page.waitForFunction(() => layerFades.length === 0 && (qanatFade.k === 0 || qanatFade.k === 1), null, { timeout: 120_000, polling: 100 });
+  await page.waitForFunction(() => __app.layerFades.length === 0 && (__app.qanatFade.k === 0 || __app.qanatFade.k === 1), null, { timeout: 120_000, polling: 100 });
 }
 
 export function expectNoErrors(errors) {
