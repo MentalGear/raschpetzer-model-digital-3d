@@ -135,7 +135,7 @@ const DETAIL_GLSL = /* glsl */`
     float det=dot(sx,r1)*fd; vec3 g=sign(det)*(dH.x*r1+dH.y*r2); return normalize(abs(det)*n-g); }
 `;
 const KIND = { wood_oak: 1, wood_oak_x: 1, wood_weathered: 1, base_walnut: 1, thatch: 1, bark: 2, birch_bark: 2,
-  spoil_sandstone: 3, sandstone_chunk: 3, section_paint: 4, rock_hewn: 7, ground_flock: 8, wicker: 9, rope_hemp: 9 };
+  spoil_sandstone: 3, sandstone_chunk: 3, section_paint: 4, rock_hewn: 7, ground_flock: 8, wicker: 9, rope_hemp: 9, floor_marl: 10 };
 const BUMP = { 1: 1.2, 2: 2.5, 3: 3.0, 4: 2.4, 5: 3.0, 6: 1.6, 7: 2.5, 8: 1.0, 9: 1.5 };
 
 function paintify(mat, opts = {}) {
@@ -148,9 +148,12 @@ function paintify(mat, opts = {}) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (opts.flock ? 'vWear = wear;' : 'vWear = 0.0;'))
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n{ vec4 wp = vec4(transformed,1.0);\n#ifdef USE_INSTANCING\n wp = instanceMatrix * wp;\n#endif\n vW = (modelMatrix * wp).xyz; }\nvGrain = grain;');
     if (opts.mask) sh.uniforms.tFaceMask = { value: FACE.tex };
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;\nvarying float vWear;\nuniform sampler2D tFaceMask;\nfloat holeGlow = 0.0;\n' + NOISE_GLSL + ZD_GLSL + SECTION_GLSL + DETAIL_GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;\nvarying float vWear;\nuniform sampler2D tFaceMask;\nfloat holeGlow = 0.0;\nfloat wetK = 0.0;\n' + NOISE_GLSL + ZD_GLSL + SECTION_GLSL + DETAIL_GLSL)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${kind === 7 ? 'totalEmissiveRadiance += vec3(1.0, 0.55, 0.22) * 0.6 * holeGlow;   // r6: lamp light from the P5 side spills through the hole' : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        ${kind === 7 ? 'roughnessFactor = mix(roughnessFactor, 0.3, wetK);' : ''}
+        ${kind === 10 ? '#ifdef USE_COLOR\n roughnessFactor = mix(0.22, 0.88, smoothstep(0.06, 0.17, dot(vColor.rgb, vec3(0.3, 0.59, 0.11))));\n#endif' : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec2 dd = detail(${kind}, vW); float fp = length(fwidth(vW)); float hb = dd.x * ${(BUMP[kind] || 0).toFixed(2)} * 0.05 * (1.0 - smoothstep(0.006, 0.03, fp));
           ${kind === 7 ? `{ float fx = vW.x - (${G_EAST.toFixed(3)} + 0.249*(vW.y - (${(Z_FLOOR + ctx.G.heightM / 2).toFixed(3)}))); float fr = smoothstep(-0.16, -0.04, fx) * step(vW.y, ${(Z_FLOOR + ctx.G.heightM + 0.3).toFixed(2)}) * step(${(Z_FLOOR - 0.1).toFixed(2)}, vW.y);
@@ -158,6 +161,8 @@ function paintify(mat, opts = {}) {
             hb += fr * pk * 0.09 * (1.0 - smoothstep(0.006, 0.03, fp));
             float gw = step(${(Z_FLOOR - 0.1).toFixed(2)}, vW.y) * step(vW.y, ${(Z_FLOOR + ctx.G.heightM + 0.4).toFixed(2)}) * (1.0 - fr);
             hb += gw * 0.06 * smoothstep(0.05, 0.5, vor(vec3(vW.x*7.0 - vW.y*3.5, vW.y*11.0, -vW.z*7.0))) * (1.0 - smoothstep(0.006, 0.03, fp)); }` : ''}
+          ${kind === 10 ? `{ float sc = vor(vec3(vW.x*5.5 - vW.z*3.0, -vW.z*9.0 + vW.x*1.5, vW.y*2.0));   // pick scars in the marl floor, trodden lumps
+            hb += (0.07 * smoothstep(0.08, 0.55, sc) + 0.03 * fbm(vW*38.0)) * (1.0 - smoothstep(0.006, 0.03, fp)); }` : ''}
           normal = perturbN(-vViewPosition, normal, vec2(dFdx(hb), dFdy(hb)) * 20.0, faceDirection); }
         ${kind === 5 ? `{ float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
           if (vnoise(vW * 22.0) < rim * 0.85 - 0.1) discard;                          // foam fringe
@@ -208,6 +213,11 @@ function paintify(mat, opts = {}) {
             if (sz > 0.0 && sz < 0.55) diffuseColor.rgb *= 1.0 - 0.75*exp(-pow(sx/(0.06+0.16*sz), 2.0))*(1.0 - sz/0.55)*smoothstep(-0.3, -0.5, vW.z); }
           { float hy = (-vW.z - ${ctx.G.hole.y.toFixed(2)}) / ${ctx.G.hole.ry.toFixed(2)}, hz = (vW.y - (${(Z_FLOOR + ctx.G.hole.z).toFixed(3)})) / ${ctx.G.hole.rz.toFixed(2)};
             if (${ctx.hasBreakthrough ? 'true' : 'false'} && vW.x > ${(ctx.G.septum[0] - 0.06).toFixed(2)} && vW.x < ${(ctx.G.septum[1] + 0.06).toFixed(2)} && hy*hy + hz*hz < 1.5) { diffuseColor.rgb *= 0.45; holeGlow = smoothstep(${ctx.G.septum[0].toFixed(2)}, ${(ctx.G.septum[1] + 0.05).toFixed(2)}, vW.x); } }
+          { float zr = vW.y - (${Z_FLOOR.toFixed(3)}), zs = vW.y - (${Z_IF.toFixed(3)});   // seepage (B p.28): wet fissure line on both walls, runs down to the floor
+            float sl = 0.08 + 0.42 * vnoise(vec3(vW.x*9.0, 2.0, vW.z*9.0));   // each wet streak runs a different way down
+            float st = smoothstep(0.5, 0.78, vnoise(vec3(vW.x*13.0, vW.y*0.9, vW.z*13.0))) * (1.0 - smoothstep(-0.02, 0.06, zs)) * smoothstep(-sl - 0.06, -sl + 0.04, zs);
+            wetK = step(-0.05, zr) * clamp(max(st * 0.85, max(0.85*exp(-zs*zs/0.0016) * smoothstep(0.35, 0.6, vnoise(vec3(vW.x*4.0, 1.0, vW.z*4.0))), 0.8*(1.0 - smoothstep(0.02, 0.14, zr)))), 0.0, 1.0);
+            diffuseColor.rgb *= mix(1.0, 0.52, wetK); }
           diffuseColor.rgb *= mix(0.05, 1.0, smoothstep(${(ctx.X0 + 0.3).toFixed(2)}, ${(ctx.X0 + ctx.G.westFadeM).toFixed(2)}, vW.x));   // P4 tunnel fades into the dark
         }` : ''}
         ${opts.section ? 'diffuseColor.rgb *= detail(4, vW).y;' : `diffuseColor.rgb *= 0.9 + 0.2*fbm(vW*${opts.scale || '3.0'});`}`);
@@ -225,9 +235,42 @@ const glbURL = Q.get('glb') || './p5_kit.glb';
 const ENG = new THREE.Group(); ENG.rotation.x = -Math.PI / 2;
 const T0 = performance.now();
 const terrainMesh = DB.buildTerrain(ctx), heapMesh = DB.buildHeap(ctx), shaftMesh = DB.buildShaft(ctx), galMeshes = DB.buildGalleries(ctx);
+const FLOOR = DB.buildFloor(ctx), STOCK = DB.buildStockpile(ctx) || [];   // construction-time floor: wet marl skin + seepage water; channel stones
 const FACES = DB.buildFaces(ctx), FIT = DB.buildShaftFittings(ctx, KIT), TXT = DB.buildBaseAndText(ctx);
 const FACE = DB.faceMask(ctx);
-[terrainMesh, heapMesh, shaftMesh, ...galMeshes, ...FACES.sides, ...FIT.meshes, ...TXT.merged, DB.buildBackstop(ctx)].forEach((m) => ENG.add(m));
+[terrainMesh, heapMesh, shaftMesh, ...galMeshes, ...(FLOOR ? [FLOOR.skin] : []), ...STOCK, ...FACES.sides, ...FIT.meshes, ...TXT.merged, DB.buildBackstop(ctx)].forEach((m) => ENG.add(m));
+const WATER_T = { value: 0 };
+if (FLOOR) { FLOOR.water.material = waterMaterial(); FLOOR.water.receiveShadow = true; FLOOR.water.renderOrder = 2;
+  const wg = new THREE.Group(); wg.rotation.x = -Math.PI / 2; wg.add(FLOOR.water); scene.add(wg); }
+// seepage water as miniature resin: dark, glossy (clear coat), slightly see-through, with ripples that stream west and
+// chevrons pointing downstream (uv.x = metres downstream, uv.y = across the runnel); pools only shimmer
+function waterMaterial() {
+  const m = new THREE.MeshPhysicalMaterial({ color: 0x45473a, roughness: 0.05, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.02,
+    transparent: true, opacity: 0.72, envMapIntensity: 14.0, depthWrite: true });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = WATER_T;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float flow;\nvarying float vFlow;\nvarying vec2 vFu;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlow = flow; vFu = uv;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying float vFlow;\nvarying vec2 vFu;\nfloat wSheen = 0.0;\n' + NOISE_GLSL +
+      `vec3 perturbW(vec3 sp, vec3 n, vec2 dH, float fd){ vec3 sx=normalize(dFdx(sp)), sy=normalize(dFdy(sp)); vec3 r1=cross(sy,n), r2=cross(n,sx);
+        float det=dot(sx,r1)*fd; vec3 g=sign(det)*(dH.x*r1+dH.y*r2); return normalize(abs(det)*n-g); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { float u = vFu.x, v = vFu.y, t = uTime;
+          float streak = vnoise(vec3((u - t*0.35)*5.0, v*9.0, 1.3)) + 0.5*vnoise(vec3((u - t*0.5)*11.0, v*21.0, 4.1));
+          float run = smoothstep(0.5, 0.9, vFlow);
+          float chev = sin((u + abs(v)*0.07)*(70.0 + 25.0*vnoise(vec3(u*2.0, 0.0, 3.0))) - t*7.0) * smoothstep(1.0, 0.25, abs(v)) * 0.5 * smoothstep(0.35, 0.75, vnoise(vec3(u*3.0 - t, v*2.0, 8.0))) * run;   // broken V ripples pointing downstream
+          float still = vnoise(vec3(vFu*14.0, t*0.2)) * 0.6;
+          float h = mix(still, streak*0.6 + chev*0.35, clamp(vFlow, 0.0, 1.0)) * 0.006;
+          normal = perturbW(-vViewPosition, normal, vec2(dFdx(h), dFdy(h)) * 60.0, faceDirection);
+          diffuseColor.rgb *= 0.9 + 0.25*vnoise(vec3(vFu*6.0, 2.0));
+          diffuseColor.rgb += vec3(0.10, 0.10, 0.085) * smoothstep(0.95, 1.3, streak) * clamp(vFlow, 0.0, 1.0) * smoothstep(1.0, 0.4, abs(v));   // pale drift lines along the flow
+          wSheen = (0.25 + 0.75 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0)) * mix(0.35 + 0.9 * smoothstep(0.55, 0.85, vnoise(vec3(vFu*9.0, 6.0))), 0.7 + 0.6 * smoothstep(0.6, 1.2, streak), run)   // pools: darker, mottled reflections
+                 + 1.2 * smoothstep(0.8, 0.95, vnoise(vec3((u - t*0.6)*26.0, v*7.0, 5.0))) * run * smoothstep(1.0, 0.3, abs(v)); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3(0.30, 0.29, 0.26) * wSheen;   // resin sheen: the lit tunnel mirrored in the wet surface (stays readable without a light above it)`);
+  };
+  return m;
+}
 const TXTG = new THREE.Group(); TXTG.rotation.x = -Math.PI / 2; TXTG.add(TXT.group); scene.add(TXTG);
 { const fm = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.521, 0.716, 0.888), roughness: 0.55 });
   paintify(fm, { section: true, kind: 4, mask: true }); FACES.front.material = fm; FACES.front.castShadow = FACES.front.receiveShadow = true;
@@ -264,6 +307,7 @@ new GLTFLoader().load(glbURL, (gltf) => {
   const root = gltf.scene;
   // kit anchors: re-seat floor / hoist pieces on this shaft's gallery floor and hoist depth
   if (!ctx.hasBreakthrough) root.children.filter((n) => n.userData.story === 'breakthrough').forEach((n) => root.remove(n));   // r5: no P4-team scene without story data
+  if (FLOOR) root.children.filter((n) => n.name === 'trickle' || n.name === 'puddle').forEach((n) => root.remove(n));   // the engine's floor water replaces the kit's (it sat under the mud)
   const dFloor = Z_FLOOR - KIT.Z_FLOOR, dHoist = ctx.hoistZ - KIT.hoist_z;
   root.children.forEach((n) => { if (n.userData.anchor === 'floor') n.position.y += dFloor; else if (n.userData.anchor === 'hoist') n.position.y += dHoist; });
   root.updateMatrixWorld(true);
@@ -419,6 +463,12 @@ function addScatter(model) {
   const nGravel = scatter(heap, 3500, 0.02, 0.14, top, angGeo, angMat, SAND, 1.0, 0.35, 3.2, heapCol)
     + scatter(heap, 5000, 0.01, 0.03, top, angGeo, angMat, SAND, 1.0, 0.3, 1.5, heapCol);
   const nFloor = scatter(ground, 6000, 0.015, 0.05, (p, n) => top(p, n) && R() < wearAt(p.x, -p.z), chipGeo, chipMat, CH);
+  // gallery floor: marl rubble and pick chips, denser at the wall feet and the working faces, never in the water
+  const RUB = [0x6f6b5e, 0x84806f, 0x5a584e, 0x9a9584, 0x7a6a4c].map((c) => new THREE.Color(c).multiplyScalar(0.55));
+  const nRubble = byName.floor_marl ? scatter(byName.floor_marl, LOW ? 1200 : 3200, 0.01, 0.05, (p, n) => { if (n.y < 0.5) return false;
+    const x = p.x, y = -p.z; if (DB.waterAt(ctx, x, y) !== null) return false;
+    const near = Math.max(Math.min(1, Math.max(0, (y - 0.38) / 0.25)), Math.exp(-((x - G_EAST + 0.4) ** 2) / 0.3), ctx.hasBreakthrough ? Math.exp(-((x - ctx.G.septum[0] + 0.25) ** 2) / 0.2) : 0);
+    return R() < 0.15 + 0.85 * near; }, chipGeo, chipMat, RUB, 1.0, 0.35, 2.2) : 0;
   // static-grass tuft: 7 thin tapered blades
   const blades = []; const rb = rnd(11);
   for (let i = 0; i < 7; i++) { const b = new THREE.ConeGeometry(0.06, 1, 3, 1, true); b.translate(0, 0.5, 0);
@@ -441,7 +491,7 @@ function addScatter(model) {
     const cols = [0.8, 0.9, 1.0, 1.1].map((k) => base.clone().multiplyScalar(k));
     nCrumb += scatter(m, 6500, 0.08, 0.16, () => true, angGeo, crumbMat, cols, 1.0, 0.35, 1.5) || 0;
   }
-  window.__scatter = { nGravel, nFloor, nTuft, nToe, nScrub, nCrumb };
+  window.__scatter = { nGravel, nFloor, nRubble, nTuft, nToe, nScrub, nCrumb };
 }
 
 // ---------------- post: AO + DOF + grade + grain ----------------
@@ -533,6 +583,7 @@ const VIEWS = {
   hero:  { pos: B(28, -34, 22), tgt: B(0, 4, -6.6), foc: B(1.0, 0, -5.0), lens: 41, ap: 7, max: 14 },   // r6: focus on the middle of the cut face (all face labels sharp)   // r4: 1 m lower aim + 41 mm: tree tops in frame   // wider than round 1 so the plaques fit
   cut:   { pos: B(3, -33, -4), tgt: B(0.4, 2, -6.2), foc: B(0.6, 0, -6), lens: 45, ap: 4, max: 8 },
   close: { pos: B(4.2, -5.6, 5.2), tgt: B(-0.4, 1.4, 0.9), foc: B(-0.6, 0.3, 1.0), lens: 60, ap: 58, max: 60, ev: 0.2 },   // r5: +0.2 EV
+  floor: { pos: B(2.9, -2.3, Z_FLOOR + 1.75), tgt: B(0.7, 0.38, Z_FLOOR + 0.05), foc: B(1.2, 0.4, Z_FLOOR + 0.05), lens: 32, ap: 22, max: 30, ev: 0.35 },   // low close-up of the gallery floor (seepage, channel stones)
 };
 let focusPoint = new THREE.Vector3(), cutOnly = [], smallOnly = [];
 function setLens(mm) { camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan((18 / camera.aspect) / mm)); camera.updateProjectionMatrix(); }
@@ -566,6 +617,7 @@ function renderFrame() {
   if (mini) { quad.material = dofMat; renderer.setRenderTarget(rtHalf); renderer.render(postScene, postCam); }
   post.uniforms.tBlur.value = rtHalf.texture; post.uniforms.halfTexel.value.set(1 / rtHalf.width, 1 / rtHalf.height);
   post.uniforms.seed.value = (post.uniforms.seed.value + 17.0) % 1000.0;
+  if (!Q.has('headless')) WATER_T.value = performance.now() / 1000;   // the water streams west (stills: t = 0)
   quad.material = post; renderer.setRenderTarget(null); renderer.render(postScene, postCam);
 }
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; renderer.setSize(innerWidth, innerHeight); makeRT(); });

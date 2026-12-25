@@ -24,6 +24,8 @@ Cycles renders are retired.
 | `gallery` | height, widths, east working face, septum, hole, west tunnel width/blocks/fade, P4 distance |
 | `shaft` | default diameter, ring spacing (assumption), breakouts per shaft |
 | `platforms` | the per-shaft evidence table from PLATFORMS.md, plus the label |
+| `floor` | the construction-time gallery floor: seepage runnels (paths, widths, depths), the sump at the shaft foot, puddles, the floor label. The engine builds a wet-marl floor skin and the resin water from it (`buildFloor`). |
+| `channel` | the water channel's dimensions (copied from `data/gallery.json`, checked by the validator), `builtAtThisMoment: false`, and the stockpile of channel stones on the surface (`buildStockpile`) |
 
 **`data/shafts.json`** is the app's own file, read at `../data/shafts.json` (one source, no copy). It supplies depth, diameter, surface elevation, roles (main/auxiliary) and modelPos for the strip map.
 

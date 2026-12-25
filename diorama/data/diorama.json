@@ -314,7 +314,7 @@
   },
   "genericNoData": "Each team tunnelled toward the next shaft."
  },
- "_alignedWith": "main app data/geology.json @ e3447b8 (PR #106): li2Base.masl, uncertaintyM 3, li1.marlBedsMasl, cover.thicknessAtShaftM (+ thicknessRangeM[0] as plateauDefaultM), groundwater.drainedLevel / seepageLevel / seepageLevelAboveFloorM. Copied values, not a live link (SSOT backlog); scripts/validate.mjs fails when they differ from data/geology.json.",
+ "_alignedWith": "main app data/geology.json @ e3447b8 (PR #106): li2Base.masl, uncertaintyM 3, li1.marlBedsMasl, cover.thicknessAtShaftM (+ thicknessRangeM[0] as plateauDefaultM), groundwater.drainedLevel / seepageLevel / seepageLevelAboveFloorM. Also data/gallery.json gallery.channelHeightCm, channelWidthRangeCm, waterFlowHeightRangeCm, coverSlabThicknessRangeCm, ballastMaxThicknessCm (channel block). Copied values, not a live link (SSOT backlog); scripts/validate.mjs fails when they differ from data/geology.json or data/gallery.json.",
  "coverAtShaftM": {
   "_doc": "Weathered cover / soft ground thickness below the surface, m, per shaft (main app geology.json strata.cover).",
   "byShaft": {
@@ -347,5 +347,188 @@
   "westX": -8.55,
   "eastX": 5.7,
   "y": 0.55
+ },
+ "floor": {
+  "_doc": "Gallery floor at the moment shown (the P4 team breaking through, AD 131-140): wet trodden marl, seepage water running west in a shallow trodden runnel, a sump at the shaft foot, a few puddles. Positions are metres in the engine frame (x east, y into the block from the cut plane), relative to the shaft centre. Heights are metres above the gallery floor. Science ruling: diorama/docs/SCIENCE_FACTS.md section 9.",
+  "_prov": {
+   "flow": "B p.26: the teams drove EAST from each shaft so that 'water was drained away by gravity from the tunnelling face' -> water ran west along the floor while digging",
+   "influx": "B p.28-29: influx mostly from fissures on both sides of the gallery above the sandstone/marl interface, plus drips from the shafts and the crown",
+   "runnel": "[SILENT] no cut drainage gutter is reported; a shallow trodden runnel is the minimal assumption (reconstruction)",
+   "sump": "[DER] the shaft foot is the low end of the P5 heading until the septum to the P4 tunnel is opened at floor level; today a small pool of drip water lies at the bottom of P5 (B p.31)",
+   "depth": "[SILENT] for construction time; 1-2 cm, well below the 5-7 cm flow height of the finished channel, which collects the water of the whole gallery (B p.28)"
+  },
+  "flowDir": "west",
+  "runs": [
+   {
+    "name": "east heading",
+    "path": [
+     [
+      3.72,
+      0.44
+     ],
+     [
+      3.1,
+      0.4
+     ],
+     [
+      2.3,
+      0.38
+     ],
+     [
+      1.5,
+      0.36
+     ],
+     [
+      0.95,
+      0.38
+     ],
+     [
+      0.5,
+      0.4
+     ]
+    ],
+    "halfWidthM": [
+     0.055,
+     0.08
+    ],
+    "bottomM": [
+     0.034,
+     0.016
+    ],
+    "waterDepthM": 0.013,
+    "into": "sump"
+   },
+   {
+    "name": "P4 tunnel",
+    "path": [
+     [
+      -1.18,
+      0.4
+     ],
+     [
+      -2.2,
+      0.36
+     ],
+     [
+      -3.6,
+      0.38
+     ],
+     [
+      -5.2,
+      0.35
+     ],
+     [
+      -7.0,
+      0.39
+     ],
+     [
+      -8.7,
+      0.37
+     ]
+    ],
+    "halfWidthM": [
+     0.055,
+     0.085
+    ],
+    "bottomM": [
+     0.032,
+     0.012
+    ],
+    "waterDepthM": 0.013
+   }
+  ],
+  "sump": {
+   "x": 0.3,
+   "y": 0.42,
+   "rM": 0.3,
+   "bottomM": 0.003,
+   "waterLevelM": 0.033,
+   "onlyWithBreakthrough": true
+  },
+  "puddles": [
+   [
+    3.35,
+    0.22,
+    0.13
+   ],
+   [
+    2.05,
+    0.3,
+    0.11
+   ],
+   [
+    -2.6,
+    0.24,
+    0.12
+   ],
+   [
+    -4.9,
+    0.3,
+    0.14
+   ]
+  ],
+  "puddleBottomM": 0.004,
+  "puddleLevelM": 0.021,
+  "label": "← seep water drains away from the diggers"
+ },
+ "channel": {
+  "_doc": "The dry-masonry water channel (B p.28, fig.5-24). NOT built yet at this moment: it was laid inside the finished gallery, and at P5 it follows the right-angle connection round the shaft foot, which only exists once the P4 tunnel has arrived (B p.18, p.26). The diorama therefore shows no channel in the gallery, only sandstone set aside for it on the surface (reconstruction). Dimension values are copied from data/gallery.json; scripts/validate.mjs fails when they differ.",
+  "builtAtThisMoment": false,
+  "channelHeightCm": 45,
+  "channelWidthRangeCm": [
+   12,
+   15
+  ],
+  "waterFlowHeightRangeCm": [
+   5,
+   7
+  ],
+  "coverSlabThicknessRangeCm": [
+   6,
+   20
+  ],
+  "ballastMaxThicknessCm": 60,
+  "coverSlabLengthRangeCm": [
+   25,
+   50
+  ],
+  "sideWallCourses": [
+   2,
+   3
+  ],
+  "_prov": {
+   "dimensions": "brochure2018 p.28; fig.5-24 (via data/gallery.json); slab length 25-50 cm and 2-3 courses from p.28 directly",
+   "timing": "[DER] B p.28 'occasional spaces between gallery walls and the outside of the channel are also filled with ballast' (built inside a dug gallery); B p.18 and p.26 the channel 'leads laterally around the base of the shaft' / 'passes P5 tangentially' after the off-line P4 heading was joined to P5 at a right angle; B p.26-27 one constant 0.1 % fall for gallery and channel, with the floor bevel near P6 cut after the breakthrough from P5. Whether the channel was laid stretch by stretch or after the whole gallery was connected is [SILENT].",
+   "stones": "[DER] partly worked sandstone (p.28); the gallery at P5 is in limestone and marl (p.23), the nearest sandstone is the shaft's own upper 20 m (p.14). Where the stones came from is [SILENT]: the stockpile is a reconstruction."
+  },
+  "stockpile": {
+   "x": -7.45,
+   "y": 2.45,
+   "blocks": 7,
+   "slabs": 4,
+   "blockLenM": [
+    0.26,
+    0.4
+   ],
+   "courseHeightM": [
+    0.15,
+    0.22
+   ],
+   "wallThickM": [
+    0.16,
+    0.22
+   ],
+   "slabWidthM": [
+    0.4,
+    0.5
+   ],
+   "status": "reconstruction",
+   "sign": "stones for the water channel (laid later)",
+   "signOffsetM": [
+    -0.95,
+    -0.35
+   ]
+  },
+  "source": "brochure2018 p.18, p.26-28, fig.5-24; data/gallery.json"
  }
 }

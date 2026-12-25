@@ -317,6 +317,14 @@ if (g) {
       if (gv === undefined) errs.push(`diorama.json ${dk}: data/geology.json has no ${gk} to compare with`);
       else if (!same(dv, gv)) errs.push(`diorama.json ${dk} = ${JSON.stringify(dv)} differs from data/geology.json ${gk} = ${JSON.stringify(gv)} (update the copy and its "_alignedWith")`);
     }
+    // the water-channel dimensions (diorama.json channel) are copies of data/gallery.json gallery
+    if (dio.channel) {
+      const gal = data.gallery?.gallery || {};
+      for (const k of ['channelHeightCm', 'channelWidthRangeCm', 'waterFlowHeightRangeCm', 'coverSlabThicknessRangeCm', 'ballastMaxThicknessCm']) {
+        if (gal[k] === undefined) errs.push(`diorama.json channel.${k}: data/gallery.json has no gallery.${k} to compare with`);
+        else if (!same(dio.channel[k], gal[k])) errs.push(`diorama.json channel.${k} = ${JSON.stringify(dio.channel[k])} differs from data/gallery.json gallery.${k} = ${JSON.stringify(gal[k])} (update the copy and its "_alignedWith")`);
+      }
+    }
     if (dio.refShaft && !shaftIds.has(dio.refShaft)) errs.push(`diorama.json refShaft → unknown shaft "${dio.refShaft}"`);
   }
 }
