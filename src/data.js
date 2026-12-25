@@ -5,6 +5,15 @@
         // --- Single Source of Truth (data.bundle.js -> window.SSOT) ---
         const SSOT = window.SSOT;
         const MODEL_CONFIG = SSOT['model-config'] || {};
+        // The built-in title tour's shots after the town flight (data/render/tour.json shots).
+        const TOUR_SHOTS = (SSOT.tour && SSOT.tour.shots) || {};
+        // A tour text with {name} slots filled from `vars`; null when one of them has no value.
+        function fillTourText(tpl, vars) {
+            if (tpl == null) return null;
+            let missing = false;
+            const out = String(tpl).replace(/\{(\w+)\}/g, (m, k) => { const v = vars[k]; if (v == null || v === '') missing = true; return v; });
+            return missing ? null : out;
+        }
 
         // Visualization colours (single source: data/render/model-config.json), with safe fallbacks.
         const COL = Object.assign({
@@ -150,6 +159,6 @@
             return { source: p.source || rec.source, loc: p.loc,
                      status: p.status || rec.status || 'documented', note: p.note };
         };
-        export { QANAT, SSOT, MODEL_CONFIG, COL, STRATA, COL_SHAFT_INFERRED, COL_QANAT_INFERRED, BASE_WIDTH, SHAFTS,
+        export { QANAT, SSOT, MODEL_CONFIG, TOUR_SHOTS, fillTourText, COL, STRATA, COL_SHAFT_INFERRED, COL_QANAT_INFERRED, BASE_WIDTH, SHAFTS,
             shaftById, TIMELINE, sliderToYear, yearToSlider, shaftTimeState, timelineEventAt, SHAFT_BASE,
-            QANAT_LAT_S, qanatCenterlineAt, REAL_DEPTH, REAL_FLOOR, AUX_SHAFTS, provOf };
+            QANAT_LAT_S, qanatCenterlineAt, REAL_DEPTH, REAL_FLOOR, AUX_SHAFTS, val, provOf };

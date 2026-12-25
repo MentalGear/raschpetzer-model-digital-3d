@@ -27,7 +27,7 @@ source; documented facts are visually distinguished from inferred/schematic ones
 - **Geology cross-section**: weathered rock / Luxembourg sandstone / marl /
   keuper, with groundwater flowing **East** and the qanat gallery **West**.
 - **Click a shaft → info panel** with values, units, provenance (citation chips)
-  and knowledge‑status badges; **Guided tour** flies P‑7A→P9.
+  and knowledge‑status badges; in developer mode, **Guided tour** flies P‑7A→P9 on the title-screen player.
 - **Points of interest**: floating photo/icon circles with a connector arrow down to
   the ground — car parks and bus stop on the CR 125, the visitor's gallery, the lit
   shafts P5 and P-4, the diverted-water outflow and the Dauvebur spring — clickable for details;
@@ -128,7 +128,7 @@ assets/                    # baked terrain, buildings, map drapes, photos; data.
 data/
   render/                  # ── the app's RENDER CONFIG (presentation choices, stays in this repo) ──
     model-config.json      #   camera, colours, scene scale
-    tour.json              #   the title-screen tour: camera path, walking routes
+    tour.json              #   the title-screen tour: camera path, the shots' framing and texts, walking routes
     hillshade.json, ortho.json   # provenance of the baked map drapes
     poi.json               #   per-POI icon, colour, marker behaviour, photos (merged by id)
     gallery.json           #   boardShafts / boardSediment: the info-board look (illustrative)

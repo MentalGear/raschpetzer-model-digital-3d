@@ -87,6 +87,37 @@ for (const [name, node] of Object.entries(render))
         errs.push(`${at}.${k} → ${W[k]} is not a key of tour.paths.town (0…${townKeys.length - 1})`);
     if (W.fromKey != null && W.toKey != null && W.fromKey >= W.toKey) errs.push(`${at} → fromKey must come before toKey`);
   }
+  // the built-in tour's shots after the town flight (src/attract.js buildAttractShots)
+  {
+    const S = tour.shots;
+    const need = (o, at, ks) => { for (const k of ks) if (!isNum(o[k])) errs.push(`${at}.${k} → must be a number`); };
+    const texts = (o, at, ks) => { for (const k of ks) if (o[k] != null && typeof o[k] !== 'string') errs.push(`${at}.${k} → must be a text`); };
+    const revealOk = (r, at) => {
+      if (!Array.isArray(r) || r.length < 2 || r.some(k => !Array.isArray(k) || k.length !== 2 || !isNum(k[0]) || !isNum(k[1]) || k[1] < 0 || k[1] > 1))
+        errs.push(`${at} → needs [seconds, 0…1] keys`);
+      else if (r.some((k, i) => i && k[0] < r[i - 1][0])) errs.push(`${at} → the keys must be in time order`);
+    };
+    if (!S || typeof S !== 'object') errs.push('tour.shots → missing (the built-in title tour\'s shots)');
+    else {
+      const known = new Set(['_doc', 'town', 'qanat', 'villa', 'pois', 'overview']);
+      for (const k of Object.keys(S)) if (!known.has(k)) errs.push(`tour.shots.${k} → unknown shot (allowed: ${[...known].slice(1).join(', ')})`);
+      const Q = S.qanat || {}, V = S.villa || {}, P = S.pois || {}, O = S.overview || {};
+      texts(S.town || {}, 'tour.shots.town', ['kicker', 'title']);
+      need(Q, 'tour.shots.qanat', ['dist', 'el', 'az', 'spin', 'dur', 'splitTo']); revealOk(Q.reveal, 'tour.shots.qanat.reveal');
+      texts(Q, 'tour.shots.qanat', ['kicker', 'title', 'text', 'exploredText', 'periodText', 'noPeriodText']);
+      need(V, 'tour.shots.villa', ['distM', 'el', 'az', 'azFlipped', 'spin', 'dur', 'towardWater', 'towardWaterMaxM']);
+      texts(V, 'tour.shots.villa', ['kicker', 'title', 'text', 'waterText', 'closingText']);
+      need(P, 'tour.shots.pois', ['dist', 'el', 'spin', 'dur', 'toRight', 'splitTo']); revealOk(P.reveal, 'tour.shots.pois.reveal');
+      if (!Array.isArray(P.az) || !P.az.length || !P.az.every(isNum)) errs.push('tour.shots.pois.az → needs a list of azimuths (degrees)');
+      for (const k of ['order', 'omit']) {
+        if (!Array.isArray(P[k])) { errs.push(`tour.shots.pois.${k} → needs a list of POI ids`); continue; }
+        P[k].forEach(id => { if (!poiIds.has(id)) errs.push(`tour.shots.pois.${k} → unknown POI "${id}"`); });
+      }
+      if (V.before != null && !(P.order || []).includes(V.before)) errs.push(`tour.shots.villa.before → "${V.before}" is not in tour.shots.pois.order`);
+      need(O, 'tour.shots.overview', ['dist', 'el', 'az', 'spin', 'dur', 'townToQanat', 'north']);
+      texts(O, 'tour.shots.overview', ['kicker', 'title', 'text']);
+    }
+  }
   if (tour.defaultTour != null) {
     const T = tour.defaultTour;
     if (!T || typeof T.name !== 'string' || !Array.isArray(T.spots) || !T.spots.length) errs.push('tour.defaultTour → needs a name and a non-empty "spots" list (the format of an exported tour)');

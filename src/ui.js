@@ -11,8 +11,9 @@
         import { resetView, topView, boardView, presetView, applyNavMode, orbitBy, startNavHold, stopNavHold,
             startLiftHold, liftBy, updateZoomClamp } from './camera.js';
         import { setupShaftInteraction } from './inspector.js';
-        import { tour, stopTour, annotateMode, measureMode, setMeasureMode, profileXMode, setProfileXModeTo,
+        import { annotateMode, measureMode, setMeasureMode, profileXMode, setProfileXModeTo,
             toggleProfile } from './tools.js';
+        import { attract, stopAttract } from './attract.js';
         import { onResize } from './main.js';
         function setupUI() {
             function bind(id, key, lblId) {
@@ -267,7 +268,7 @@
                     if (profileXMode === 'schematic-anchored') setProfileXModeTo('schematic');
                     if (measureMode) setMeasureMode(false);   // leave measure mode with dev
                     if (annotateMode) document.getElementById('btn-annotate').click();   // and annotate mode,
-                    if (tour.active) stopTour();                                          // the shaft-by-shaft tour,
+                    if (attract.on && attract.tour && attract.tour.id === 'shafts') stopAttract();   // the shaft-by-shaft tour,
                     const fa = document.getElementById('param-flowanim');                 // the flow animation
                     if (fa.checked) { fa.checked = false; fa.dispatchEvent(new Event('change')); }
                     syncDevUI();

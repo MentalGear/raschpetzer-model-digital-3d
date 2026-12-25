@@ -1,7 +1,7 @@
         import { params, DEFAULT_PARAMS, PARAM_CONTROLS, hydrateControlsHook, tourEd } from './params.js';
-        import { SSOT } from './data.js';
+        import { SSOT, SHAFTS, val } from './data.js';
         import { applyTerrainOpacity, applyXrayMode, rebuildFaded, applyEffectiveSubsurfaceOpacity } from './fades.js';
-        import { geodata, geoToScene, getTerrainHeight, metersToYDepth } from './geodata.js';
+        import { geodata, QSCALE, geoToScene, getTerrainHeight, metersToYDepth } from './geodata.js';
         import { sceneBackgroundColor, sceneZToLat, sceneXToLon } from './theme-board.js';
         import { camera, scene, controls } from './init.js';
         import { poiGroups, metersPerUnitH } from './poi.js';
@@ -467,6 +467,22 @@
             spots.forEach(s => { s.id = tourUid('s'); });
             return { id: 'builtin', name: 'Built-in tour', created: Date.now(), updated: Date.now(), spots: tourMinimize(spots) };
         }
+        // The shaft-by-shaft tour (developer mode, "Guided tour"): one stop per shaft in survey order, each
+        // framed as the old guided tour framed it (a little west of and well south of its head, looking
+        // at it), with the shaft's facts as the caption. Played by the title-screen player (playTourNow).
+        function tourFromShafts() {
+            const list = SHAFTS.filter(s => s.modelPos).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+            const spots = list.map((rec, i) => {
+                const p = rec.geo ? geoToScene(rec.geo.lat, rec.geo.lon) : { x: rec.modelPos.x * QSCALE, z: rec.modelPos.z * QSCALE };
+                const sy = getTerrainHeight(p.x, p.z), depth = val(rec.depthM), floor = val(rec.floorElevM);
+                const text = [rec.notes, depth != null ? `Depth ${depth} m.` : '', floor != null ? `Gallery floor at ${floor} m above sea level.` : '']
+                    .filter(Boolean).join(' ');
+                return { id: tourUid('s'), type: 'stop', kicker: `Shaft ${i + 1}/${list.length}`, title: rec.id, text, photo: null, poiId: '', qr: false,
+                    cam: { pos: sceneToGeoKey(new THREE.Vector3(p.x - 6, sy + 10, p.z + 26)), look: sceneToGeoKey(new THREE.Vector3(p.x, sy - 1, p.z)) },
+                    linger: 5, travel: i ? 2 : 4, ov: {} };
+            });
+            return { id: 'shafts', name: 'Shaft by shaft', spots };
+        }
         // An old camera path (the former path editor / data/render/tour.json paths.town) as a tour.
         function tourFromPath(P, name) {
             const look = siteGeoLook(), n = Math.max(1, (P.keys || []).length - 1);
@@ -508,4 +524,4 @@
             applyScene, tourUid, toursLoad, toursSave, kioskTour, photoStore, tourPhotoURL, tourPreloadPhotos,
             photoInline, photoFromFile, spotCamScene, userTourTimes, userTourSpotStart, userTourShot,
             userTourSpotIndex, userTourSpotAt, userTourStep, userTourRevealAt, userTourRouteProgress,
-            tourFromBuiltIn, tourFromPath, tourSanitize };
+            tourFromBuiltIn, tourFromShafts, tourFromPath, tourSanitize };

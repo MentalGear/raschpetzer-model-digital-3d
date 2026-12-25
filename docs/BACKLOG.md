@@ -74,10 +74,11 @@ animated timeline, clickable spots + GPS.
 - ~~**Measure tool — hidden for now**~~ — DONE: re-exposed and verified (markers +
   two-point readout work).
 
-- **Rework the guided tour.** Hidden in the UI for now (`#btn-tour` display:none). Its
-  waypoints were keyed off the removed schematic `modelPos`; rebuild it against the
-  georeferenced shafts (fly to each `geo`-placed shaft, narrate depth/role from the SSOT)
-  with a proper stop/scrub/keyboard flow before re-exposing the button.
+- **Rework the guided tour.** Developer mode only. It now plays on the title-screen player
+  (`tourFromShafts`: one stop per `geo`-placed shaft, its notes, depth and floor as the
+  caption; the player's dots, keyboard and take-over). Still to do before showing it to
+  visitors: narration written for them, and whether it should stop at the end instead of
+  looping.
 
 - **Detailed qanat / gallery modelling (recommended approach).** Currently the conduit is a
   single tube through the shaft bases. Add an *optional* higher-fidelity layer, LOD-gated
