@@ -57,6 +57,72 @@
       ]
     }
   },
+  "shots": {
+    "_doc": "The built-in title tour after the town flight, in order: the qanat, the points of interest (the villa comes in before `villa.before`), the overview. Framing: the camera orbits its target at `dist` scene units (villa: `distM` metres), `el`evation and `az`imuth in degrees (0 = from the south), turning `spin` degrees per second, for `dur` seconds. `reveal`: [seconds, 0..1] keys of how far the qanat is shown beneath the ground; `splitTo`: where the split view's divide stops (share of the width). In the texts, {name} is filled in from the facts (data/site.json, the qanat model) or the tour; a piece whose value is missing is left out.",
+    "town": {
+      "kicker": "You are here",
+      "title": "Walfer town centre"
+    },
+    "qanat": {
+      "dist": 64,
+      "el": 24,
+      "az": 352,
+      "spin": 1.2,
+      "dur": 14,
+      "wide": true,
+      "reveal": [[0, 0], [3, 0], [6.5, 1], [11.5, 1], [14, 0]],
+      "splitTo": 0.42,
+      "kicker": "The qanat",
+      "title": "A Roman underground aqueduct",
+      "text": "Shafts up to {maxDepthM} m deep over a near-level gallery",
+      "exploredText": " — {channelExploredM} m explored",
+      "periodText": ", in use c. AD {fromAD}–{toAD}.",
+      "noPeriodText": "."
+    },
+    "villa": {
+      "before": "parking",
+      "distM": 820,
+      "el": 30,
+      "az": 245,
+      "azFlipped": 115,
+      "spin": 0.45,
+      "dur": 17,
+      "towardWater": 0.42,
+      "towardWaterMaxM": 110,
+      "kicker": "Hypothesis · Roman villa",
+      "title": "A Roman estate below the hill",
+      "text": "Roof tiles, mortared walls, a mosaic and a fire-blackened column keep turning up in the fields between Heisdorf and Helmsange. The red marks are the rooms that were found; the buildings are a reconstruction.",
+      "waterText": " The dashed blue line is an assumed water line from the qanat.",
+      "closingText": " Did the Raschpëtzer supply this villa? Not yet proven."
+    },
+    "pois": {
+      "order": ["p5", "visitor-gallery", "spring", "p-4", "parking", "bus-stop"],
+      "omit": ["dauvebur", "parking-east"],
+      "dist": 27,
+      "el": 30,
+      "az": [340, 20, 330, 15, 350, 25],
+      "spin": 2.2,
+      "dur": 8.5,
+      "toRight": 4.5,
+      "revealKinds": ["shaft"],
+      "reveal": [[0, 0], [2.6, 0], [4.6, 1], [7, 1], [8.5, 0]],
+      "splitTo": 0.5,
+      "kicker": "Point of interest · {n}/{count}"
+    },
+    "overview": {
+      "dist": 250,
+      "el": 74,
+      "az": 8,
+      "spin": 1.2,
+      "dur": 14,
+      "townToQanat": 0.8,
+      "north": 16,
+      "qr": true,
+      "kicker": "Overview",
+      "title": "Town, valley and plateau",
+      "text": "Walfer lies in the Alzette valley; the Raschpëtzer runs under the wooded Pëtschend plateau to the north-east."
+    }
+  },
   "walkway": {
     "name": "Rue Jean Mercatoris — on foot from the town centre to the visitor gallery",
     "label": "Town centre → visitor gallery",

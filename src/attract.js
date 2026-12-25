@@ -1,5 +1,5 @@
         import { params, REDUCE_MOTION, tourEd } from './params.js';
-        import { QANAT, SSOT } from './data.js';
+        import { QANAT, SSOT, TOUR_SHOTS, fillTourText } from './data.js';
         import { resetInspectorToEmpty } from './selection.js';
         import { qanatFade, rebuildFaded, updateQanatFade, applyEffectiveSubsurfaceOpacity } from './fades.js';
         import { geodata, CONTEXT_BBOX, geodataContext, contextTextures, baseTextures, geoToScene, getTerrainHeight,
@@ -14,7 +14,7 @@
             cancelCameraURLWrite } from './camera.js';
         import { shaftCovers, shaftMarkers, villaWaterFrom } from './site-details.js';
         import { sourceCite, setPanelMode, closeAllModals } from './panels.js';
-        import { tour, stopTour, annotateMode, measureMode, setMeasureMode } from './tools.js';
+        import { annotateMode, measureMode, setMeasureMode } from './tools.js';
         import { tourPathShot, TOUR_QR, viewSnapshot, viewRestore, tourSpotScene, applyScene, kioskTour,
             tourPhotoURL, tourPreloadPhotos, userTourShot, userTourStep, userTourRevealAt } from './tours.js';
         import { tourEdOpen, tourEdClose } from './tour-editor.js';
@@ -66,7 +66,8 @@
         }
         function buildAttractShots(builtinOnly) {
             if (!builtinOnly && attract.tour) { const ut = userTourShot(attract.tour); if (ut) return [ut]; }
-            const shots = [];
+            const shots = [], D = TOUR_SHOTS;   // the shots' framing and texts: data/render/tour.json shots
+            const keys = a => (a || []).map(k => k.slice());   // a reveal's [seconds, amount] keys, the shot's own copy
             const byId = id => poiGroups.find(pg => pg.disc.userData.id === id);
             const qanat = DEFAULT_CAM.target.clone();
             const site = (SSOT.site && SSOT.site.site) || {};
@@ -92,7 +93,8 @@
                 // Start LOW and CLOSE (55 m behind the kiosk, 12 m up: the square, the façades and the
                 // kiosk marker ahead, the hill beyond), then rise and pull back as the flight goes on.
                 const pts = [behind(h, 55, 12), behind(h, 190, 47)];
-                const caps = [{ at: 0, kicker: 'You are here', title: 'Walfer town centre', text: hd.caption || '',
+                const T = D.town || {};
+                const caps = [{ at: 0, kicker: T.kicker || '', title: T.title || '', text: hd.caption || '',
                     image: hd.tourPhoto, imageCredit: hd.tourPhotoCredit, imagePlaceholder: hd.tourPhotoPlaceholder }];
                 const lms = poiGroups.filter(pg => pg.landmark && pg.disc.userData.tour);
                 // Then drifting BACK (still facing the hill) over the town hall and sideways over the
@@ -119,61 +121,62 @@
             }
             // 3. The qanat itself (x-ray: shafts and gallery under the plateau).
             // Split-view reveal: the "beneath" side sweeps in from the right, holds, sweeps out.
-            shots.push({ target: qanat, dist: 64, el: 24, az: 352, spin: 1.2, dur: 14, wide: true,
-                reveal: [[0, 0], [3, 0], [6.5, 1], [11.5, 1], [14, 0]], splitTo: 0.42,
-                kicker: 'The qanat', title: 'A Roman underground aqueduct',
+            const Q = D.qanat || {}, per = site.servicePeriod || {};
+            const qv = { maxDepthM: QANAT.maxDepthM, channelExploredM: site.channelExploredM || null, fromAD: per.fromAD, toAD: per.toAD };
+            shots.push({ target: qanat, dist: Q.dist, el: Q.el, az: Q.az, spin: Q.spin, dur: Q.dur, wide: !!Q.wide,
+                reveal: keys(Q.reveal), splitTo: Q.splitTo,
+                kicker: Q.kicker || '', title: Q.title || '',
                 ...(() => { const sp = SSOT.poi.pois.find(p => p.site) || {};
                     return { image: sp.tourPhoto, imageCredit: sp.tourPhotoCredit, imagePlaceholder: sp.tourPhotoPlaceholder }; })(),
-                text: `Shafts up to ${QANAT.maxDepthM} m deep over a near-level gallery` +
-                    (site.channelExploredM ? ` — ${site.channelExploredM} m explored` : '') +
-                    (site.servicePeriod ? `, in use c. AD ${site.servicePeriod.fromAD}–${site.servicePeriod.toAD}.` : '.') });
+                text: (fillTourText(Q.text, qv) || '') + (fillTourText(Q.exploredText, qv) || '') +
+                    (site.servicePeriod ? fillTourText(Q.periodText, qv) || '' : Q.noPeriodText || '') });
             // The Roman villa below the hill (hypothetical; data/site.json villa), seen from the south-west.
             function pushVillaShot() {
-                const V = SSOT.site.villa;
+                const V = SSOT.site.villa, VS = D.villa || {};
                 if (!villaAnchor || !params.showVilla || !V) return;
-                const mH = metersPerUnitH(), az = params.flipWE ? 115 : 245;   // from the west-south-west: its front
+                const mH = metersPerUnitH(), az = params.flipWE ? VS.azFlipped : VS.az;   // from the west-south-west: its front
                 // Wide and slow: the villa in front, the hill with the qanat behind it, and the assumed water line between
                 const t = villaAnchor.pos.clone(), w = villaWaterFrom();
-                if (w && params.showVillaWater) { const dx = w.x - t.x, dz = w.z - t.z, L = Math.hypot(dx, dz) || 1, k = Math.min(L * 0.42, 110 / mH) / L; t.x += dx * k; t.z += dz * k; }
-                shots.push({ target: t, dist: 820 / mH, el: 30, az, spin: 0.45, dur: 17, villa: true,
-                    kicker: 'Hypothesis · Roman villa', title: 'A Roman estate below the hill',
-                    text: 'Roof tiles, mortared walls, a mosaic and a fire-blackened column keep turning up in the fields between Heisdorf and Helmsange. ' +
-                        'The red marks are the rooms that were found; the buildings are a reconstruction.' +
-                        (params.showVillaWater && w ? ' The dashed blue line is an assumed water line from the qanat.' : '') + ' Did the Raschpëtzer supply this villa? Not yet proven.',
+                if (w && params.showVillaWater) { const dx = w.x - t.x, dz = w.z - t.z, L = Math.hypot(dx, dz) || 1, k = Math.min(L * VS.towardWater, VS.towardWaterMaxM / mH) / L; t.x += dx * k; t.z += dz * k; }
+                shots.push({ target: t, dist: VS.distM / mH, el: VS.el, az, spin: VS.spin, dur: VS.dur, villa: true,
+                    kicker: VS.kicker || '', title: VS.title || '',
+                    text: (VS.text || '') + (params.showVillaWater && w ? VS.waterText || '' : '') + (VS.closingText || ''),
                     source: sourceCite(V.source) });
             }
             // 4. Fly-by of the points of interest.
+            const PS = D.pois || {};
             const tourIds = TOUR_POI_ORDER;
             const stops = tourIds.map(byId).filter(Boolean);
             stops.forEach((pg, i) => {
                 const d = pg.disc.userData;
-                if (d.id === 'parking') pushVillaShot();   // the villa: after the qanat, before how to get there
+                if (d.id === (D.villa || {}).before) pushVillaShot();   // the villa: after the qanat, before how to get there
                 // Shafts (P5, P-4): reveal the shaft and gallery beneath the ground too.
-                const reveal = d.poiKind === 'shaft';
+                const reveal = (PS.revealKinds || []).includes(d.poiKind);
                 // Aim between the ground spot and the floating (enlarged) circle, so both sit
                 // mid-frame below the title: the circle's height at this distance in screen-size
                 // mode is POI_LIFT × lift × (world size of its 64 px diameter / POI_DIAM).
-                const wpp = 2 * 27 * Math.tan(THREE.MathUtils.degToRad(ATTRACT_FOV) / 2) / (renderer.domElement.clientHeight || 900);
+                const wpp = 2 * PS.dist * Math.tan(THREE.MathUtils.degToRad(ATTRACT_FOV) / 2) / (renderer.domElement.clientHeight || 900);
                 const liftW = POI_LIFT * (d.lift || 1) * (params.poiScreenSize ? wpp * POI_SCREEN_PX * params.poiScale / POI_DIAM : params.poiScale);
                 // …and a little to the camera's right, so the POI sits left of centre, clear
                 // of the title card in the upper-right corner.
-                const az = [340, 20, 330, 15, 350, 25][i % 6], azR = THREE.MathUtils.degToRad(az);
+                const az = PS.az[i % PS.az.length], azR = THREE.MathUtils.degToRad(az);
                 const right = new THREE.Vector3(Math.cos(azR), 0, -Math.sin(azR));
-                shots.push({ target: pg.group.position.clone().add(new THREE.Vector3(0, liftW * 0.85, 0)).addScaledVector(right, 4.5),
-                    dist: 27, el: 30, az, spin: 2.2, dur: 8.5,
-                    reveal: reveal ? [[0, 0], [2.6, 0], [4.6, 1], [7, 1], [8.5, 0]] : null, splitTo: 0.5,
-                    kicker: `Point of interest · ${i + 1}/${stops.length}`, title: d.name, text: d.caption || '', poiId: d.id,
+                shots.push({ target: pg.group.position.clone().add(new THREE.Vector3(0, liftW * 0.85, 0)).addScaledVector(right, PS.toRight),
+                    dist: PS.dist, el: PS.el, az, spin: PS.spin, dur: PS.dur,
+                    reveal: reveal ? keys(PS.reveal) : null, splitTo: PS.splitTo,
+                    kicker: fillTourText(PS.kicker, { n: i + 1, count: stops.length }) || '', title: d.name, text: d.caption || '', poiId: d.id,
                     image: d.tourPhoto, imageCredit: d.tourPhotoCredit, imagePlaceholder: d.tourPhotoPlaceholder });
             });
             if (!shots.some(s => s.villa)) pushVillaShot();
             // 5. Finale: overview from above, town and plateau together (then the loop restarts in town).
             // North-up (az ≈ 0) so the town map reads the way locals know it; the aim point sits
             // a little north of the town–qanat midpoint so both land below the title card.
-            const mid = (here ? here.group.position.clone().lerp(qanat, 0.8) : qanat.clone()).add(new THREE.Vector3(0, 0, -16));
-            shots.push({ target: mid, dist: 250, el: 74, az: 8, spin: 1.2, dur: 14, overview: true,
-                qr: TOUR_QR,
-                kicker: 'Overview', title: 'Town, valley and plateau',
-                text: 'Walfer lies in the Alzette valley; the Raschpëtzer runs under the wooded Pëtschend plateau to the north-east.' });
+            const O = D.overview || {};
+            const mid = (here ? here.group.position.clone().lerp(qanat, O.townToQanat) : qanat.clone()).add(new THREE.Vector3(0, 0, -O.north));
+            shots.push({ target: mid, dist: O.dist, el: O.el, az: O.az, spin: O.spin, dur: O.dur, overview: true,
+                qr: O.qr ? TOUR_QR : undefined,
+                kicker: O.kicker || '', title: O.title || '',
+                text: O.text || '' });
             return shots;
         }
         function attractPose(shot, secs) {
@@ -295,11 +298,12 @@
         function startAttract() {
             if (attract.on || !camera) return;
             if (tourEd.open) tourEdClose();
-            // Which tour: the editor's "Play" > the one starred for the title screen > data/render/tour.json
-            // `defaultTour` > the built-in one (buildAttractShots).
-            attract.tour = tourEd.playing ? tourEd.playing.tour : kioskTour();
+            // Which tour: the editor's "Play" > one asked for by playTourNow (developer mode's shaft-by-shaft
+            // tour) > the one starred for the title screen > data/render/tour.json `defaultTour` > the
+            // built-in one (buildAttractShots).
+            attract.tour = tourEd.playing ? tourEd.playing.tour : attract.request || kioskTour();
+            attract.request = null;
             attract.saved = viewSnapshot();
-            if (tour.active) stopTour();
             if (measureMode) setMeasureMode(false);
             attract.on = true;
             updatePoiScales.first = false;   // snap the site level of detail to the first shot (no fade-in from the old view)
@@ -336,6 +340,12 @@
             // The first shot is the starting position itself: no swoop in from the explore view (only a
             // restart after an idle spell glides in).
             attract.from = attract.loading ? null : { pos: camera.position.clone(), target: controls.target.clone() };
+        }
+        // Play this saved-format tour on the title-screen player now (it loops until the visitor takes over).
+        function playTourNow(T) {
+            if (attract.on) stopAttract();
+            attract.request = T;
+            startAttract();
         }
         function stopAttract() {
             if (!attract.on) return;
@@ -630,5 +640,5 @@
         }
         export { ATTRACT_FOV, surfaceOnly, blueprintOnly, BLUEPRINT, ATTRACT_BG, skyDome, ensureSky, attract,
             markInteraction, buildAttractShots, attractPose, attractCaptionAt, watchLoading, startAttract,
-            stopAttract, shiftClocks, updateAttract, attractRevealAt, attractRevealMode, renderAttractFrame, tourCut,
+            playTourNow, stopAttract, shiftClocks, updateAttract, attractRevealAt, attractRevealMode, renderAttractFrame, tourCut,
             attractTakeControl, attractResume };

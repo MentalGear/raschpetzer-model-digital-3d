@@ -48,3 +48,25 @@ test('every dot can be visited, and the stops that reveal the qanat open their c
   expect(await page.evaluate(() => __app.attractRevealAt(performance.now()))).toBeLessThan(0.05);
   expectNoErrors(errors);
 });
+
+test('developer mode\'s guided tour plays the shafts one by one on the title-screen player', async ({ page }) => {
+  const { errors } = await openApp(page);
+  await page.evaluate(() => document.getElementById('btn-dev-mode').click());
+  await waitSim(page, 200);
+  await page.evaluate(() => document.getElementById('btn-tour').click());
+  await waitSim(page, 1500);
+  const t = await page.evaluate(() => ({ on: __app.attract.on, id: __app.attract.tour && __app.attract.tour.id,
+    stops: __app.attract.tour.spots.map(s => s.title), shots: __app.attract.shots.length, kicker: document.getElementById('at-cap-kicker').textContent }));
+  expect(t.on).toBe(true);
+  expect(t.id).toBe('shafts');
+  expect(t.shots).toBe(1);                               // a saved-format tour plays as one shot
+  expect(t.stops.length).toBeGreaterThan(10);            // one stop per shaft
+  expect(t.stops.slice(0, 2)).toEqual(['P-7A', 'P-5A']); // in survey order, from the west
+  expect(t.kicker).toMatch(/^Shaft 1\//);
+  expect(await page.locator('#attract .at-dot').count()).toBeGreaterThanOrEqual(t.stops.length);
+  // leaving developer mode ends it
+  await page.evaluate(() => document.getElementById('btn-dev-mode').click());
+  await waitSim(page, 500);
+  expect(await page.evaluate(() => __app.attract.on)).toBe(false);
+  expectNoErrors(errors);
+});

@@ -1147,18 +1147,6 @@
         @keyframes atTitleIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { #attract .at-prompt { animation: none; } #attract .at-title { animation: none; } }
 
-        #tour-bar {
-            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
-            z-index: 12; display: none; align-items: center; gap: 6px;
-            background: var(--panel-bg); backdrop-filter: blur(10px);
-            border: 1px solid rgba(255,255,255,0.12); border-radius: 24px; padding: 6px 10px;
-            box-shadow: 0 6px 18px rgba(0,0,0,0.45);
-        }
-        body.tour-mode #tour-bar { display: flex; }
-        #tour-bar button { background: #374151; color: #f3f4f6; border: none; border-radius: 50%;
-            width: 30px; height: 30px; font-size: 0.85rem; cursor: pointer; }
-        #tour-bar button:hover { background: #4b5563; }
-        #tour-label { color: #f3f4f6; font-size: 0.82rem; min-width: 120px; text-align: center; font-weight: 600; }
 
         /* Dark mode: the paper-styled modals (Data sources / Qanat Profile / Legend) flip to a
            dark surface so they match the rest of the (always-dark) chrome instead of glaring

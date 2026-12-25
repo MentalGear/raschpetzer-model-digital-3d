@@ -2,7 +2,7 @@
         import { SSOT, COL, SHAFTS, shaftById } from './data.js';
         import { selectionMarker, selectAt, resetInspectorToEmpty, setSelectionURL, parseSelectionFromURL } from './selection.js';
         import { shaftMeshes, spotMeshes, xsecMeshes } from './fades.js';
-        import { geodata, GEO_BBOX, geoView, QSCALE, pillarDefs, geoToScene, getTerrainHeight, metersPerYUnit,
+        import { geodata, GEO_BBOX, geoView, pillarDefs, geoToScene, getTerrainHeight, metersPerYUnit,
             surfaceMeters, floorMaslAtLon } from './geodata.js';
         import { prefersDark } from './theme-board.js';
         import { scene, modelGroup, camera, renderer, controls } from './init.js';
@@ -13,60 +13,6 @@
         import { flyTo } from './camera.js';
         import { TAP_SAMPLE_RADIUS_PX, renderInfoPanel } from './inspector.js';
         import { setPanelMode, isModalOpen, setModalOpen, closeOtherModals } from './panels.js';
-        // --- Guided tour (fly P-7A → P9, showing each shaft's SSOT record) ---
-        const tour = { active: false, idx: 0, playing: false, timer: null };
-        let tourShafts = [];
-        const TOUR_DWELL_MS = 5000;
-        function tourFlyTo(rec) {
-            const p = rec.geo
-                ? geoToScene(rec.geo.lat, rec.geo.lon)
-                : { x: rec.modelPos.x * QSCALE, z: rec.modelPos.z * QSCALE };
-            const sy = getTerrainHeight(p.x, p.z);
-            flyTo(new THREE.Vector3(p.x - 6, sy + 10, p.z + 26), new THREE.Vector3(p.x, sy - 1, p.z), 900);
-        }
-        function tourGoto(i) {
-            tour.idx = Math.max(0, Math.min(tourShafts.length - 1, i));
-            const rec = tourShafts[tour.idx];
-            tourFlyTo(rec);
-            renderInfoPanel(rec);
-            document.getElementById('tour-label').textContent =
-                `${rec.id}  (${tour.idx + 1}/${tourShafts.length})`;
-        }
-        function tourSchedule() {
-            clearTimeout(tour.timer);
-            if (!tour.playing) return;
-            tour.timer = setTimeout(() => {
-                if (tour.idx < tourShafts.length - 1) { tourGoto(tour.idx + 1); tourSchedule(); }
-                else { tour.playing = false; updateTourPlayBtn(); }
-            }, TOUR_DWELL_MS);
-        }
-        function updateTourPlayBtn() {
-            document.getElementById('tour-play').textContent = tour.playing ? '⏸' : '▶';
-        }
-        function startTour() {
-            if (annotateMode) document.getElementById('btn-annotate').click();
-            if (measureMode) setMeasureMode(false);
-            tour.active = true; tour.playing = true;
-            document.body.classList.add('tour-mode');
-            updateTourPlayBtn();
-            tourGoto(0); tourSchedule();
-        }
-        function stopTour() {
-            tour.active = false; tour.playing = false; clearTimeout(tour.timer);
-            document.body.classList.remove('tour-mode');
-        }
-        function initTour() {
-            tourShafts = SHAFTS.filter(s => s.modelPos).slice()
-                .sort((a, b) => (a.order || 0) - (b.order || 0));
-            document.getElementById('btn-tour').addEventListener('click', startTour);
-            document.getElementById('tour-stop').addEventListener('click', stopTour);
-            document.getElementById('tour-next').addEventListener('click', () => { tourGoto(tour.idx + 1); tourSchedule(); });
-            document.getElementById('tour-prev').addEventListener('click', () => { tourGoto(tour.idx - 1); tourSchedule(); });
-            document.getElementById('tour-play').addEventListener('click', () => {
-                tour.playing = !tour.playing; updateTourPlayBtn(); tourSchedule();
-            });
-        }
-
         // --- Annotations / notes system ---------------------------------------
         let annotations = [];      // {id, x, z, title, note, feature}
         let annotSeq = 0, selectedAnnotId = null, annotateMode = false, annotationGroup = null;
@@ -868,7 +814,7 @@
                 s.mesh.position.set(p.x, p.y + 0.05, p.z);
             }
         }
-        export { tour, stopTour, initTour, annotateMode, initAnnotations, addAnnotation, renderAnnotationMarkers,
+        export { annotateMode, initAnnotations, addAnnotation, renderAnnotationMarkers,
             exportVectorSVG, measureMode, setMeasureMode, projectToScreen, updateMeasureOverlay, updateHitboxOverlay,
             addMeasurePoint, initMeasure, profileXMode, rebuildProfilePanel, markProfileShaft, setProfileXModeTo,
             toggleProfile, flowAnim, initFlow, rebuildFlow, updateFlow };

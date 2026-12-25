@@ -1,10 +1,11 @@
         import { params, tourEd } from './params.js';
-        import { QANAT } from './data.js';
+        import { QANAT, TOUR_SHOTS } from './data.js';
         import { selectSpotAt, setSelectionURL } from './selection.js';
         import { spotSelId } from './fades.js';
         import { poiSelectedId, poiGroups, flyToPoi } from './poi.js';
         import { renderSpotPanel } from './panels.js';
-        import { attract, markInteraction, startAttract, stopAttract, attractTakeControl, attractResume } from './attract.js';
+        import { attract, markInteraction, startAttract, playTourNow, stopAttract, attractTakeControl, attractResume } from './attract.js';
+        import { tourFromShafts } from './tours.js';
         import { initTourEditor } from './tour-editor.js';
         function isTypingTarget(t) {
             return !!(t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)));
@@ -77,8 +78,8 @@
         // Explore: select the previous/next point of interest (data/poi.json order, without
         // the whole-site marker) and fly to it.
         // Stations in tour order: the car park last ("how to get there"), then the rest.
-        const TOUR_POI_ORDER = ['p5', 'visitor-gallery', 'spring', 'p-4', 'parking', 'bus-stop'];
-        const TOUR_OMIT = ['dauvebur', 'parking-east'];   // not part of the title tour (no stop, no marker while it runs)
+        const TOUR_POI_ORDER = (TOUR_SHOTS.pois && TOUR_SHOTS.pois.order) || [];   // data/render/tour.json shots.pois.order
+        const TOUR_OMIT = (TOUR_SHOTS.pois && TOUR_SHOTS.pois.omit) || [];   // not part of the title tour (no stop, no marker while it runs)
         function poiStations() {
             const rank = pg => { const id = pg.disc.userData.id, i = TOUR_POI_ORDER.indexOf(id);
                 return pg.kiosk ? -1 : i >= 0 ? i : 100 + poiGroups.indexOf(pg); };
@@ -96,6 +97,8 @@
             flyToPoi(d.id, pg.kiosk ? 700 : 380);
         }
         function initAttract() {
+            // Developer mode's "Guided tour": the shafts one by one, on the title-screen player.
+            document.getElementById('btn-tour').addEventListener('click', () => playTourNow(tourFromShafts()));
             // Any deliberate interaction ends the title screen (and is swallowed, so the same
             // touch doesn't also select or drag); every interaction resets the idle timer.
             const onInteract = ev => {

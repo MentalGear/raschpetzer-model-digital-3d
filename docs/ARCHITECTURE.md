@@ -52,9 +52,9 @@ render loop.
 | `inspector.js` | Picking, hover tooltips, the info panel for shafts, strata and hotspots (fact rows with citations). |
 | `site-details.js` | The villa reconstruction, shaft covers and markers. |
 | `panels.js` | Villa / POI / spot panels, modals, the lightbox. |
-| `tools.js` | Measure, profile, annotations, SVG export, the old guided tour (dev mode). |
-| `attract.js` | The title screen / kiosk attract mode and its built-in camera tour. |
-| `tours.js` | Camera paths as geographic keys (`data/render/tour.json`), saved tours, tour scenes. |
+| `tools.js` | Measure, profile, annotations, SVG export. |
+| `attract.js` | The title screen / kiosk attract mode: the player every tour plays on, and the built-in tour's shots (`buildAttractShots`: framing and texts from `data/render/tour.json` `shots`, targets from the scene); `playTourNow` plays any saved-format tour. |
+| `tours.js` | Camera paths as geographic keys (`data/render/tour.json`), saved tours, tour scenes; tours made from other things: the built-in tour for the editor (`tourFromBuiltIn`), the developer-mode shaft-by-shaft tour (`tourFromShafts`). |
 | `tour-editor.js` | The tour editor (developer mode). |
 | `attract-ui.js` | Title-tour navigation: station dots, keyboard. |
 | `app-hook.js` | `window.__app`: the getters through which the tests reach the app (never read by the app). |
@@ -76,8 +76,8 @@ data/render/*.json  (render config) ──────────────�
   `_prov.<field>.{source, loc, status, note}`; modelled choices point to `pd-*` paradata entries.
   The knowledge base `docs/RASCHPETZER_DATA.md` is generated there (its `scripts/build-docs.mjs`).
 - **Render config** (`data/render/*.json`): the app's presentation choices.
-  `model-config` (camera, colours, scene scale, `geoBBox`), `tour` (title-tour camera path and
-  walking routes), `hillshade` / `ortho` (provenance of the baked drapes), and three partial
+  `model-config` (camera, colours, scene scale, `geoBBox`), `tour` (title-tour camera path, the
+  built-in tour's shots, walking routes), `hillshade` / `ortho` (provenance of the baked drapes), and three partial
   files merged into their fact file: `poi` (icon, colour, marker behaviour, photos; per POI by
   id), `gallery` (`boardShafts`, `boardSediment`) and `geology` (`boardProfile`), the
   illustrative traces of the site's information panel.

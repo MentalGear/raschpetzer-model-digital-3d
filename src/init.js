@@ -9,7 +9,7 @@
         import { setupUI } from './ui.js';
         import { applyNavMode, setupTouchGestureExclusivity, updateZoomClamp, setupZoomToCursor, setupCameraReadout } from './camera.js';
         import { initInfoPanel, initLightbox, openLegendModal, initSourcesModal } from './panels.js';
-        import { initTour, initAnnotations, initMeasure, initFlow } from './tools.js';
+        import { initAnnotations, initMeasure, initFlow } from './tools.js';
         import { attract, watchLoading, startAttract } from './attract.js';
         import { initAttract } from './attract-ui.js';
         import { onResize } from './main.js';
@@ -160,7 +160,6 @@
             initInfoPanel();
             initSourcesModal();
             initLightbox();
-            initTour();
             initAttract();
             openLegendModal();
             // Load the baked LiDAR terrain (synchronous), then build.
