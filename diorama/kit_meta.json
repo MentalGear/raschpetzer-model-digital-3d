@@ -1,0 +1,221 @@
+{
+ "kit_version": 5,
+ "built_for_shaft": "P5",
+ "Z_FLOOR": -11.6,
+ "H0": 0.0,
+ "hoist_z": -5.4,
+ "hoist_depth_m": 17.0,
+ "grips": {
+  "crank_0": {
+   "armL": 0.0,
+   "armR": 0.0
+  },
+  "crank_1": {
+   "armL": 0.0,
+   "armR": 0.0
+  },
+  "carrier": {
+   "armL": 0.0
+  },
+  "tipper": {
+   "armL": 0.0,
+   "armR": 0.0
+  },
+  "receiver": {
+   "armL": 0.0,
+   "armR": 0.0
+  },
+  "surveyor": {
+   "armL": 0.0
+  },
+  "water_boy": {
+   "armL": 0.0
+  },
+  "loader": {
+   "armL": 0.0,
+   "armR": 0.0
+  },
+  "digger": {
+   "armL": 0.0,
+   "armR": 0.0
+  },
+  "digger_w": {
+   "armL": 0.0,
+   "armR": 0.0
+  }
+ },
+ "figure_check": {
+  "crank_0": {
+   "foot_gap_m": 0.021,
+   "feet_verts_sunk": "0/404",
+   "body_samples_inside": "0/1139",
+   "ok": true
+  },
+  "crank_1": {
+   "foot_gap_m": 0.012,
+   "feet_verts_sunk": "0/404",
+   "body_samples_inside": "0/1273",
+   "ok": true
+  },
+  "carrier": {
+   "foot_gap_m": 0.002,
+   "feet_verts_sunk": "0/360",
+   "body_samples_inside": "0/1171",
+   "ok": true
+  },
+  "tipper": {
+   "foot_gap_m": 0.005,
+   "feet_verts_sunk": "0/392",
+   "body_samples_inside": "0/1133",
+   "ok": true
+  },
+  "receiver": {
+   "foot_gap_m": 0.006,
+   "feet_verts_sunk": "0/356",
+   "body_samples_inside": "0/1274",
+   "ok": true
+  },
+  "surveyor": {
+   "foot_gap_m": 0.008,
+   "feet_verts_sunk": "0/356",
+   "body_samples_inside": "0/1138",
+   "ok": true
+  },
+  "foreman": {
+   "foot_gap_m": 0.004,
+   "feet_verts_sunk": "0/356",
+   "body_samples_inside": "0/1128",
+   "ok": true
+  },
+  "water_boy": {
+   "foot_gap_m": 0.004,
+   "feet_verts_sunk": "0/382",
+   "body_samples_inside": "0/1132",
+   "ok": true
+  },
+  "loader": {
+   "foot_gap_m": 0.005,
+   "feet_verts_sunk": "0/392",
+   "body_samples_inside": "0/1142",
+   "ok": true
+  },
+  "digger": {
+   "foot_gap_m": 0.004,
+   "feet_verts_sunk": "0/354",
+   "body_samples_inside": "0/1132",
+   "ok": true
+  },
+  "digger_w": {
+   "foot_gap_m": 0.005,
+   "feet_verts_sunk": "0/390",
+   "body_samples_inside": "0/1135",
+   "ok": true
+  }
+ },
+ "cloth_check": {
+  "crank_0": {
+   "pokes": {
+    "tunic_m:hips/thighs": 3
+   },
+   "arm_contacts": {
+    "tunic_m": 4
+   },
+   "ok": false
+  },
+  "crank_1": {
+   "pokes": {
+    "tunic_m:hips/thighs": 2
+   },
+   "arm_contacts": {
+    "cape_m": 7,
+    "tunic_m": 22
+   },
+   "ok": false
+  },
+  "carrier": {
+   "pokes": {
+    "tunic_m:hips/thighs": 4
+   },
+   "arm_contacts": {
+    "tunic_m": 10
+   },
+   "ok": false
+  },
+  "tipper": {
+   "pokes": {
+    "tunic_m:hips/thighs": 2
+   },
+   "arm_contacts": {
+    "tunic_m": 2
+   },
+   "ok": false
+  },
+  "receiver": {
+   "pokes": {},
+   "arm_contacts": {
+    "tunic_m": 12
+   },
+   "ok": true
+  },
+  "surveyor": {
+   "pokes": {},
+   "arm_contacts": {
+    "tunic_m": 53
+   },
+   "ok": true
+  },
+  "foreman": {
+   "pokes": {},
+   "arm_contacts": {
+    "tunic_m": 32
+   },
+   "ok": true
+  },
+  "water_boy": {
+   "pokes": {},
+   "arm_contacts": {
+    "tunic_m": 80
+   },
+   "ok": true
+  },
+  "loader": {
+   "pokes": {
+    "tunic_m:legs": 5
+   },
+   "arm_contacts": {
+    "tunic_m": 1
+   },
+   "ok": false
+  },
+  "digger": {
+   "pokes": {
+    "tunic_m:legs": 4
+   },
+   "arm_contacts": {
+    "tunic_m": 10
+   },
+   "ok": false
+  },
+  "digger_w": {
+   "pokes": {
+    "tunic_m:legs": 4
+   },
+   "arm_contacts": {
+    "tunic_m": 57
+   },
+   "ok": false
+  }
+ },
+ "cranks": {
+  "-1.55": [
+   -1.6999999284744263,
+   0.4162117838859558,
+   1.37766432762146
+  ],
+  "1.55": [
+   1.6999999284744263,
+   0.5134813785552979,
+   0.8978183269500732
+  ]
+ }
+}

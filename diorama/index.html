@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Miniature Diorama: Shaft P5 (AD 131–140) · Raschpëtzer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #cfc8bc; overflow: hidden; font: 13px system-ui, sans-serif; color: #2b2620; }
+  canvas { display: block; }
+  #top { position: fixed; left: 10px; top: 10px; right: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; z-index: 2; }
+  #top > * { pointer-events: auto; }
+  #head { background: rgba(255,255,255,.9); padding: 7px 11px; border-radius: 6px; max-width: 34em; }
+  #back { display: inline-block; font-weight: 600; color: #1d4f91; text-decoration: none; }
+  #back:hover, #back:focus-visible { text-decoration: underline; }
+  #intro { margin: 3px 0 0; line-height: 1.35; }
+  #ui { background: rgba(255,255,255,.85); padding: 6px 10px; border-radius: 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #ui label { display: inline-flex; gap: 4px; align-items: center; }
+  body.headless #top { display: none; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 1; pointer-events: none; }
+  .overlay > div { background: rgba(255,255,255,.92); padding: 14px 18px; border-radius: 8px; max-width: 30em; text-align: center; line-height: 1.4; }
+  #loading[hidden], #error[hidden] { display: none; }
+  #error { z-index: 3; pointer-events: auto; }
+  #error > div { border: 2px solid #b42318; }
+  #error b { color: #b42318; }
+  body.headless .overlay { display: none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/jsm/" } }
+</script>
+</head>
+<body>
+<div id="top">
+  <div id="head">
+    <a id="back" href="../">← Back to the 3D Model</a>
+    <p id="intro">Art-style preview: shaft P5 as it may have looked while being dug, around AD 131–140.</p>
+  </div>
+  <div id="ui">
+    <span><button data-v="hero">hero</button><button data-v="cut">cut face</button><button data-v="close">windlass</button></span>
+    <label><input type="checkbox" id="mini" checked> miniature look</label>
+    <label title="Half-landings at the rock rings. Auto: only where the data documents narrowings (brochure p.18).">Shaft platforms
+      <select id="platforms"><option value="auto">Auto</option><option value="on">On</option><option value="off">Off</option></select></label>
+    <span id="stat"></span>
+  </div>
+</div>
+<div id="loading" class="overlay" role="status" aria-live="polite"><div id="loading-msg">Loading the miniature model…</div></div>
+<div id="error" class="overlay" role="alert" hidden><div><b>The diorama could not start.</b><br><span id="error-msg"></span><br><a href="../">← Back to the 3D Model</a></div></div>
+<script>
+  // Before the module: a visible message when WebGL2 is missing or anything fails while loading.
+  window.dioramaFail = function (msg) {
+    var e = document.getElementById('error'); if (!e || !e.hidden) return;
+    document.getElementById('error-msg').textContent = msg;
+    e.hidden = false;
+    var l = document.getElementById('loading'); if (l) l.hidden = true;
+  };
+  (function () {
+    var gl = null;
+    try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+    if (!gl) { window.dioramaNoWebGL2 = true; window.dioramaFail('This page needs WebGL2, which this browser or device does not provide (or has turned off). Try another browser, or update the graphics driver.'); }
+  })();
+  addEventListener('error', function (e) { if (e.message) window.dioramaFail(e.message); });
+  addEventListener('unhandledrejection', function (e) { window.dioramaFail(String(e.reason && e.reason.message || e.reason)); });
+</script>
+<script type="module" src="./diorama-rt.js"></script>
+</body>
+</html>

@@ -5,6 +5,8 @@ name: Deploy to GitHub Pages
 # Setup: in the repo Settings → Pages, set the Source to "GitHub Actions".
 # All asset references in index.html are RELATIVE (assets/…, vendor/…), so the
 # site works unchanged when served from the project subpath (https://<user>.github.io/<repo>/).
+# dist/ also carries the standalone diorama page (diorama/, served at <repo>/diorama/) and the
+# data/shafts.json it reads (see scripts/build.mjs).
 on:
   push:
     branches: [main]

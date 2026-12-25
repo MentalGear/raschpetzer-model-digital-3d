@@ -45,6 +45,10 @@ copyDir('css');      // the page's styles
 copyDir('src');      // the app's scripts (classic scripts, loaded in order by index.html)
 copyDir('assets');   // data.bundle.js (generated), terrain + building data, images
 copyDir('docs');     // human-readable knowledge base (optional)
+copyDir('diorama');  // the miniature diorama page (/diorama/): its own ES-module three.js, kit glb, config
+// The diorama reads the app's own shaft data at ../data/shafts.json (one source, no copy in diorama/).
+mkdirSync(abs('dist/data'), { recursive: true });
+copyFile('data/shafts.json');
 
 // 3b. Cache-busting: every <script src> and stylesheet in dist/index.html is a fixed filename that never
 // changes between deploys (vendor/three.min.js, assets/data.bundle.js, ...), so a browser or

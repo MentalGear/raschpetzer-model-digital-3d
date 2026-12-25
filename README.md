@@ -136,6 +136,9 @@ scripts/
   build.mjs                # bake → dist/ (the deployed site)
   bake-*.mjs, sample-lidar.mjs, bake-buildings3d.py   # one-off bakes of terrain, maps, buildings
 tests/                     # browser tests (Playwright): npm test, npm run test:visual
+diorama/                   # standalone page /diorama/: the miniature diorama of shaft P5 under
+                           #   construction (art-style preview, own ES-module three.js r187, ~5.4 MB kit glb);
+                           #   reads ../data/shafts.json; see diorama/README.md
 docs/
   RASCHPETZER_DATA.md      # human-readable knowledge base (GENERATED — do not edit)
   DATA_CREDIBILITY.md      # which sources are trusted for what, and the checks derived from that
@@ -236,13 +239,14 @@ npm run test:visual                   # the working tree must match them pixel f
   CI does the same for every pull request against its base commit. A refactor has to come out
   pixel-identical; a change that is meant to look different shows up as a failed comparison,
   with the differences in the uploaded report, for the reviewer to accept.
-- The data has its own gate: `npm run validate` (also run by `bake` and `build`).
+- The data has its own gate: `npm run validate` (also run by `bake` and `build`). It also checks
+  that the geology values copied into `diorama/data/diorama.json` still equal `data/geology.json`.
 
 ## Deploy (static / GitHub Pages)
 
 `npm run build` validates the SSOT, bakes the data, and assembles a clean,
 self-contained static site into `dist/` (index.html + `css/`, `src/`, `vendor/`, `assets/`,
-`docs/`). Because every asset reference is relative, the output works from any
+`docs/`, the `diorama/` page and the `data/shafts.json` it reads). Because every asset reference is relative, the output works from any
 base path, so any static host will serve it — just point it at `dist/`.
 
 A GitHub Actions workflow (`.github/workflows/deploy.yml`) auto-deploys to

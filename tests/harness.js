@@ -35,6 +35,23 @@ function simClock() {
 }
 
 /**
+ * Serve APP_ROOT at http://app.local/ for this page, and block every other http(s) request.
+ * openApp() calls it; a spec that opens another page of the site (the diorama) calls it itself.
+ * @param {import('@playwright/test').Page} page
+ */
+export async function serveApp(page) {
+  await page.route(ORIGIN + '/**', route => {
+    const u = new URL(route.request().url());
+    const file = path.join(APP_ROOT, decodeURIComponent(u.pathname));
+    if (!file.startsWith(APP_ROOT)) return route.fulfill({ status: 403 });
+    return route.fulfill({ path: file }).catch(() => route.fulfill({ status: 404 }).catch(() => {}));
+  });
+  // nothing else may be fetched: the app must work offline, and tests must not depend on the network
+  await page.route(u => !u.href.startsWith(ORIGIN) && /^https?:/.test(u.href), route => route.abort());
+}
+export const APP_ORIGIN = ORIGIN;
+
+/**
  * Open the app and wait until it is ready.
  * @param {import('@playwright/test').Page} page
  * @param {{ tour?: boolean, ui?: object, cam?: number[], query?: string }} [opts]
@@ -51,14 +68,7 @@ export async function openApp(page, opts = {}) {
   page.on('request', () => { net.inflight++; net.last = Date.now(); });
   const done = () => { net.inflight = Math.max(0, net.inflight - 1); net.last = Date.now(); };
   page.on('requestfinished', done); page.on('requestfailed', done);
-  await page.route(ORIGIN + '/**', route => {
-    const u = new URL(route.request().url());
-    const file = path.join(APP_ROOT, decodeURIComponent(u.pathname));
-    if (!file.startsWith(APP_ROOT)) return route.fulfill({ status: 403 });
-    return route.fulfill({ path: file }).catch(() => route.fulfill({ status: 404 }).catch(() => {}));
-  });
-  // nothing else may be fetched: the app must work offline, and tests must not depend on the network
-  await page.route(u => !u.href.startsWith(ORIGIN) && /^https?:/.test(u.href), route => route.abort());
+  await serveApp(page);
   await page.addInitScript(simClock);
   const ui = Object.assign({}, opts.tour ? {} : { attractMode: false }, opts.ui || {});
   const q = new URLSearchParams();
