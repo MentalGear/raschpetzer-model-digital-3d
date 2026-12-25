@@ -1,10 +1,10 @@
 name: Validate SSOT
 
-# Gates the credibility-derived invariants (see docs/DATA_CREDIBILITY.md) on every
-# change to the data or its scripts, so the checks actually block regressions, and
-# checks that the generated files in the repo are the ones the data produces. The facts
-# (data/*.json) are validated on their own first, without data/render/, because they will
-# move to the raschpetzer-database repo; then the app's render config and the cross-checks.
+# The facts come from the raschpetzer-database repo, a git submodule at vendor/raschpetzer-database
+# pinned to a commit of its main. This gate checks that the submodule is exactly at that commit,
+# runs the database's own validator there (schemas, citation rules, the credibility invariants of
+# its docs/DATA_CREDIBILITY.md), then the app's render config and its cross-checks with the facts,
+# and checks that the committed bundle is the one the data produces.
 on:
   push:
     paths:
@@ -12,8 +12,10 @@ on:
       - 'diorama/data/**'
       - 'scripts/**'
       - 'assets/data.bundle.js'
-      - 'docs/RASCHPETZER_DATA.md'
+      - 'vendor/raschpetzer-database'
+      - '.gitmodules'
       - 'package.json'
+      - 'package-lock.json'
       - 'index.html'
       - 'src/**'
       - '.github/workflows/validate.yml'
@@ -23,8 +25,10 @@ on:
       - 'diorama/data/**'
       - 'scripts/**'
       - 'assets/data.bundle.js'
-      - 'docs/RASCHPETZER_DATA.md'
+      - 'vendor/raschpetzer-database'
+      - '.gitmodules'
       - 'package.json'
+      - 'package-lock.json'
       - 'index.html'
       - 'src/**'
       - '.github/workflows/validate.yml'
@@ -34,18 +38,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - name: Validate the facts alone (data/*.json, as the database repo will)
-        run: node scripts/validate-facts.mjs
+      - name: Install dependencies
+        run: npm ci
+      - name: The database submodule is checked out, clean and at the pinned commit
+        run: |
+          status=$(git submodule status vendor/raschpetzer-database)
+          echo "$status"
+          case "$status" in
+            [-+U]*) echo "::error::vendor/raschpetzer-database is not checked out at the commit this repo pins (git submodule status: '${status:0:1}'). Run 'git submodule update --init'."; exit 1;;
+          esac
+          if [ -n "$(git -C vendor/raschpetzer-database status --porcelain)" ]; then
+            git -C vendor/raschpetzer-database status --short
+            echo "::error::vendor/raschpetzer-database has local changes. Facts are changed in the database repo, never in the submodule."
+            exit 1
+          fi
+      - name: The database's own validator at the pinned commit
+        run: node vendor/raschpetzer-database/scripts/validate.mjs
       - name: Validate the app data (render config + cross-checks with the facts)
         run: node scripts/validate.mjs
-      - name: Bake (bundle + docs regenerate cleanly)
+      - name: Bake (the bundle regenerates cleanly)
         run: node scripts/bake.mjs
-      - name: The committed bundle and docs are up to date
+      - name: The committed bundle is up to date
         run: |
-          git diff --exit-code -- assets/data.bundle.js docs/RASCHPETZER_DATA.md || {
-            echo "::error::assets/data.bundle.js or docs/RASCHPETZER_DATA.md is stale: run 'npm run bake' and commit the result."
+          git diff --exit-code -- assets/data.bundle.js || {
+            echo "::error::assets/data.bundle.js is stale: run 'npm run bake' and commit the result."
             exit 1
           }

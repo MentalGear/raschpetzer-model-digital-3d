@@ -40,15 +40,27 @@ const copyDir = (rel) => {
 
 copyFile('index.html');
 copyFile('manifest.json');
-copyDir('vendor');   // three.min.js (three.js + OrbitControls, npm run vendor:three)
+mkdirSync(abs('dist/vendor'), { recursive: true });
+copyFile('vendor/three.min.js');   // three.js + OrbitControls (npm run vendor:three); not the database submodule
 copyDir('css');      // the page's styles
 copyDir('src');      // the app's scripts (classic scripts, loaded in order by index.html)
 copyDir('assets');   // data.bundle.js (generated), terrain + building data, images
-copyDir('docs');     // human-readable knowledge base (optional)
+copyDir('docs');     // the app's docs
 copyDir('diorama');  // the miniature diorama page (/diorama/): its own ES-module three.js, kit glb, config
-// The diorama reads the app's own shaft data at ../data/shafts.json (one source, no copy in diorama/).
-mkdirSync(abs('dist/data'), { recursive: true });
-copyFile('data/shafts.json');
+// From the database submodule (vendor/raschpetzer-database, the facts): the diorama reads the shaft
+// facts at ../data/shafts.json (one source, no copy in diorama/), and the site keeps serving the
+// generated knowledge base and the credibility record under docs/, where they were before the split.
+const DB = 'vendor/raschpetzer-database/';
+const copyFrom = (rel, to) => {
+  const from = abs(DB + rel);
+  if (!existsSync(from)) throw new Error('missing ' + DB + rel + ' (run: git submodule update --init)');
+  mkdirSync(abs('dist/' + to).replace(/[^/]+$/, ''), { recursive: true });
+  copyFileSync(from, abs('dist/' + to));
+  copied.push(to + '  (from ' + DB + rel + ')');
+};
+copyFrom('data/shafts.json', 'data/shafts.json');
+copyFrom('docs/RASCHPETZER_DATA.md', 'docs/RASCHPETZER_DATA.md');
+copyFrom('docs/DATA_CREDIBILITY.md', 'docs/DATA_CREDIBILITY.md');
 
 // 3b. Cache-busting: every <script src> and stylesheet in dist/index.html is a fixed filename that never
 // changes between deploys (vendor/three.min.js, assets/data.bundle.js, ...), so a browser or
@@ -76,7 +88,7 @@ console.log('› cache-busted <script src> and stylesheet refs with ?v=' + versi
 // 4. Report.
 console.log('› copied into dist/:');
 for (const c of copied) {
-  const target = abs('dist/' + c.replace(/\/\s.*$/, ''));
+  const target = abs('dist/' + c.replace(/\/?\s.*$/, ''));
   let size = '';
   try { if (statSync(target).isFile()) size = ` (${statSync(target).size} bytes)`; } catch {}
   console.log('    ' + c + size);

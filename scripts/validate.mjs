@@ -1,17 +1,23 @@
-// Validate the app's data: the facts first (validate-facts.mjs, data/*.json), then the app's
-// own render config (data/render/*.json) and the cross-checks between them: render records
-// point at real facts and never override one, POI presentation keys and photo files, the
+// Validate the app's data. First the facts, with the database repo's own validator
+// (vendor/raschpetzer-database/scripts/validate.mjs: schemas, citation rules, credibility
+// invariants), at the commit the submodule is pinned to; the app stops there if they fail. Then
+// the app's own render config (data/render/*.json) and the cross-checks between them: render
+// records point at real facts and never override one, POI presentation keys and photo files, the
 // title-screen tour, and the diorama's copied geology values. Exits non-zero on any error.
 // Usage: node scripts/validate.mjs   (or: npm run validate)
 import { readFileSync, existsSync } from 'node:fs';
-import { validateFacts, checkRefs, report, isNum, inArea } from './validate-facts.mjs';
-import { ROOT, RENDER_DIR, loadJsonDir, assemble } from './ssot.mjs';
+import { ROOT, FACTS_DIR, RENDER_DIR, loadJsonDir, assemble, requireDatabase } from './ssot.mjs';
 
-const F = validateFacts();
+requireDatabase();
+const { validateFacts, checkRefs, report, isNum, inArea } = await import('../vendor/raschpetzer-database/scripts/validate.mjs');
+
+const F = validateFacts(FACTS_DIR);
+if (!report('Facts (raschpetzer-database)', F,
+  `Facts valid ✓  (raschpetzer-database: ${Object.keys(F.data).length} files, ${F.ids.shaftIds.size} shafts, ${F.ids.sourceIds.size} sources)`)) process.exit(1);
 const facts = F.data;
 const { shaftIds, poiIds } = F.ids;
-const errs = [...F.errs];
-const warns = [...F.warns];
+const errs = [];
+const warns = [];
 
 const render = loadJsonDir(RENDER_DIR);
 let data = {};
@@ -38,7 +44,7 @@ for (const [name, node] of Object.entries(render))
     'floatingMarker', 'tourName', 'tourExpand', 'tourPhoto', 'tourPhotoPlaceholder', 'tourPhotoCredit', 'photo', 'photoCredit', 'photoUrl']);
   for (const r of render.poi?.pois || []) {
     const at = `render/poi "${r.id}"`;
-    if (!poiIds.has(r.id)) errs.push(`${at} → no POI with this id in data/poi.json`);
+    if (!poiIds.has(r.id)) errs.push(`${at} → no POI with this id in the database's data/poi.json`);
     for (const k of Object.keys(r)) if (!POI_RENDER_KEYS.has(k)) errs.push(`${at} → unknown key "${k}" (add it to POI_RENDER_KEYS in scripts/validate.mjs if it is new)`);
   }
   const pois = data.poi?.pois || [];
@@ -125,6 +131,6 @@ for (const [name, node] of Object.entries(render))
 }
 
 
-const ok = report('SSOT', { errs, warns },
-  `SSOT valid ✓  (${Object.keys(facts).length} fact files + ${Object.keys(render).length} render files, ${shaftIds.size} shafts, ${F.ids.sourceIds.size} sources)`);
+const ok = report('App data', { errs, warns },
+  `App data valid ✓  (${Object.keys(render).length} render files over ${Object.keys(facts).length} fact files)`);
 if (!ok) process.exit(1);

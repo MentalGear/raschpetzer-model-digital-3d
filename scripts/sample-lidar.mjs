@@ -22,7 +22,7 @@ const LIDAR_DIR = new URL('data/lidar/', ROOT);
 const SAMPLES = new URL('samples.ndjson', LIDAR_DIR);
 const MANIFEST = new URL('manifest.json', LIDAR_DIR);
 const GEODATA = new URL('assets/geodata-walferdange.js', ROOT);
-const SHAFTS = new URL('data/shafts.json', ROOT);
+const SHAFTS = new URL('vendor/raschpetzer-database/data/shafts.json', ROOT);   // the facts (git submodule)
 const CA_BUNDLE = '/root/.ccr/ca-bundle.crt';
 
 const SOURCE = 'act-lidar-2019';

@@ -335,7 +335,7 @@
         // Near-level gallery floor (masl) from REAL longitude, for georeferenced (GeoData)
         // placement. Anchored at a surveyed shaft floor (gallery.floorAnchorShaft: P-4, 355.4 m),
         // constant 0.1% grade rising eastward, plus the two documented stepped falls (1 m under
-        // P4, 1.2 m under P6). scripts/validate-facts.mjs checks the floors against the same line.
+        // P4, 1.2 m under P6). The database validator (vendor/raschpetzer-database/scripts/validate.mjs) checks the floors against the same line.
         const FLOOR_ANCHOR = (a => ({ lon: a.geo.lon, masl: a.floorElevM }))(shaftById[SSOT.gallery.gallery.floorAnchorShaft]);
         function floorMaslAtLon(lon) {
             const g = SSOT.gallery.gallery;

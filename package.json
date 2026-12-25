@@ -9,7 +9,7 @@
     "predev": "node scripts/bake.mjs",
     "bake": "node scripts/bake.mjs",
     "validate": "node scripts/validate.mjs",
-    "validate:facts": "node scripts/validate-facts.mjs",
+    "validate:facts": "node vendor/raschpetzer-database/scripts/validate.mjs",
     "bundle:diff": "node scripts/bundle-diff.mjs",
     "sample:lidar": "node scripts/sample-lidar.mjs",
     "seed:lidar": "node scripts/sample-lidar.mjs --seed",
@@ -32,6 +32,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
+    "ajv": "8.17.1",
     "esbuild": "^0.25.0",
     "three": "0.187.0",
     "vite": "^5.4.11"
