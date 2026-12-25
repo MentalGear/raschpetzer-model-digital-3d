@@ -1,3 +1,4 @@
+        let lastGwPts = null;   // the groundwater line's path, for the animated flow
         // Geological cross-section on the camera-facing cut plane: real strata bands
         // (weathered rock / Luxembourg sandstone / marl+limestone / keuper) plus the
         // groundwater band that flows East toward the mother shaft. Semi-transparent so

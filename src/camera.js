@@ -25,6 +25,16 @@
             if (arc) pos.y += Math.sin(Math.PI * e) * arc * from.pos.distanceTo(to.pos);
             return { pos, target };
         }
+        function stopCamAnim() { camAnim = null; }
+        // One frame of a flyTo (from animate).
+        function stepCamAnim(now) {
+            if (!camAnim) return;
+            const k = camAnim.dur > 0 ? Math.min(1, (now - camAnim.t0) / camAnim.dur) : 1;
+            const q = camBlend({ pos: camAnim.fromP, target: camAnim.fromT }, { pos: camAnim.toP, target: camAnim.toT }, k);
+            camera.position.copy(q.pos); controls.target.copy(q.target);
+            if (k >= 1) camAnim = null;
+            noteCameraMoved(now);
+        }
         function camSet(pos, target) {
             camAnim = null;
             camera.position.copy(pos); controls.target.copy(target); camera.lookAt(target);
@@ -285,6 +295,37 @@
         // burst), separate from _camURLLastChange (the most recent one) — see the write
         // condition in animate() for why both are needed.
         let _camURLPending = false, _camURLLastChange = 0, _camURLPendingSince = 0;
+        // The camera moved (a controls 'change' or a frame of a flyTo): repaint the readout, and
+        // (re)arm the shareable-URL write.
+        function noteCameraMoved(now) {
+            _readoutDirty = true;
+            if (!_camURLPending) _camURLPendingSince = now;
+            _camURLPending = true; _camURLLastChange = now;
+        }
+        function cancelCameraURLWrite() { _camURLPending = false; }
+        // Camera readout: throttled repaint (~10 Hz) driven by OrbitControls 'change'
+        // events and the fly-to animation (from animate).
+        function paintCameraReadout(now) {
+            if (_readoutDirty && now - _readoutLastPaint > 100) {
+                updateCameraReadout();
+                _readoutDirty = false;
+                _readoutLastPaint = now;
+            }
+        }
+        // Shareable camera URL: debounced, not throttled — written once the camera has sat
+        // still for 3s since its last 'change' ... OR after 5s of this pending burst
+        // regardless, whichever comes first. The second clause is the actual fix for a real
+        // bug: OrbitControls' damping decay is FRAME-count-based, not wall-clock-based, so
+        // after a fast/large drag (or on a slower/lower-fps device) it can keep dispatching
+        // negligible 'change' events for many seconds — each one re-arming the first-clause
+        // 3s timer, so on its own that clause could starve forever and never write. The hard
+        // 5s cap guarantees a write happens soon after the interaction, even mid-coast.
+        function writeCameraURLWhenSettled(now) {
+            if (_camURLPending && !attract.on && (now - _camURLLastChange > 3000 || now - _camURLPendingSince > 5000)) {
+                setCameraURL();
+                _camURLPending = false;
+            }
+        }
         function updateCameraReadout() {
             const el = document.getElementById('camera-readout');
             if (!el) return;
@@ -300,9 +341,7 @@
             updateCameraReadout();
             updateCompassNeedle();
             controls.addEventListener('change', () => {
-                _readoutDirty = true;
-                if (!_camURLPending) _camURLPendingSince = performance.now();
-                _camURLPending = true; _camURLLastChange = performance.now();
+                noteCameraMoved(performance.now());
                 updateCompassNeedle(); updateCompass();
             });
             // Re-assert the Normal-mode tilt clamp when the user starts navigating again (the

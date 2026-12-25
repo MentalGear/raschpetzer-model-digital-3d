@@ -9,7 +9,6 @@
         // never lower than TOUR_MIN_AGL_M above the ground, no roll.
         const TOUR_MIN_AGL_M = 20;
         const TOUR_DRAFT_KEY = 'rasch-tour-path-';
-        let autoTownPoints = null;
         function tourPathData(name) {
             try { const d = localStorage.getItem(TOUR_DRAFT_KEY + name); if (d) return JSON.parse(d); } catch (e) {}
             const t = SSOT.tour && SSOT.tour.paths && SSOT.tour.paths[name];

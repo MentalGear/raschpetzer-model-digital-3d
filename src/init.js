@@ -1,3 +1,5 @@
+        let scene, camera, renderer, controls, modelGroup;   // created by init()
+        let contourMaterial, crossSectionMaterial;
         function init() {
             const container = document.getElementById('canvas-container');
 

@@ -103,6 +103,7 @@
         // the most). The heavy model rebuild only fires when the discrete shaft/gallery STATE
         // actually changes (state signature), so playback stays smooth between transitions.
         let tlT = 1, tlPlaying = false, tlRAF = null, tlLastTs = 0, tlSig = null;
+        function setTlT(t) { tlT = t; }   // the slider position only (the caller syncs the thumb)
         const TL_SWEEP_MS = 16000;
         function tlStateSig(year) {
             let s = (year >= 131 ? 'G' : '') + (year >= 140 && year <= 350 ? 'S' : '');

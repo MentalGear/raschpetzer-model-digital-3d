@@ -1,12 +1,7 @@
-        let contourMaterial, crossSectionMaterial;
-        let terrainFillMatRef = null;   // last-built fill surface material, for the vector export's terrain fill colour
-        let lastTerrainSeg = { x: 0, z: 0 };   // last terrain tessellation (dev density readout)
-        let subsurfaceGroup;                   // all man-made underground structures (x-ray unit)
-        let terrainFadeMats = [];   // fill + contour-line materials driven by the opacity slider
-        let xsecClipMats = [];      // terrain/strata materials the qanat cross-section cutaway also slices (besides subsurfaceGroup)
-        let lastBasePts = [];       // current build's main-gallery route polyline (qanat cross-section cutaway hole placement)
         // Board look: the shaft labels in priority order, and the camera state they were last decluttered for.
         let boardLabelList = [], _boardLabelKey = '';
+        // A new build's labels (in priority order): decluttered afresh on the next frame.
+        function setBoardLabels(list) { boardLabelList = list; _boardLabelKey = ''; }
         const _blV = new THREE.Vector3();
         // Hide any board-look shaft label whose screen rectangle would overlap a higher-priority one.
         // Runs only when the camera (or viewport) changed since the last check.
@@ -29,14 +24,11 @@
                 if (!hit) kept.push(r);
             });
         }
-        let xsecRouteZ = 0;          // route's characteristic Z (qanat cutaway's fixed lengthwise cut position)
-        let xsecHollowMinX = 0, xsecHollowMaxX = 0;   // X-range where the hollow reconstructed bore actually exists this build
         // --- Realistic PBR textures (loaded once; used only when params.pbr) --------------
         // Sandstone set (CC0, Poly Haven "sandstone_cracks") clads the rock-cut shafts to match
         // the surveyed shaft interiors (Brochure figs 6-7/6-8); a small procedural normal makes
         // the gallery read as flowing water. Baked to 512² WebP (~240 KB total). See docs.
         const TEX = {};
-        let waterMats = [];         // water materials whose normal scrolls in animate()
         function loadPBRTextures() {
             const L = new THREE.TextureLoader();
             const wrap = (t, srgb) => { t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -54,7 +46,6 @@
             TEX.wallRough  = wrap(L.load('assets/textures/sandstone_rough.webp'), false);
             [TEX.wallColor, TEX.wallNormal, TEX.wallRough].forEach(t => t.repeat.set(0.5, 0.5));
         }
-        let initialViewSet = false; // snap camera to the computed 0°-horizon default on first build
         const shaftMeshes = [];   // shaft cylinders, for hover/click raycasting
         const spotMeshes = [];    // springs / boreholes / resurgence pins, for click raycasting
         // Selection id for a spot: its kind, or 'poi-<id>' so each POI selects/deselects on its own.

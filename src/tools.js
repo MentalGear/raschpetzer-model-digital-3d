@@ -687,7 +687,11 @@
             }
             renderInfoPanel(rec);
             setSelectionURL('shaft', shaftId);
-            currentSelectedShaftId = shaftId;
+            markProfileShaft(shaftId);
+        }
+        // Highlight this shaft's tick in the Qanat Profile chart (when it is open).
+        function markProfileShaft(id) {
+            currentSelectedShaftId = id;
             rebuildProfilePanel();
         }
         // The geological-section image toggle is SHARED between the profile modal and the
@@ -701,7 +705,8 @@
         }
         function toggleProfileImg(cb) { setGeoSection(cb.checked); }
         // X-axis basis is PROFILE-ONLY; it never moves the georeferenced 3D shafts.
-        function setProfileXMode(sel) { profileXMode = sel.value; rebuildProfilePanel(); }
+        function setProfileXMode(sel) { setProfileXModeTo(sel.value); }
+        function setProfileXModeTo(mode) { profileXMode = mode; rebuildProfilePanel(); }
         function buildProfileSVG() {
             const anchored = profileXMode === 'schematic-anchored';
             const schematic = profileXMode === 'schematic' || anchored;
@@ -812,7 +817,6 @@
         // --- Animated water flow ---------------------------------------------
         let flowAnim = false, flowGroup = null, lastFlowTime = null;
         const flowState = [];                 // {curve, mesh, phase, dir, speed}
-        let lastQanatPts = null, lastGwPts = null;
         function initFlow() {
             flowGroup = new THREE.Group(); scene.add(flowGroup);
             document.getElementById('param-flowanim').addEventListener('change', e => {

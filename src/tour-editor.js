@@ -36,7 +36,7 @@
             controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI * 0.98;   // spots may look up a slope
             camSet(p.pos, p.look);
             tourEd.camMoved = false; tourEd.scrubView = false; tourEd.flying = null; teCamUI();
-            lastInteraction = performance.now();
+            markInteraction();
         }
         // Fly the camera to a spot (time grows with the distance), then land exactly on its view.
         function teFly(s) {
@@ -311,7 +311,7 @@
             tourEd.open = true;
             tourEd.lib = toursLoad();
             tourEd.saved = resume && resume.saved || viewSnapshot();
-            camAnim = null;
+            stopCamAnim();
             camera.fov = ATTRACT_FOV; camera.far = 5000; camera.updateProjectionMatrix();   // the title screen's lens, so framing matches
             scene.background = new THREE.Color(ATTRACT_BG); ensureSky().visible = true;
             document.body.classList.add('tour-editing'); document.body.classList.remove('drawer-open');

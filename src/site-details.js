@@ -3,7 +3,6 @@
         // downslope. Two looks of the same buildings: from afar a ghost (see-through, outlined: nothing
         // of it is excavated); at the villa a detailed one (solid, plaster / tile / stone, doors and
         // windows). updateVillaLook() cross-fades them as the camera arrives at / leaves the villa.
-        let villaAnchor = null;   // where the villa's house stands (scene), for the tour's villa stop
         // A dashed ribbon draped on the ground from scene point a to b (dashes, gaps and width in metres):
         // the assumed water line's real-width dashes (a 1-px dashed line vanished over the aerial photo).
         // extendM lengthens each dash at both ends (an outline under the dashes).
@@ -82,6 +81,8 @@
         const shaftMarkers = { k: 0, last: 0, list: [], mats: {} };
         const SM_PX = { pin: 40, pinR: 1.3, rim: 1.2, head: 4.6, ringIn: 7.5, ringOut: 10.5, fill: 7.5, ringM: 1.3 };
         let _smGeo = null;
+        // A rebuild starts the markers afresh (the old build's are disposed with the model).
+        function resetShaftMarkers() { shaftMarkers.list = []; shaftMarkers.mats = {}; _smGeo = null; }
         function shaftMarkerGeo() {
             if (_smGeo) return _smGeo;
             const P = SM_PX, flat = g => g.rotateX(-Math.PI / 2);

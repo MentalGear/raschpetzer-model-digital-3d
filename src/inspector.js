@@ -158,8 +158,7 @@
                     renderInfoPanel(shaftById[name]);
                     setSelectionURL('shaft', name);
                     // Keep the Qanat Profile chart's highlighted tick in sync, in case it's open.
-                    currentSelectedShaftId = name;
-                    rebuildProfilePanel();
+                    markProfileShaft(name);
                     return;
                 }
                 const shit = pickSpot(ev);   // springs / boreholes / resurgence

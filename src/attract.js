@@ -34,6 +34,8 @@
         }
         const attract = { loading: false, on: false, shots: [], idx: -1, shotStart: 0, from: null, saved: null, pose: null };
         let lastInteraction = performance.now();
+        function markInteraction() { lastInteraction = performance.now(); }   // the visitor did something: the idle timer starts again
+        let autoTownPoints = null;   // the built-in town flight's points (the editor's "Load the built-in flight")
         // Camera pose on a sphere around `target`: az 0° = from the south (+Z), el = elevation.
         function orbitPose(target, dist, elDeg, azDeg) {
             const el = THREE.MathUtils.degToRad(elDeg), az = THREE.MathUtils.degToRad(azDeg);
@@ -293,11 +295,11 @@
             attract.capKey = undefined;
             scene.background = new THREE.Color(ATTRACT_BG);
             scene.fog = new THREE.Fog(ATTRACT_BG, 200, 900);
-            _camURLPending = false;   // never write the tour's camera into the shareable URL
+            cancelCameraURLWrite();   // never write the tour's camera into the shareable URL
             resetInspectorToEmpty(); setPanelMode('views'); closeAllModals();
             document.body.classList.remove('drawer-open');
             document.body.classList.add('attract');
-            controls.enabled = false; camAnim = null;
+            controls.enabled = false; stopCamAnim();
             // A wider, cinematic lens for the tour (the explore view's 14° telephoto can't hold
             // the town and the plateau 1.4 km behind it in one frame).
             camera.fov = ATTRACT_FOV; camera.far = 5000; camera.updateProjectionMatrix();

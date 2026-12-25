@@ -1,4 +1,3 @@
-        let scene, camera, renderer, controls, modelGroup;
         // Selection highlight: a single camera-facing ring, repositioned at the raycast hit
         // point of whatever was clicked (shaft, spring/villa, gallery cross-section hotspot) —
         // one mechanism for every inspectable type instead of type-specific highlight logic per

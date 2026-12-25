@@ -305,7 +305,6 @@
             // calibrate so the tallest shaft maps to QANAT.maxDepthM
             return QANAT.maxDepthM / Math.max(0.001, maxShaftLenUnits);
         }
-        let maxShaftLenUnits = 5; // updated each rebuild (procedural calibration)
 
         // REAL_FLOOR / REAL_DEPTH now come from the SSOT (see top of script).
         // Real surface elevation (m) at a model surface height: GeoData is true metres;
