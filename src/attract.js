@@ -49,7 +49,7 @@
             const here = poiGroups.find(pg => pg.kiosk);
             // 1. From the town to the site, in ONE continuous flight. The camera always looks at
             // the Raschpëtzer (the whole-site marker) up the hill while it glides back from the
-            // kiosk and then low over the town hall and the sports complex (data/poi.json
+            // kiosk and then low over the town hall and the sports complex (data/render/poi.json
             // landmarks with `tour: true`) — just high enough that each landmark's orb and its
             // roof pass by at the bottom of the frame, no stop, no extra caption — and then
             // climbs away toward the plateau.
@@ -271,7 +271,7 @@
         function startAttract() {
             if (attract.on || !camera) return;
             if (tourEd.open) tourEdClose();
-            // Which tour: the editor's "Play" > the one starred for the title screen > data/tour.json
+            // Which tour: the editor's "Play" > the one starred for the title screen > data/render/tour.json
             // `defaultTour` > the built-in one (buildAttractShots).
             attract.tour = tourEd.playing ? tourEd.playing.tour : kioskTour();
             attract.saved = viewSnapshot();

@@ -1,0 +1,122 @@
+{
+  "_doc": "Rendering-only part of poi.json, one record per POI matched by id (merged into SSOT.poi.pois by scripts/bake.mjs). `icon` is drawn on the small (at-rest) marker; `color` is its colour. A POI's `photo` (a path under assets/poi/, with `photoCredit` and `photoUrl`) fills the enlarged circle while it is ACTIVE (selected, or the current stop of the title tour), falling back to the icon if there is none or it fails to load. `tourPhoto` (+ `tourPhotoCredit`) is the picture shown in the title tour's caption card at that stop (`tourPhotoPlaceholder: true` marks a stand-in until a real photo is supplied). `site: true` marks the single whole-site marker shown INSTEAD of the detailed POIs when the camera is far away (e.g. from the town / kiosk) — the details fade in as you get closer (SITE_LOD). `kiosk: true` marks the 'You are here' marker (always shown, never decluttered away). Optional `lift` (default 1) raises the circle higher above its ground point — used to stagger markers that sit close together. `buildingRadius` (m) on landmarks: the town's 3D buildings are drawn as faint ghosts EXCEPT those within this radius of a landmark, which stay solid and textured. `landmark: true` marks a well-known town place used for orientation: shown in the far/town view with the whole-site marker, hidden among the on-site details; with `tour: true` it is a stop of the title tour. `tourName` / `tourExpand: false` rename it in the tour / keep it small there. `floatingMarker: false` draws no floating circle / name label: it is only a landmark area (its `buildingRadius` buildings stay solid).",
+  "pois": [
+    {
+      "id": "you-are-here",
+      "icon": "here",
+      "color": "#d62828",
+      "kiosk": true,
+      "tourPhoto": "assets/poi/placeholder.webp",
+      "tourPhotoPlaceholder": true
+    },
+    {
+      "id": "raschpetzer-site",
+      "icon": "site",
+      "color": "#a8322a",
+      "site": true,
+      "lift": 0.6,
+      "tourPhoto": "assets/poi/gallery-waterfall.webp",
+      "tourPhotoCredit": "GilPe, CC BY-SA 4.0, via Wikimedia Commons — “Walferdange, Grünewald, Raschpëtzer (107).jpg”"
+    },
+    {
+      "id": "sports-hall",
+      "icon": "runner",
+      "color": "#5b6475",
+      "landmark": true,
+      "tour": true,
+      "buildingRadius": 75,
+      "tourPhoto": "assets/poi/placeholder.webp",
+      "tourPhotoPlaceholder": true
+    },
+    {
+      "id": "castle",
+      "icon": "landmark",
+      "color": "#5b6475",
+      "landmark": true,
+      "floatingMarker": false,
+      "buildingRadius": 108
+    },
+    {
+      "id": "station",
+      "tourName": "Walfer Train Station",
+      "tourExpand": false,
+      "icon": "train",
+      "color": "#5b6475",
+      "landmark": true,
+      "buildingRadius": 35
+    },
+    {
+      "id": "church",
+      "icon": "church",
+      "color": "#5b6475",
+      "landmark": true,
+      "buildingRadius": 32
+    },
+    {
+      "id": "parking",
+      "icon": "parking",
+      "color": "#1f5fbf",
+      "photo": "assets/poi/parking-sign.webp",
+      "photoCredit": "GilPe, CC BY-SA 4.0, via Wikimedia Commons — “Walferdange, Grünewald, Raschpëtzer (102).jpg”",
+      "photoUrl": "https://commons.wikimedia.org/wiki/File:Walferdange,_Gr%C3%BCnewald,_Raschp%C3%ABtzer_(102).jpg",
+      "tourPhoto": "assets/poi/trail-sign.webp",
+      "tourPhotoCredit": "GilPe, CC BY-SA 4.0, via Wikimedia Commons — “Walferdange, Grünewald, Raschpëtzer (103).jpg”"
+    },
+    {
+      "id": "p5",
+      "icon": "shaft",
+      "color": "#2b2b2b",
+      "photo": "assets/poi/p5-cover.webp",
+      "photoCredit": "GilPe, CC BY-SA 4.0, via Wikimedia Commons — “Walferdange, Grünewald, Raschpëtzer (Puits 05).jpg”",
+      "photoUrl": "https://commons.wikimedia.org/wiki/File:Walferdange,_Gr%C3%BCnewald,_Raschp%C3%ABtzer_(Puits_05).jpg",
+      "tourPhoto": "assets/poi/p5-cover.webp",
+      "tourPhotoCredit": "GilPe, CC BY-SA 4.0, via Wikimedia Commons — “Walferdange, Grünewald, Raschpëtzer (Puits 05).jpg”"
+    },
+    {
+      "id": "visitor-gallery",
+      "icon": "gallery",
+      "color": "#8a3b12",
+      "lift": 1.7,
+      "tourPhoto": "assets/poi/gallery-entrance.webp",
+      "tourPhotoCredit": "Project photo"
+    },
+    {
+      "id": "spring",
+      "icon": "spring",
+      "color": "#0a9bc4",
+      "photo": "assets/poi/spring-outflow.webp",
+      "photoCredit": "GilPe, CC BY-SA 4.0, via Wikimedia Commons — “Walferdange, Grünewald, Raschpëtzer (104).jpg”",
+      "photoUrl": "https://commons.wikimedia.org/wiki/File:Walferdange,_Gr%C3%BCnewald,_Raschp%C3%ABtzer_(104).jpg",
+      "tourPhoto": "assets/poi/spring-pond.webp",
+      "tourPhotoCredit": "GilPe, CC BY-SA 4.0, via Wikimedia Commons — “Walferdange, Grünewald, Raschpëtzer (105).jpg”"
+    },
+    {
+      "id": "p-4",
+      "icon": "shaft",
+      "color": "#2b2b2b",
+      "photo": "assets/poi/p-4-interior.webp",
+      "photoCredit": "GilPe, CC BY-SA 4.0, via Wikimedia Commons — “Walferdange, Grünewald, Raschpëtzer (Puits -04 intérieur).jpg”",
+      "photoUrl": "https://commons.wikimedia.org/wiki/File:Walferdange,_Gr%C3%BCnewald,_Raschp%C3%ABtzer_(Puits_-04_int%C3%A9rieur).jpg",
+      "lift": 1.35,
+      "tourPhoto": "assets/poi/p-4-cover.webp",
+      "tourPhotoCredit": "GilPe, CC BY-SA 4.0, via Wikimedia Commons — “Walferdange, Grünewald, Raschpëtzer (Puits -04).jpg”"
+    },
+    {
+      "id": "dauvebur",
+      "icon": "spring",
+      "color": "#0a9bc4",
+      "tourPhoto": "assets/poi/placeholder.webp",
+      "tourPhotoPlaceholder": true
+    },
+    {
+      "id": "bus-stop",
+      "icon": "bus",
+      "color": "#0b6e4f"
+    },
+    {
+      "id": "parking-east",
+      "icon": "parking",
+      "color": "#1f5fbf"
+    }
+  ]
+}

@@ -5,7 +5,7 @@
         const SSOT = window.SSOT;
         const MODEL_CONFIG = SSOT['model-config'] || {};
 
-        // Visualization colours (single source: model-config.json), with safe fallbacks.
+        // Visualization colours (single source: data/render/model-config.json), with safe fallbacks.
         const COL = Object.assign({
             contour: '#9c6233', contourIndex: '#5e3414', shaft: '#f2a93b', qanat: '#1d6fd6',
             groundwater: '#2bb0f0', auxChannel: '#8aa0b4', flowQanat: '#2fa8ff',

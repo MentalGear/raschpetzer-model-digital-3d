@@ -1,6 +1,7 @@
 {
-  "_doc": "VISUALIZATION-ONLY config. Nothing here is citable — it only affects how the picture looks. Facts live in the other data/*.json files and are joined here by id/code.",
+  "_doc": "VISUALIZATION-ONLY config. Nothing here is citable — it only affects how the picture looks. Facts live in data/*.json (the files one level up) and are joined here by id/code.",
   "camera": { "fov": 14, "position": [0, 24, 104], "target": [0, 6, 0], "near": 1, "far": 1000 },
+  "geoBBox": { "west": 6.138, "east": 6.162, "south": 49.6618, "north": 49.6708, "_note": "WGS84 extent of the baked LiDAR terrain grid (assets/geodata-walferdange.js) and of the map drapes baked for it. Read by the app (GEO_BBOX) and the bake-*.mjs scripts." },
   "background": "#f5f0ea",
   "backgroundDark": "#20242c",
   "sceneScale": {

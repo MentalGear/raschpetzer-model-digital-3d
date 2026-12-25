@@ -97,7 +97,7 @@
         // water line as g: the board draws the water-bearing sandstone down to it):
         // [[top, bottom, bandKey], …] (the sandstone split into a dry and a water-bearing part).
         // The board look's strata at scene x, as the site's information panel draws them (an
-        // ILLUSTRATIVE trace, data/geology.json boardProfile), registered to the shafts: each
+        // ILLUSTRATIVE trace, data/render/geology.json boardProfile), registered to the shafts: each
         // sample sits t of the way between two shafts and gives its boundaries as fractions of the
         // local shaft frame (0 = gallery floor, 1 = shaft heads). → {ground, cap, teal, base} in
         // scene y (cap null = no sandstone). null when it can't be placed (no real terrain).

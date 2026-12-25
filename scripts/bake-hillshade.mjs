@@ -6,10 +6,11 @@
 //
 // Committed to the repo (the static build never refetches). Network required.
 // Usage: node scripts/bake-hillshade.mjs
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
-// Must match index.html GEO_BBOX so the drape's per-vertex UV = lon/lat fraction.
-const GEO_BBOX = { west: 6.138, east: 6.162, south: 49.6618, north: 49.6708 };
+// The terrain grid's extent, single-sourced in data/render/model-config.json (geoBBox; the app reads the same).
+const { west, east, south, north } = JSON.parse(readFileSync(new URL('../data/render/model-config.json', import.meta.url), 'utf8')).geoBBox;
+const GEO_BBOX = { west, east, south, north };
 const LAYER = 'EL_ElevationGridCoverage_DTM_2019';   // same epoch as the baked terrain grid
 const WIDTH = 4096;   // ~0.42 m/px over the window — near the native 0.5 m DTM resolution
 
@@ -30,7 +31,7 @@ const url = 'https://wms.inspire.geoportail.lu/geoserver/el/ows'
   + '&format=image/jpeg';
 
 const OUT_IMG = new URL('../assets/hillshade-walferdange.jpg', import.meta.url);
-const OUT_META = new URL('../data/hillshade.json', import.meta.url);
+const OUT_META = new URL('../data/render/hillshade.json', import.meta.url);
 
 console.log('› fetching LiDAR DTM relief', LAYER, WIDTH + '×' + HEIGHT, '…');
 const res = await fetch(url);
@@ -68,4 +69,4 @@ const meta = {
   }
 };
 writeFileSync(OUT_META, JSON.stringify(meta, null, 2) + '\n');
-console.log('› wrote data/hillshade.json');
+console.log('› wrote data/render/hillshade.json');

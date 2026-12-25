@@ -349,7 +349,7 @@
                 buildingsGroup.add(mesh, ghost);
             };
             bldRecs = [];
-            // Landmark buildings (stay solid when the town is ghosted): within data/poi.json
+            // Landmark buildings (stay solid when the town is ghosted): within data/render/poi.json
             // `buildingRadius` metres of a landmark POI.
             const mU = metersPerUnitH();
             const lmk = ((SSOT.poi && SSOT.poi.pois) || []).filter(p => p.landmark && p.geo);

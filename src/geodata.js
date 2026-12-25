@@ -148,7 +148,8 @@
         // West edge sits in the Alzette valley (~226 m), east on the Pëtschend
         // plateau (~440 m). Matches geodata-walferdange.js.
         // LiDAR corridor grid (ACT 2019 0.5 m DTM, re-baked). Full sampled extent:
-        const GEO_BBOX = { west: 6.138, east: 6.162, south: 49.6618, north: 49.6708 };
+        // Single-sourced in data/render/model-config.json (geoBBox), with the bake-*.mjs scripts.
+        const GEO_BBOX = MODEL_CONFIG.geoBBox;
 
         // Default rendered window = a 1000 m SQUARE patch of ground centred on the grid at
         // "Surrounding area" = 1x, framing the ~300 m qanat. `lon` sets the E–W span; the N–S
@@ -332,9 +333,10 @@
             return e;
         }
         // Near-level gallery floor (masl) from REAL longitude, for georeferenced (GeoData)
-        // placement. Anchored at P-4's surveyed floor (355.4 m), constant 0.1% grade rising
-        // eastward, plus the two documented stepped falls (1 m under P4, 1.2 m under P6).
-        const FLOOR_ANCHOR = { lon: 6.148369, masl: 355.4 };   // P-4 surveyed
+        // placement. Anchored at a surveyed shaft floor (gallery.floorAnchorShaft: P-4, 355.4 m),
+        // constant 0.1% grade rising eastward, plus the two documented stepped falls (1 m under
+        // P4, 1.2 m under P6). scripts/validate-facts.mjs checks the floors against the same line.
+        const FLOOR_ANCHOR = (a => ({ lon: a.geo.lon, masl: a.floorElevM }))(shaftById[SSOT.gallery.gallery.floorAnchorShaft]);
         function floorMaslAtLon(lon) {
             const g = SSOT.gallery.gallery;
             const mPerDegLon = 111320 * Math.cos(GEO_BBOX.south * Math.PI / 180);

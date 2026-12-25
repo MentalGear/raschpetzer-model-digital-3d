@@ -2,7 +2,9 @@ name: Validate SSOT
 
 # Gates the credibility-derived invariants (see docs/DATA_CREDIBILITY.md) on every
 # change to the data or its scripts, so the checks actually block regressions, and
-# checks that the generated files in the repo are the ones the data produces.
+# checks that the generated files in the repo are the ones the data produces. The facts
+# (data/*.json) are validated on their own first, without data/render/, because they will
+# move to the raschpetzer-database repo; then the app's render config and the cross-checks.
 on:
   push:
     paths:
@@ -35,7 +37,9 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - name: Validate the SSOT (referential integrity + credibility invariants)
+      - name: Validate the facts alone (data/*.json, as the database repo will)
+        run: node scripts/validate-facts.mjs
+      - name: Validate the app data (render config + cross-checks with the facts)
         run: node scripts/validate.mjs
       - name: Bake (bundle + docs regenerate cleanly)
         run: node scripts/bake.mjs

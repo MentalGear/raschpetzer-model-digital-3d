@@ -4,7 +4,7 @@
         // map window, vertical exaggeration or the W↔E flip:
         //   { lookAt: 'site' | 'keys', style: 'smooth' | 'straight', duration: s,
         //     keys: [{ lat, lon, agl, via?, look?: { lat, lon, agl } }] }
-        // Source: the editor's draft in this browser (localStorage) if any, else data/tour.json.
+        // Source: the editor's draft in this browser (localStorage) if any, else data/render/tour.json.
         // Playback guards: constant speed along the path (arc length), eased start/stop,
         // never lower than TOUR_MIN_AGL_M above the ground, no roll.
         const TOUR_MIN_AGL_M = 20;
@@ -103,7 +103,7 @@
                     stations.push({ label: k.station, at, until: at + 7, poiId: k.poiId || null });
                 }
             });
-            // The foot path (data/tour.json walkway.caption): described while it is drawn on the ground.
+            // The foot path (data/render/tour.json walkway.caption): described while it is drawn on the ground.
             const W = name === 'town' && SSOT.tour && SSOT.tour.walkway;
             if (W && W.caption && keyTimes[W.fromKey]) {
                 const end = keyTimes[W.toKey] ? keyTimes[W.toKey].arrive : total;
@@ -149,7 +149,7 @@
         // previous spot's scene. While editing, the normal right panel IS the selected spot's scene.
         // Tours live in this browser (localStorage; added photos in IndexedDB) and travel as .json
         // files (export / import, photos packed in). One can be starred to play on this browser's
-        // title screen; data/tour.json `defaultTour` (same format as one exported tour) makes one the
+        // title screen; data/render/tour.json `defaultTour` (same format as one exported tour) makes one the
         // default everywhere. Without either, the title screen plays the built-in tour.
         const TOURS_KEY = 'rasch-tours-v1';
         const TOUR_SCENE_KEYS = ['baseLayer', 'showContourLines', 'contourSpacing', 'overlay', 'showPaths', 'showPois', 'poiScale',
@@ -234,7 +234,7 @@
             try { localStorage.setItem(TOURS_KEY, JSON.stringify(tourEd.lib)); tourEd.saveFailed = false; return true; }
             catch (e) { tourEd.saveFailed = true; teToast('This browser refused to save (storage full?) — export the tour to keep it'); return false; }
         }
-        // The tour the title screen plays: starred here > data/tour.json `defaultTour` > (null =) built-in.
+        // The tour the title screen plays: starred here > data/render/tour.json `defaultTour` > (null =) built-in.
         function kioskTour() {
             const lib = toursLoad(), t = lib.tours.find(x => x.id === lib.activeId);
             if (t && t.spots && t.spots.length) return t;
@@ -418,7 +418,7 @@
             const spots = [], geo = v => sceneToGeoKey(v), W = SSOT.tour && SSOT.tour.walkway;
             const photoOf = (src, credit, ph) => src && !ph ? { src, credit: credit || '' } : null;   // stand-in photos are not copied
             shots.forEach(sh => {
-                if (sh.keyTimes && sh.sampleT) {   // the town flight (data/tour.json paths.town)
+                if (sh.keyTimes && sh.sampleT) {   // the town flight (data/render/tour.json paths.town)
                     const P = tourPathData('town') || { keys: [] };
                     let lastCap = null;
                     P.keys.forEach((k, i) => {
@@ -458,7 +458,7 @@
             spots.forEach(s => { s.id = tourUid('s'); });
             return { id: 'builtin', name: 'Built-in tour', created: Date.now(), updated: Date.now(), spots: tourMinimize(spots) };
         }
-        // An old camera path (the former path editor / data/tour.json paths.town) as a tour.
+        // An old camera path (the former path editor / data/render/tour.json paths.town) as a tour.
         function tourFromPath(P, name) {
             const look = siteGeoLook(), n = Math.max(1, (P.keys || []).length - 1);
             return { name: name || 'Camera path', spots: (P.keys || []).map((k, i) => ({ type: i === 0 || k.station ? 'stop' : 'fly',

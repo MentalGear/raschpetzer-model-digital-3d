@@ -9,6 +9,8 @@
     "predev": "node scripts/bake.mjs",
     "bake": "node scripts/bake.mjs",
     "validate": "node scripts/validate.mjs",
+    "validate:facts": "node scripts/validate-facts.mjs",
+    "bundle:diff": "node scripts/bundle-diff.mjs",
     "sample:lidar": "node scripts/sample-lidar.mjs",
     "seed:lidar": "node scripts/sample-lidar.mjs --seed",
     "bake:lidar": "node scripts/bake-lidar.mjs",
