@@ -106,6 +106,7 @@ export function makeContext(cfg, shaftsJson, shaftId, platformsMode = 'auto') {
   if (ctx.story.outgoing === 'east' && !ctx.neighbours.east) ctx.story.outgoing = null;
   ctx.hasBreakthrough = !!(ctx.story.breakthrough && ctx.story.incoming);
   ctx.narrowingsDocumented = !!pinfo.documented;
+  ctx.FLOOR = cfg.floor ? floorSetup(cfg.floor, ctx.hasBreakthrough) : null;
   return ctx;
 }
 function ringDepths(ctx) { const out = []; for (let d = 3; d < ctx.depth - 1.5; d += ctx.cfg.shaft.ringSpacingM) out.push(d); return out; }
@@ -114,7 +115,8 @@ function ringDepths(ctx) { const out = []; for (let d = 3; d < ctx.depth - 1.5; 
 const MATS = {};
 const LIN = { ground_flock: [0.117, 0.188, 0.025, 0.95], section_paint: [0.521, 0.716, 0.888, 0.85], rock_hewn: [0.434, 0.301, 0.133, 0.9],
   spoil_sandstone: [0.552, 0.361, 0.144, 0.95], wood_weathered: [0.195, 0.114, 0.06, 0.8], rope_hemp: [0.462, 0.323, 0.138, 0.85],
-  base_walnut: [0.102, 0.042, 0.016, 0.35], enamel_black: [0.008, 0.007, 0.006, 0.5], brass: [0.584, 0.352, 0.068, 0.32], backstop: [0.0, 0.0, 0.0, 1.0] };
+  base_walnut: [0.102, 0.042, 0.016, 0.35], enamel_black: [0.008, 0.007, 0.006, 0.5], brass: [0.584, 0.352, 0.068, 0.32], backstop: [0.0, 0.0, 0.0, 1.0],
+  floor_marl: [1.0, 1.0, 1.0, 0.85], sandstone_chunk: [0.48, 0.30, 0.12, 0.9] };
 export function mat(name) {
   if (!MATS[name]) { const [r, g, b, ro] = LIN[name]; MATS[name] = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(r, g, b), roughness: ro }); MATS[name].name = name; }
   return MATS[name];
@@ -248,7 +250,7 @@ function profile(ctx, x, west) {
     const yy = Math.pow(Math.abs(cy), 2 / ex), zz = Math.sign(sz) * Math.pow(Math.abs(sz), 2 / ex);
     const zrel = (zz + 1) / 2, half = (wf + (wc - wf) * zrel) / 2;
     let y = yy * half, z = ctx.Z_FLOOR + zrel * hh;
-    if (zz < -0.97) z = ctx.Z_FLOOR + mudAt(x, y);
+    if (zz < -0.97) z = ctx.Z_FLOOR + (!ctx.FLOOR ? mudAt(x, y) : j === 0 ? floorH(ctx, x, 0.003) - 0.004 : floorH(ctx, x, y) - 0.035);   // with a floor skin (buildFloor) the rock floor sits just below it; on the cut plane it follows the skin (organic opening edge)
     else { const d = wallD(ctx, x, zrel, 1, s0, west); y += d * Math.min(1, yy * 1.5); z += d * Math.max(0, zz); }
     if (j === NP) y = 0;
     out.push([Math.max(0, y), z]);
@@ -326,12 +328,147 @@ export function buildGalleries(ctx) {
   { const R_ = rnd(31);   // r5: 5 fresh chips on the P5 side below the hole (critic r4 check 2)
     for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035 + 0.03 * R_(), 0), mat('rock_hewn'));
       const x = se + 0.04 + 0.22 * R_(), y = 0.04 + 0.3 * R_(); c.scale.set(1, 1, 0.55); c.rotation.set(R_() * 3, R_() * 3, R_() * 3);
-      c.position.set(x, y, ctx.Z_FLOOR + mudAt(x, y) + 0.008); c.name = 'chip_p5'; extra.push(c); } }
+      c.position.set(x, y, ctx.Z_FLOOR + floorH(ctx, x, y) + 0.008); c.name = 'chip_p5'; extra.push(c); } }
   const holeOutline = [], hx = (sw + se) / 2;   // r5: ragged void on the cut face, ~0.4 x 0.36 m (critic: >= 21 x 18 px)
   for (let k = 0; k < 36; k++) { const a = 2 * Math.PI * k / 36, rr = 1 + 0.22 * sn(Math.cos(a) * 2.5, Math.sin(a) * 2.5, 6.1) + 0.1 * sn(Math.cos(a) * 7, Math.sin(a) * 7, 2.2);
     holeOutline.push([hx + 0.21 * rr * Math.cos(a), pz + 0.18 * rr * Math.sin(a)]); }
   ctx.galOutline = { east, west, hole: holeOutline };
   return [east.mesh, west.mesh, hole, ...extra];
+}
+// ---------------- gallery floor at construction time (diorama.json floor; science ruling SCIENCE_FACTS.md section 9) ----------------
+// A dense heightfield 'skin' of wet trodden marl over the (flat) rock floor of the tubes, with a shallow runnel carrying the seepage
+// water west, a sump at the shaft foot and a few puddles. The water is a flat-per-slice resin surface: where the noisy mud rises
+// above it, the mud hides it, so every shoreline is organic.
+function resample(path, step = 0.03) {   // Chaikin-smoothed, evenly resampled, gently meandering polyline
+  let p = path.map((q) => q.slice());
+  for (let it = 0; it < 3; it++) { const o = [p[0]]; for (let i = 0; i < p.length - 1; i++) { const [a, b] = [p[i], p[i + 1]];
+    o.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]], [0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]); } o.push(p.at(-1)); p = o; }
+  const out = [], S = []; let acc = 0;
+  for (let i = 0; i < p.length - 1; i++) { const [ax, ay] = p[i], [bx, by] = p[i + 1], L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / step));
+    for (let k = 0; k < n; k++) { const t = k / n, x = ax + (bx - ax) * t; out.push([x, ay + (by - ay) * t + 0.025 * sn(x * 2.6, 0.0, 7.7)]); S.push(acc + L * t); } acc += L; }
+  out.push(p.at(-1)); S.push(acc);
+  return { pts: out, S, L: acc };
+}
+function floorSetup(F, breakthrough) {
+  let runs = F.runs.map((r) => ({ ...r }));
+  if (!breakthrough && runs.length > 1) {   // no septum: one continuous runnel past the shaft foot, no sump
+    runs = [{ ...runs[0], path: [...runs[0].path, ...runs.slice(1).flatMap((r) => r.path)], bottomM: [runs[0].bottomM[0], runs.at(-1).bottomM[1]] }]; }
+  runs = runs.map((r) => { const R = resample(r.path); const x0 = Math.min(...R.pts.map((q) => q[0])) - 0.3, x1 = Math.max(...R.pts.map((q) => q[0])) + 0.3; return { ...r, ...R, x0, x1 }; });
+  const sump = F.sump && (breakthrough || !F.sump.onlyWithBreakthrough) ? F.sump : null;
+  const pools = [...(sump ? [{ x: sump.x, y: sump.y, r: sump.rM, b: sump.bottomM, lev: sump.waterLevelM, sump: true }] : []),
+    ...(F.puddles || []).map(([x, y, r]) => ({ x, y, r, b: F.puddleBottomM, lev: F.puddleLevelM }))];
+  return { runs, pools, F };
+}
+function runAt(run, x, y) {   // nearest point on a run: distance, arc length, tangent (downstream)
+  let best = 1e9, bi = 0; const P = run.pts;
+  for (let i = 0; i < P.length; i += 2) { const d = (P[i][0] - x) ** 2 + (P[i][1] - y) ** 2; if (d < best) { best = d; bi = i; } }
+  const i0 = Math.max(0, bi - 2), i1 = Math.min(P.length - 1, bi + 2); best = 1e9;
+  for (let i = i0; i <= i1; i++) { const d = (P[i][0] - x) ** 2 + (P[i][1] - y) ** 2; if (d < best) { best = d; bi = i; } }
+  const a = P[Math.max(0, bi - 1)], b = P[Math.min(P.length - 1, bi + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  return { d: Math.sqrt(best), s: run.S[bi], tx: (b[0] - a[0]) / L, ty: (b[1] - a[1]) / L, t: run.S[bi] / run.L };
+}
+const runHalfW = (run, t, s) => run.halfWidthM[0] + (run.halfWidthM[1] - run.halfWidthM[0]) * t + 0.02 * sn(s * 3.1, 1.0, 4.4);
+const runBottom = (run, t) => run.bottomM[0] + (run.bottomM[1] - run.bottomM[0]) * t;
+function poolD(P, x, y) { const a = Math.atan2(y - P.y, x - P.x); return Math.hypot(x - P.x, y - P.y) / (P.r * (1 + 0.22 * sn(Math.cos(a) * 1.6 + P.x, Math.sin(a) * 1.6, 3.3) + 0.08 * sn(Math.cos(a) * 5, Math.sin(a) * 5, 1.1))); }
+// floor height above Z_FLOOR at (x, y)
+export function floorH(ctx, x, y) {
+  let h = mudAt(x, y);
+  if (ctx.FLOOR) h += 0.012 * vn(x * 13, y * 13, 3.7) + 0.01 * Math.max(0, vn(x * 26, y * 26, 4.9) - 0.45);   // trodden clods and pick spoil, 1-2 cm
+  const FL = ctx.FLOOR; if (!FL) return h;
+  for (const r of FL.runs) { if (x < r.x0 || x > r.x1) continue; const q = runAt(r, x, y), w = runHalfW(r, q.t, q.s);
+    h = Math.min(h, runBottom(r, q.t) + (h - runBottom(r, q.t)) * sstep(w * 0.75, w + 0.04, q.d)); }
+  for (const P of FL.pools) { const dn = poolD(P, x, y); if (dn < 1.6) h = Math.min(h, P.b + (h - P.b) * sstep(0.55, 1.25, dn)); }
+  return h;
+}
+// water level above Z_FLOOR at (x, y), or null where there is no water body
+export function waterAt(ctx, x, y) {
+  const FL = ctx.FLOOR; if (!FL) return null; let lev = null;
+  for (const r of FL.runs) { if (x < r.x0 || x > r.x1) continue; const q = runAt(r, x, y); if (q.d < runHalfW(r, q.t, q.s) + 0.06) lev = Math.max(lev ?? -1, runBottom(r, q.t) + r.waterDepthM); }
+  for (const P of FL.pools) if (poolD(P, x, y) < 1.3) lev = Math.max(lev ?? -1, P.lev);
+  return lev !== null && lev > floorH(ctx, x, y) ? lev : null;
+}
+export function buildFloor(ctx) {
+  const FL = ctx.FLOOR; if (!FL) return null;
+  const G = ctx.G, xw = ctx.X0 + (G.westEndInsetM ?? 0.3) - 0.06, xe = G.eastEndX + 0.12, [sw] = G.septum;
+  const nx = Math.round((xe - xw) / 0.025), ny = 34, pos = [], col = [], idx = [];
+  const DRY = [0.17, 0.158, 0.122], WET = [0.05, 0.05, 0.04], R0 = 0.003;
+  const yMax = (x) => { const p = galleryParams(ctx, x, ctx.hasBreakthrough && x < sw); return p.wf / 2 + 0.12; };
+  const colAt = (x, y, h, ym) => {
+    let wet = 0.42 + 0.3 * (vn(x * 1.3, y * 1.3, 2.2) - 0.5) + 0.55 * sstep(ym - 0.4, ym - 0.08, y);   // damp everywhere, wettest at the wall feet (fissure seepage)
+    const wl = waterAt(ctx, x, y); if (wl !== null || h < 0.03) wet += 0.6;
+    for (const r of FL.runs) if (x > r.x0 && x < r.x1) { const q = runAt(r, x, y); wet += 0.5 * Math.exp(-Math.max(0, q.d - runHalfW(r, q.t, q.s)) / 0.07); }
+    wet = clamp(wet, 0, 1);
+    const v = 0.82 + 0.36 * vn(x * 9, y * 9, 5.5), tr = 0.9 + 0.2 * vn(x * 3.1, y * 3.1, 6.6);   // grain + trodden patches
+    return [0, 1, 2].map((k) => (DRY[k] + (WET[k] - DRY[k]) * wet) * v * tr);
+  };
+  for (let i = 0; i <= nx; i++) { const x = xw + (xe - xw) * i / nx, ym = yMax(x);
+    for (let j = 0; j <= ny; j++) { const y = R0 + (ym - R0) * Math.pow(j / ny, 0.9), h = floorH(ctx, x, y);
+      pos.push(x, y, ctx.Z_FLOOR + h); col.push(...colAt(x, y, h, ym)); } }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const a = i * (ny + 1) + j, b = a + ny + 1; idx.push(a, b, b + 1, a, b + 1, a + 1); }
+  // skirt on the cut plane: closes the gap between the skin and the flat rock floor (seen edge-on in the cut view)
+  const base = pos.length / 3;
+  for (let i = 0; i <= nx; i++) { const x = xw + (xe - xw) * i / nx, h = floorH(ctx, x, R0), c = colAt(x, R0, h, yMax(x)).map((v) => v * 0.8);
+    pos.push(x, R0, ctx.Z_FLOOR + h, x, R0, ctx.Z_FLOOR - 0.03); col.push(...c, ...c); }
+  for (let i = 0; i < nx; i++) { const a = base + 2 * i; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  g.computeVertexNormals(); const skin = new THREE.Mesh(g, mat('floor_marl')); skin.name = 'gallery_floor';
+  // water: runs as ribbons (uv.x = metres downstream, uv.y = across, -1..1), pools as discs; flat across each slice
+  const wpos = [], wuv = [], wflow = [], widx = [];
+  const push = (x, y, z, u, v, f) => { wpos.push(x, Math.max(0.012, y), z); wuv.push(u, v); wflow.push(f); };
+  for (const r of FL.runs) {
+    const b0 = wpos.length / 3, NA = 9, P = r.pts;
+    P.forEach(([x, y], i) => { const t = r.S[i] / r.L, w = runHalfW(r, t, r.S[i]) + 0.07, a = P[Math.max(0, i - 1)], c = P[Math.min(P.length - 1, i + 1)];
+      const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, nx_ = -(c[1] - a[1]) / L, ny_ = (c[0] - a[0]) / L, z = ctx.Z_FLOOR + runBottom(r, t) + r.waterDepthM;
+      for (let k = 0; k <= NA; k++) { const v = -1 + 2 * k / NA; push(x + nx_ * v * w, y + ny_ * v * w, z, r.S[i], v, 1.0); } });
+    for (let i = 0; i < P.length - 1; i++) for (let k = 0; k < NA; k++) { const a = b0 + i * (NA + 1) + k, b = a + NA + 1; widx.push(a, b, b + 1, a, b + 1, a + 1); }
+  }
+  for (const Pl of FL.pools) {
+    const b0 = wpos.length / 3, NR = 8, NA = 36, z = ctx.Z_FLOOR + Pl.lev, R = Pl.r * 1.45;
+    push(Pl.x, Pl.y, z, -Pl.x, 0, Pl.sump ? 0.25 : 0.0);
+    for (let k = 1; k <= NR; k++) for (let a = 0; a < NA; a++) { const ang = 2 * Math.PI * a / NA, rr = R * k / NR; const x = Pl.x + rr * Math.cos(ang), y = Pl.y + rr * Math.sin(ang);
+      push(x, y, z, -x, y - Pl.y, Pl.sump ? 0.25 : 0.0); }
+    for (let a = 0; a < NA; a++) widx.push(b0, b0 + 1 + a, b0 + 1 + (a + 1) % NA);
+    for (let k = 1; k < NR; k++) for (let a = 0; a < NA; a++) { const p0 = b0 + 1 + (k - 1) * NA, p1 = p0 + NA, a1 = (a + 1) % NA; widx.push(p0 + a, p1 + a, p1 + a1, p0 + a, p1 + a1, p0 + a1); }
+  }
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(wuv, 2));
+  wg.setAttribute('flow', new THREE.Float32BufferAttribute(wflow, 1)); wg.setIndex(widx); wg.computeVertexNormals();
+  const water = new THREE.Mesh(wg); water.name = 'seep_water';
+  return { skin, water };
+}
+// sandstone set aside for the water channel (diorama.json channel.stockpile; reconstruction): roughly squared blocks and slabs
+function roughBlock(l, w, h, seed) {
+  const g = new THREE.BoxGeometry(l, w, h, 3, 2, 2); g.deleteAttribute('uv'); const P = g.attributes.position, R = rnd(seed);
+  const jit = Array.from({ length: 8 }, () => R());
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    const e = 0.06 * (vn(x * 9 + seed, y * 9, z * 9) - 0.5), k = 1 + e + 0.05 * (jit[(x > 0) + 2 * (y > 0) + 4 * (z > 0)] - 0.5);
+    const zz = z < -h / 2 + 1e-4 ? z : z * (1 + 0.5 * e);   // flat bed face
+    const ch = 0.18 * Math.min(l, w, h) * (Math.abs(x) > l / 2 - 1e-4 && Math.abs(y) > w / 2 - 1e-4 ? 1 : 0);   // knocked-off arrises
+    P.setXYZ(i, x * k - Math.sign(x) * ch * 0.5, y * k - Math.sign(y) * ch * 0.5, zz); }
+  g.computeVertexNormals(); return g;
+}
+export function buildStockpile(ctx) {
+  const C = ctx.cfg.channel; if (!C || C.builtAtThisMoment || !C.stockpile) return null;
+  const S = C.stockpile, R = rnd(77), out = [], lerp = ([a, b], t) => a + (b - a) * t;
+  const place = (g, x, y, zBed, rz, tilt = 0) => { const m = new THREE.Mesh(g, mat('sandstone_chunk')); m.position.set(x, y, zBed); m.rotation.set(tilt, 0, rz); m.name = 'channel_stone'; out.push(m); return m; };
+  // side-wall blocks: a bottom row and a second, shorter row on top
+  let x = S.x - 0.75; const row = [];
+  for (let k = 0; k < S.blocks; k++) {
+    const l = lerp(S.blockLenM, R()), w = lerp(S.wallThickM, R()), h = lerp(S.courseHeightM, R());
+    if (k < Math.ceil(S.blocks * 0.6)) { const cx = x + l / 2, cy = S.y + 0.05 * (R() - 0.5); const z0 = Math.max(ctx.groundZ(cx - l / 2, cy), ctx.groundZ(cx + l / 2, cy)) - 0.02;
+      place(roughBlock(l, w, h, 11 + k), cx, cy, z0 + h / 2, 0.08 * (R() - 0.5)); row.push([cx, cy, z0 + h, l]); x += l + 0.045; }
+    else { const b = row[(k - Math.ceil(S.blocks * 0.6)) % row.length], bb = row[Math.min(row.length - 1, (k - Math.ceil(S.blocks * 0.6)) % row.length + 1)];
+      const cx = (b[0] + bb[0]) / 2, zt = Math.max(b[2], bb[2]); place(roughBlock(l * 0.9, w, h, 31 + k), cx, b[1] + 0.02, zt + h / 2 + 0.002, 0.15 * (R() - 0.5)); }
+  }
+  // cover slabs: a leaning stack beside the blocks
+  let zs = 0; const sx = S.x + 0.62, sy = S.y + 0.2, gz = ctx.groundZ(sx, sy) - 0.015;
+  for (let k = 0; k < S.slabs; k++) { const t = C.coverSlabThicknessRangeCm, L = C.coverSlabLengthRangeCm;
+    const th = lerp([t[0] / 100 * 1.3, t[1] / 100 * 0.6], R()), ln = lerp([L[0] / 100, L[1] / 100], 0.4 + 0.6 * R()), wd = lerp(S.slabWidthM, R());
+    place(roughBlock(ln, wd, th, 51 + k), sx + 0.04 * (R() - 0.5), sy + 0.04 * (R() - 0.5), gz + zs + th / 2, 0.5 + 0.3 * (R() - 0.5), 0.03 * (R() - 0.5)); zs += th + 0.004; }
+  // a stake with a small board
+  const [ox, oy] = S.signOffsetM || [-0.2, -0.42], bx = S.x + ox, by = S.y + oy, gz2 = ctx.groundZ(bx, by);
+  const stake = rod([bx, by, gz2 - 0.1], [bx, by, gz2 + 0.62], 0.025, 'wood_weathered'); stake.name = 'channel_stake'; out.push(stake);
+  ctx.stockSign = { x: bx, y: by - 0.035, z: gz2 + 0.55, text: S.sign };
+  return out;
 }
 // black backstop behind the cavities: whatever sliver opens between meshes shows black rock, never the teal back face
 export function buildBackstop(ctx) {
@@ -529,6 +666,15 @@ export function buildBaseAndText(ctx) {
     const t = plaqueCanvas(2.3, 0.42, (g) => { g.fillStyle = '#efe6d2'; g.fillRect(0, 0, 2.3, 0.42); g.font = `600 0.24px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = CARD_INK; g.fillText(txt, 1.15, 0.225, 2.2); });
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 0.39), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }));
     pl.rotation.x = Math.PI / 2; pl.position.set(bx, y - 0.087, zz); pl.name = 'sign_' + side; out.add(pl);
+  }
+  if (ctx.FLOOR && ctx.FLOOR.F.label) out.add(card(ctx.FLOOR.F.label, 0.17, 0.35, ctx.Z_FLOOR - 0.3, 'LEFT', 'small'));
+  if (ctx.stockSign) {   // hand-lettered board on the stake by the channel stones
+    const s = ctx.stockSign, W = 1.0, H = 0.2;
+    const t = plaqueCanvas(W, H, (g) => { g.fillStyle = '#e9dcc0'; g.fillRect(0, 0, W, H); g.font = `600 0.075px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = CARD_INK; g.fillText(s.text, W / 2, H / 2 + 0.004, W - 0.06); });
+    const bd = new THREE.Mesh(new THREE.BoxGeometry(W + 0.03, 0.022, H + 0.03), new THREE.MeshStandardMaterial({ color: 0x6e5236, roughness: 0.9 }));
+    bd.position.set(s.x, s.y, s.z); bd.castShadow = bd.receiveShadow = true; out.add(bd);
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }));
+    pl.rotation.x = Math.PI / 2; pl.position.set(s.x, s.y - 0.0125, s.z); pl.name = 'sign_channel'; out.add(pl);
   }
   if (ctx.landingShadow) out.add(landingShadow(ctx));
   return { merged, group: out };

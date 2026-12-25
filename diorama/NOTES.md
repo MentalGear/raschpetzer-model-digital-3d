@@ -48,7 +48,7 @@ An art-style test of shaft P5 of the Raschpëtzer qanat (Walferdange, LU) as it 
   - spoil is hoisted by a hand windlass (type assumed; rope hoisting is supported by the P8 rope-rubbed beam and the P9 hoisting niche, B p.29, p.19) in wicker baskets and tipped into a ring-shaped heap round the mouth, with a gap for the path (ring form assumed). The heap holds about 70 m³ loose, i.e. the shaft (about 41 m³ solid, 2,000+ basket loads) plus the start of the gallery. Most of this rock was later shovelled back into the finished shafts as backfill; **the funnel-shaped hollows visible on the trail today come from that backfill settling** (B p.17–18), not from the spoil heaps.
 - **Not shown.**
   - footholds;
-  - the dry-masonry channel and cover slabs: they were built after the gallery was driven, so they are not yet in place.
+  - the dry-masonry channel and cover slabs: they were built inside the finished gallery, and at P5 the channel follows the connection round the shaft foot, so they are not yet in place. Sandstone blocks and slabs set aside for it lie on the surface (reconstruction; SCIENCE_FACTS.md section 9).
 - **Equipment.**
   - a timber collar of three logs and planks round the mouth;
   - a windlass on forked oak posts with braces, a 2.6 m drum and two opposed cranks (crank type debated; spokes would be the safer Roman form, S10);

@@ -144,3 +144,18 @@ Status keys:
 4. **Soft cover:** P5 has 1.5 m (B p.18, 31); the plateau generally 2 m (B p.18). **Use 1.5 m at P5.**
 5. **Surface hollows:** the designer's NOTES call them spoil rings; the brochure says they are settled backfill (p.18). **Follow the brochure.**
 6. **Driving direction:** the designer's NOTES have both ways from each shaft; B p.26 has eastward from each shaft. **Follow p.26.**
+
+## 9. The gallery floor at the moment shown (ruling for the floor detail)
+
+The diorama shows the P4 team breaking through to P5 while the P5 team drives east. Visitors asked whether water should be running and whether part of the water channel should already be built.
+
+| Question | Ruling | Source |
+|---|---|---|
+| Was seepage water running along the floor while digging? | **Yes.** The teams drove *eastwards* from each shaft so that "water was drained away by gravity from the tunnelling face". Water came mostly from fissures on both walls above the sandstone/marl interface, plus drips from the shafts and the crown. Before the shafts drained the plateau, the water table was higher (fig.5-3), so the workings were wet. | B p.26; p.28–29; p.14, fig.5-3 |
+| In what form? | **[SILENT].** A shallow film and a rivulet of 1–2 cm in a trodden runnel, with puddles; no cut drainage gutter (none is reported). The finished channel carries 5–7 cm, but that is the water of the whole gallery. Shown as a reconstruction. | B p.28 |
+| Where does the water go at P5? | **[DER].** The P5 heading falls west to the shaft foot. As long as the septum to the P4 tunnel is closed at floor level (the breakthrough hole is ~0.9 m up), the shaft foot is the low end of the heading, so a **sump** collects there. Today a small pool of drip water lies at the bottom of P5 (p.31). In the P4 tunnel the water runs west, away from the P4 team, toward P4. | B p.26, p.31 |
+| Was a stretch of the water channel already built? | **Not at P5, not at this moment.** The channel was built inside the dug gallery: ballast fills "occasional spaces between gallery walls and the outside of the channel" (p.28). At P5 it "leads laterally around the base of the shaft" / "passes P5 tangentially" (p.18, p.26), i.e. it follows the right-angle connection made after the off-line P4 heading arrived. Gallery and channel share one constant 0.1 % fall, and the floor bevel near P6 was cut after the breakthrough from P5 (p.26–27): the floor levels were finished after the stretches were connected. So neither visible heading can hold channel masonry yet. **Whether the channel was laid stretch by stretch or only after the whole gallery was connected is [SILENT].** | B p.18, p.26–28 |
+| What can be shown instead? | **Reconstruction:** partly worked sandstone blocks and cover slabs set aside on the surface, with a small board "stones for the water channel (laid later)". The channel stones are sandstone (p.28); at P5 the gallery is in limestone and marl (p.23), and the nearest sandstone is the shaft's own upper ~20 m (p.14). Where the stones actually came from is [SILENT]. Block and slab sizes follow p.28 (2–3 courses in 45 cm; slabs 6–20 cm thick, 25–50 cm long). | B p.14, p.23, p.28 |
+| Label | "← seep water drains away from the diggers" (the reason the teams dug east, p.26). | B p.26 |
+
+Correction to section 3: B p.28 does not literally say "built after the gallery was dug"; that timing is derived as above.
