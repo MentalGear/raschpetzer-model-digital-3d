@@ -34,7 +34,7 @@ const OVERLAY_CONTROLS = { aquifer: 'ov-aquifer', contours: 'ov-contours', spot:
 
 test('every option has a control (or is listed as having none)', async ({ page }) => {
   const { errors } = await openApp(page);
-  const keys = await page.evaluate(() => Object.keys(DEFAULT_PARAMS));
+  const keys = await page.evaluate(() => Object.keys(__app.DEFAULT_PARAMS));
   expect(keys.filter(k => !(k in CONTROLS) && !NO_CONTROL.includes(k)), 'options missing from tests/params.spec.js').toEqual([]);
   expect(Object.keys(CONTROLS).filter(k => !keys.includes(k)), 'rows for options that no longer exist').toEqual([]);
   const missing = await page.evaluate(ids => ids.filter(id => !document.getElementById(id)), [...Object.values(CONTROLS), ...Object.values(OVERLAY_CONTROLS)]);
@@ -47,23 +47,23 @@ test('every control shows its option after the controls are re-synced from the o
   // give every option another valid value (no rebuild: only the controls are re-synced), then read the controls
   const result = await page.evaluate(([CONTROLS, OVERLAY]) => {
     const read = el => el.type === 'checkbox' ? el.checked : el.type === 'range' ? parseFloat(el.value) : el.value;
-    const saved = JSON.parse(JSON.stringify(params)), out = {};
+    const saved = JSON.parse(JSON.stringify(__app.params)), out = {};
     for (const [key, id] of Object.entries(CONTROLS)) {
-      const el = document.getElementById(id), cur = params[key];
+      const el = document.getElementById(id), cur = __app.params[key];
       let alt;
       if (el.type === 'checkbox') alt = !cur;
       else if (el.type === 'range') { const lo = parseFloat(el.min), hi = parseFloat(el.max), st = parseFloat(el.step) || 1; alt = Math.abs(cur - lo) < st / 2 ? Math.min(hi, lo + st) : lo; }
       else alt = [...el.options].map(o => o.value).find(v => v !== cur);
-      params[key] = alt;
+      __app.params[key] = alt;
       out[key] = { alt };
     }
-    for (const k in OVERLAY) params.overlay[k] = !params.overlay[k];
-    hydrateControlsHook();
+    for (const k in OVERLAY) __app.params.overlay[k] = !__app.params.overlay[k];
+    __app.hydrateControlsHook();
     for (const [key, id] of Object.entries(CONTROLS)) out[key].shown = read(document.getElementById(id));
-    for (const k in OVERLAY) out['overlay.' + k] = { alt: params.overlay[k], shown: document.getElementById(OVERLAY[k]).checked };
+    for (const k in OVERLAY) out['overlay.' + k] = { alt: __app.params.overlay[k], shown: document.getElementById(OVERLAY[k]).checked };
     // put everything back
-    for (const k in saved) { if (saved[k] && typeof saved[k] === 'object') Object.assign(params[k], saved[k]); else params[k] = saved[k]; }
-    hydrateControlsHook();
+    for (const k in saved) { if (saved[k] && typeof saved[k] === 'object') Object.assign(__app.params[k], saved[k]); else __app.params[k] = saved[k]; }
+    __app.hydrateControlsHook();
     return out;
   }, [CONTROLS, OVERLAY_CONTROLS]);
   const wrong = Object.entries(result).filter(([, r]) => r.shown !== r.alt).map(([k]) => k);
@@ -75,13 +75,13 @@ test('a shared link (?ui=) restores the options, the controls and the model', as
   const ui = { showGeology: false, baseLayer: 'satellite', vExag: 2, showPaths: true, labelDepths: true, xrayOpacity: 0.8, overlay: { aquifer: true } };
   const { errors } = await openApp(page, { ui });
   const got = await page.evaluate(() => ({
-    params: { showGeology: params.showGeology, baseLayer: params.baseLayer, vExag: params.vExag, showPaths: params.showPaths,
-      labelDepths: params.labelDepths, xrayOpacity: params.xrayOpacity, aquifer: params.overlay.aquifer, attractMode: params.attractMode },
+    params: { showGeology: __app.params.showGeology, baseLayer: __app.params.baseLayer, vExag: __app.params.vExag, showPaths: __app.params.showPaths,
+      labelDepths: __app.params.labelDepths, xrayOpacity: __app.params.xrayOpacity, aquifer: __app.params.overlay.aquifer, attractMode: __app.params.attractMode },
     controls: { geology: document.getElementById('param-geology').checked, baselayer: document.getElementById('param-baselayer').value,
       vexag: parseFloat(document.getElementById('param-vexag').value), paths: document.getElementById('param-paths').checked,
       depths: document.getElementById('param-label-depths').checked, xray: parseFloat(document.getElementById('param-xray-opacity').value),
       aquifer: document.getElementById('ov-aquifer').checked, attract: document.getElementById('param-attract').checked },
-    diff: paramsDiff(),
+    diff: __app.paramsDiff(),
   }));
   expect(got.params).toEqual({ showGeology: false, baseLayer: 'satellite', vExag: 2, showPaths: true, labelDepths: true, xrayOpacity: 0.8, aquifer: true, attractMode: false });
   expect(got.controls).toEqual({ geology: false, baselayer: 'satellite', vexag: 2, paths: true, depths: true, xray: 0.8, aquifer: true, attract: false });
@@ -102,7 +102,7 @@ const scramble = async page => {
   await setValue(page, 'param-vexag', '2');
   await setValue(page, 'param-terrain-opacity', '0.7');
 };
-const snapshot = page => page.evaluate(() => { const o = JSON.parse(JSON.stringify(params)); delete o.width; delete o.depth; return o; });
+const snapshot = page => page.evaluate(() => { const o = JSON.parse(JSON.stringify(__app.params)); delete o.width; delete o.depth; return o; });
 const applyPreset = async (page, key) => {
   await page.evaluate(key => document.querySelector(`.preset-card[data-preset="${key}"]`).click(), key);
   await waitSim(page, 1200); await waitFadesDone(page);
@@ -120,8 +120,8 @@ test('a quick view gives the same options whatever the panel showed before', asy
     await applyPreset(page, key);
     expect(await snapshot(page), key).toEqual(clean);
     // and the controls agree with the options
-    expect(await page.evaluate(() => [document.getElementById('param-geology').checked === params.showGeology,
-      document.getElementById('param-baselayer').value === params.baseLayer, parseFloat(document.getElementById('param-vexag').value) === params.vExag]), key).toEqual([true, true, true]);
+    expect(await page.evaluate(() => [document.getElementById('param-geology').checked === __app.params.showGeology,
+      document.getElementById('param-baselayer').value === __app.params.baseLayer, parseFloat(document.getElementById('param-vexag').value) === __app.params.vExag]), key).toEqual([true, true, true]);
   }
   expectNoErrors(errors);
 });
@@ -136,7 +136,7 @@ test('a quick view also resets the options it does not list', async ({ page }) =
   for (const id of ['param-buildings', 'param-show-qanat', 'param-contour-lines']) await toggle(page, id);
   await waitSim(page, 600); await waitFadesDone(page);
   await page.evaluate(() => { const e = document.getElementById('param-attract-blur'); e.checked = !e.checked; e.dispatchEvent(new Event('change', { bubbles: true })); });
-  const blur = await page.evaluate(() => params.attractBlur);
+  const blur = await page.evaluate(() => __app.params.attractBlur);
   await applyPreset(page, 'underground');
   expect(await snapshot(page)).toEqual({ ...clean, attractBlur: blur });   // a preference stays as set
   expect(await page.evaluate(() => [document.getElementById('param-buildings').checked, document.getElementById('param-contour-lines').checked,
@@ -152,10 +152,10 @@ test('the unfinished features (annotations, the shaft-by-shaft tour, the flow an
   expect(await shown()).toEqual([true, true]);
   await toggle(page, 'param-flowanim');
   await page.evaluate(() => document.getElementById('btn-annotate').click());
-  expect(await page.evaluate(() => [flowAnim, annotateMode])).toEqual([true, true]);
+  expect(await page.evaluate(() => [__app.flowAnim, __app.annotateMode])).toEqual([true, true]);
   await page.evaluate(() => document.getElementById('btn-dev-mode').click());
   await waitSim(page, 200);
   expect(await shown()).toEqual([false, false]);
-  expect(await page.evaluate(() => [flowAnim, annotateMode])).toEqual([false, false]);
+  expect(await page.evaluate(() => [__app.flowAnim, __app.annotateMode])).toEqual([false, false]);
   expectNoErrors(errors);
 });

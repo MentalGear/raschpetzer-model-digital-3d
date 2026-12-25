@@ -44,6 +44,7 @@ index.html ── vendor/three.min.js
 | `tours.js` | Camera paths as geographic keys (`data/render/tour.json`), saved tours, tour scenes. |
 | `tour-editor.js` | The tour editor (developer mode). |
 | `attract-ui.js` | Title-tour navigation: station dots, keyboard. |
+| `app-hook.js` | `window.__app`: the getters through which the tests reach the app (never read by the app). |
 | `main.js` | `onResize`, `animate()` (the render loop). |
 
 ## Data flow
@@ -111,7 +112,9 @@ appended to every script and stylesheet URL for cache busting. The
 
 - `npm test`: Playwright functional tests (`tests/*.spec.js`) in headless Chromium with software
   WebGL. `tests/harness.js` serves the repo from disk at a fake origin, blocks the network, runs
-  a simulated clock (1/60 s per frame) and fails a test on any page error.
+  a simulated clock (1/60 s per frame) and fails a test on any page error. The specs reach the
+  app only through `window.__app` (`src/app-hook.js`), never through page globals; a name a test
+  needs is added there first.
 - `npm run test:visual:baseline [ref]` then `npm run test:visual`: screenshots of the working
   tree against screenshots made from another commit on the same machine (baselines are not
   committed). A refactor must be pixel-identical.

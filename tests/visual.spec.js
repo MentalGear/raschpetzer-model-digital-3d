@@ -51,8 +51,8 @@ test('explore view with the map layers on', TAG, async ({ page }) => {
 test('explore view close to the site, x-ray off', TAG, async ({ page }) => {
   const { errors } = await openApp(page, { ui: { xrayUnderground: false, terrainOpacity: 0.5 } });
   await holdSim(page, 3000, () => {
-    const pd = pillarDefs.find(d => d.id === 'P5'), y = getTerrainHeight(pd.x, pd.z), t = new THREE.Vector3(pd.x, y, pd.z);
-    camSet(t.clone().add(new THREE.Vector3(-9, 7, 12)), t);
+    const pd = __app.pillarDefs.find(d => d.id === 'P5'), y = __app.getTerrainHeight(pd.x, pd.z), t = new THREE.Vector3(pd.x, y, pd.z);
+    __app.camSet(t.clone().add(new THREE.Vector3(-9, 7, 12)), t);
   });
   await shot(page, 'explore-p5-close');
   expectNoErrors(errors);
@@ -60,7 +60,7 @@ test('explore view close to the site, x-ray off', TAG, async ({ page }) => {
 
 test('title-screen tour: start, the cut at P5, the villa stop, the final overview', TAG, async ({ page }) => {
   const { errors } = await openApp(page, { tour: true });
-  const dots = await page.evaluate(() => attract.dotMap.map((m, i) => ({ i, label: m.label, villa: !!attract.shots[m.shot].villa })));
+  const dots = await page.evaluate(() => __app.attract.dotMap.map((m, i) => ({ i, label: m.label, villa: !!__app.attract.shots[m.shot].villa })));
   const stops = [
     ['tour-start', 0, 3000],
     ['tour-p5-cut', dots.findIndex(d => /P5/.test(d.label)), 4500],
@@ -70,7 +70,7 @@ test('title-screen tour: start, the cut at P5, the villa stop, the final overvie
   for (const [name, j, ms] of stops) {
     expect(j, name).toBeGreaterThanOrEqual(0);
     await releaseSim(page);
-    await holdSim(page, ms, j => attractGotoDot(j), j);
+    await holdSim(page, ms, j => __app.attractGotoDot(j), j);
     await shot(page, name, 300);
   }
   expectNoErrors(errors);

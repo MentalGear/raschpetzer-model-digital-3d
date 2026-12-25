@@ -1,6 +1,7 @@
         // Rebuild the model once, at the start of the next frame, however many times this is asked
         // for before then (a slider drag fires several `input` events per frame).
         let _rebuildWanted = false;
+        let modelBuildCount = 0;   // builds so far (read by the tests through window.__app)
         function requestRebuild() { _rebuildWanted = true; }
         function flushRebuild() {
             if (!_rebuildWanted) return;
@@ -10,6 +11,7 @@
         }
         function buildParametricModel() {
             _rebuildWanted = false;
+            modelBuildCount++;
             // Free the previous model's GPU resources before discarding it — three.js does NOT
             // release VBOs/programs on GC. Geometries, materials and the labels' own textures go
             // (disposeTree); shared textures (TEX.*, base/overlay drapes, the POI and villa caches)
