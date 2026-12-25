@@ -11,15 +11,17 @@
    "_doc": "Painted square bracket '[' on the cut face, beside the depth ruler, spanning exactly the compressed band: from trueTopM down to (depth - trueBottomM), positions from zd() like the ruler ticks. Same ink as the ruler. It pairs with the NOT TO SCALE card through a short leader from its middle.",
    "offsetM": 1.35,
    "tickM": 0.22,
-   "lineM": 0.03,
+   "lineM": 0.04,
    "tickLineM": 0.035,
    "breakMarkInsetM": 0.0,
    "pairsWith": "notToScale",
-   "leaderM": 0.32,
+   "leaderM": 0.45,
    "cardGapM": 0.06,
-   "explainLines": ["The middle {mid} m are drawn {k}× shorter.", "People and tools are true size."],
-   "explainLineStepM": 0.36,
-   "captionClearM": 0.06,
+   "explainLines": ["The middle {mid} m is drawn {k}× shorter.", "People and tools are true size."],
+   "_explainLines": "one plaque, one line each, under the NOT TO SCALE title",
+   "explainLineHeightEm": 1.15,
+   "explainGapM": 0.02,
+   "captionClearM": 0.12,
    "_captionClearM": "the cut-view story caption cards above the gallery are moved down, if needed, to keep this gap below the bracket's bottom tick"
   }
  },
@@ -327,7 +329,10 @@
     ]
    }
   },
-  "genericNoData": "Each team tunnelled toward the next shaft."
+  "genericNoData": "Each team tunnelled toward the next shaft.",
+  "captionCardM": 0.18,
+  "tunnelRowAboveCrownM": 0.42,
+  "_captionCardM": "cut-view story caption card size; tunnelRowAboveCrownM: height above the gallery crown of the row holding the west tunnel label and (with the scale bracket) the breakthrough caption"
  },
  "_alignedWith": "main app data/geology.json @ e3447b8 (PR #106): li2Base.masl, uncertaintyM 3, li1.marlBedsMasl, cover.thicknessAtShaftM (+ thicknessRangeM[0] as plateauDefaultM), groundwater.drainedLevel / seepageLevel / seepageLevelAboveFloorM. Also data/gallery.json gallery.channelHeightCm, channelWidthRangeCm, waterFlowHeightRangeCm, coverSlabThicknessRangeCm, ballastMaxThicknessCm (channel block). Copied values, not a live link (SSOT backlog); scripts/validate.mjs fails when they differ from data/geology.json or data/gallery.json.",
  "coverAtShaftM": {

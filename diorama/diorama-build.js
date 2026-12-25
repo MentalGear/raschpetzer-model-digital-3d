@@ -650,16 +650,19 @@ function shadowTex() {   // soft rounded-rectangle shadow (alpha), shared by eve
   g.filter = 'blur(10px)'; g.fillStyle = '#fff'; g.fillRect(24, 22, 208, 84);
   SHADOW_TEX = new THREE.CanvasTexture(cv); return SHADOW_TEX;
 }
-export function card(s, size0, x, z, align = 'LEFT', tag = '') {
+// s may be an array of lines: one plaque, lines left-aligned, lineH em apart
+export function card(s, size0, x, z, align = 'LEFT', tag = '', lineH = 1.15) {
   const size = size0 * 1.1, PPM = 520, px = Math.round(size * PPM), wgt = size0 >= 0.3 ? 700 : CARD_W;   // r6: tier-1 labels bold (hero contrast)
-  const tw = textWidth(s, px, wgt) / PPM, w = tw + size * 0.8, h = size * 1.45;
+  const lines = Array.isArray(s) ? s : [s], n = lines.length;
+  const tw = Math.max(...lines.map((l) => textWidth(l, px, wgt))) / PPM, w = tw + size * 0.8, h = size * (1.45 + lineH * (n - 1));
   const cx = x + (align === 'LEFT' ? w / 2 - size * 0.4 : align === 'RIGHT' ? -w / 2 + size * 0.4 : 0);
   const cv = document.createElement('canvas'); cv.width = Math.min(4096, Math.ceil(w * PPM)); cv.height = Math.ceil(h * PPM);
   const g = cv.getContext('2d'); g.scale(cv.width / (w * PPM), 1);
   g.fillStyle = '#f4ecdc'; g.fillRect(0, 0, w * PPM, cv.height);
   g.fillStyle = 'rgba(120,100,70,0.10)'; for (let i = 0; i < 300; i++) g.fillRect(Math.random() * w * PPM, Math.random() * cv.height, 2, 2);
   g.fillStyle = CARD_INK; g.font = `${wgt} ${px}px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'center';
-  g.fillText(s, w * PPM / 2, cv.height / 2 + px * 0.04);
+  if (n === 1) g.fillText(lines[0], w * PPM / 2, cv.height / 2 + px * 0.04);
+  else { g.textAlign = 'left'; lines.forEach((l, i) => g.fillText(l, size * 0.4 * PPM, cv.height / 2 + px * (0.04 + lineH * (i - (n - 1) / 2)))); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const grp = new THREE.Group(); grp.name = 'card'; grp.userData.tag = tag;
   const T_ = 0.045, body = new RoundedBoxGeometry(w, T_, h, 2, 0.01);   // r5: card board 4.5 cm proud of the face again
@@ -777,19 +780,21 @@ export function buildBaseAndText(ctx) {
   if (BR && BR.leader) {   // the card pair sits beside the bracket's middle, the leader points at the title
     const t = 0.46, xL = BR.x + BR.leader + BR.cfg.cardGapM + t * 1.1 * 0.4, hT = t * 1.1 * 1.45;
     out.add(card('NOT TO SCALE', t, xL, BR.zMid, 'LEFT'));
-    BR.cfg.explainLines.forEach((s, i) => out.add(card(s.replace('{mid}', midS).replace('{k}', ctx.K), 0.2, xL - (t - 0.2) * 1.1 * 0.4,
-      BR.zMid - hT / 2 - 0.2 * 1.1 * 0.725 - 0.04 - i * BR.cfg.explainLineStepM, 'LEFT', 'small')));
+    const e = 0.2, lh = BR.cfg.explainLineHeightEm, nL = BR.cfg.explainLines.length, hE = e * 1.1 * (1.45 + lh * (nL - 1));   // one two-line plaque under the title, same left edge
+    out.add(card(BR.cfg.explainLines.map((s) => s.replace('{mid}', midS).replace('{k}', ctx.K)), e, xL - (t - e) * 1.1 * 0.4,
+      BR.zMid - hT / 2 - BR.cfg.explainGapM - hE / 2, 'LEFT', 'small', lh));
   } else {
     out.add(card('NOT TO SCALE', 0.46, -0.85, zm + 0.5, 'RIGHT'));
     out.add(card(`The middle ${midS} m are drawn ${ctx.K}× shorter. People and tools are true size.`, 0.2, -0.85, zm - 0.05, 'RIGHT', 'small'));
   }
-  const zg = ctx.Z_FLOOR + ctx.G.heightM, capH = 0.19 * 1.1 * 1.45;
+  const zg = ctx.Z_FLOOR + ctx.G.heightM, capS = ctx.cfg.story.captionCardM ?? 0.19, capH = capS * 1.1 * 1.45, zRow = zg + (ctx.cfg.story.tunnelRowAboveCrownM ?? 0.3);
   const zCap = BR ? Math.min(zg + 1.05, BR.zBot - BR.cfg.tickLineM / 2 - BR.cfg.captionClearM - capH / 2) : zg + 1.05;   // keep clear of the bracket's bottom tick
-  out.add(card(ST.caption || ctx.cfg.story.genericNoData, 0.19, -1.05, zCap, 'RIGHT', 'cut'));
-  if (ctx.hasBreakthrough) out.add(card(ST.breakthrough.caption.replace('{from}', ST.incoming.fromShaft), 0.19, -1.05, Math.min(zg + 0.62, zCap - 0.34), 'RIGHT', 'cut'));
+  out.add(card(ST.caption || ctx.cfg.story.genericNoData, capS, -1.05, zCap, 'RIGHT', 'cut'));
+  // the breakthrough caption shares one row with the west tunnel label (left end / right end, a clear gap between), no staggered overlap
+  if (ctx.hasBreakthrough) out.add(card(ST.breakthrough.caption.replace('{from}', ST.incoming.fromShaft), capS, -1.05, BR ? zRow : zg + 0.62, 'RIGHT', 'cut'));
   const inc = ST.incoming ? NB.west && NB.west.id === ST.incoming.fromShaft ? NB.west : { id: ST.incoming.fromShaft, distM: null } : null;
   const westTxt = inc ? `← tunnel from shaft ${inc.id}${inc.distM ? ` (${inc.distM} m)` : ''}` : NB.west ? `← tunnel toward shaft ${NB.west.id}${NB.west.distM ? ` (${NB.west.distM} m)` : ''}` : '← tunnel continues';
-  out.add(card(westTxt, 0.2, X0 + 0.5, zg + 0.3, 'LEFT', 'small'));   // nearer the ruler: room for the breakthrough card, moved down under the scale bracket
+  out.add(card(westTxt, 0.2, X0 + 0.5, zRow, 'LEFT', 'small'));   // nearer the ruler: room for the breakthrough card on the same row
   if (ST.outgoing) out.add(card('working face →', 0.17, ctx.G.eastEndX - 0.2, zg + 0.3, 'RIGHT', 'cut'));
   (ST.features || []).forEach((f, i) => out.add(card(f.caption, 0.17, -1.05, zg + 1.45 + 0.4 * i, 'RIGHT', 'cut')));
   if (ctx.showPlatforms) {
