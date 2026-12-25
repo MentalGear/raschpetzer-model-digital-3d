@@ -9,7 +9,7 @@ This is a real-time 3D diorama of **shaft P5 of the Raschpëtzer Roman qanat** (
 What it shows:
 
 - **The surface:** the spoil heap at its angle of repose, the windlass team, a surveyor with a groma, and signposts to the neighbouring shafts.
-- **The cut face:** the geology, a depth ruler, and the shaft drawn "not to scale" (the middle section is drawn 5× shorter and says so).
+- **The cut face:** the geology, a depth ruler, and the shaft drawn "not to scale" (the middle section is drawn 5× shorter and says so). A painted square bracket "[" beside the ruler spans exactly that compressed band, and a short leader from its middle points at the "NOT TO SCALE" card.
 - **The gallery:** the P5 team digging east at a fresh working face, and the team from P4 breaking through a rock septum, with lamp light showing through the hole.
 - **The seepage line:** where the water came out while the gallery was being dug.
 - **The gallery floor:** wet trodden marl with rubble and pick scars; seepage water running west in a shallow runnel to a sump at the shaft foot; wet streaks below the seepage line. A short stretch of the dry-masonry water channel is shown already laid at the west end of the P4 tunnel, labelled as hypothetical (the timing is not recorded). It runs on the gallery axis, so the cut face shows it cut open lengthwise: back wall, water space with 5 cm of seepage, cover slabs and ballast, with small annotations. A few channel stones still lie on the surface (SCIENCE_FACTS.md section 9).
@@ -113,7 +113,7 @@ Critic scripts are in `critic/`.
 
 ## What is assumed or simplified (and labelled)
 
-- **Depth compression:** the middle of the shaft is drawn 5× shorter. People and tools are true size. The "NOT TO SCALE" card says so.
+- **Depth compression:** the middle of the shaft is drawn 5× shorter. People and tools are true size. The "NOT TO SCALE" card says so; the bracket beside the ruler marks the squashed span (2.5 m to 33 m at P5).
 - **Flat beds:** strata are horizontal across the block. In reality they dip about 2% SE.
 - **Rock rings:** drawn every 5 m. The brochure only says they are "regularly distributed".
 - **Landing:** the half-landing on the lowest ring is "maybe a ladder landing". No wood or beam holes were found.

@@ -20,7 +20,7 @@ Rendering is on demand: `diorama-rt.js` draws a frame only when the camera, view
 | Key | What it holds |
 |---|---|
 | `STRATA` | `[{name, topM, baseM, color, pattern, label…}]`: the geology. The section shader is generated from it (`sectionGLSL()`), along with the hewn-wall colours and the tier-1 labels. Changing the sandstone base means editing one number here. |
-| `compression` | top and bottom true-scale zones and the middle factor k |
+| `compression` | top and bottom true-scale zones and the middle factor k; `bracket`: the painted "[" that spans the compressed band (offset from the ruler, tick and line weights, leader, the card it pairs with, the explanation lines, the clearance kept by the cut-view captions) |
 | `terrain` | slope, noise bands, mouth flat, scarp per shaft |
 | `heap` | radii, height, angle of repose 35°, gap, work platform, standing pads. Blender reads the same values, so props it places sit exactly on the engine's terrain. |
 | `gallery` | height, widths, east working face, septum, hole, west tunnel width/blocks/fade, P4 distance |

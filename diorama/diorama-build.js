@@ -650,16 +650,19 @@ function shadowTex() {   // soft rounded-rectangle shadow (alpha), shared by eve
   g.filter = 'blur(10px)'; g.fillStyle = '#fff'; g.fillRect(24, 22, 208, 84);
   SHADOW_TEX = new THREE.CanvasTexture(cv); return SHADOW_TEX;
 }
-export function card(s, size0, x, z, align = 'LEFT', tag = '') {
+// s may be an array of lines: one plaque, lines left-aligned, lineH em apart
+export function card(s, size0, x, z, align = 'LEFT', tag = '', lineH = 1.15) {
   const size = size0 * 1.1, PPM = 520, px = Math.round(size * PPM), wgt = size0 >= 0.3 ? 700 : CARD_W;   // r6: tier-1 labels bold (hero contrast)
-  const tw = textWidth(s, px, wgt) / PPM, w = tw + size * 0.8, h = size * 1.45;
+  const lines = Array.isArray(s) ? s : [s], n = lines.length;
+  const tw = Math.max(...lines.map((l) => textWidth(l, px, wgt))) / PPM, w = tw + size * 0.8, h = size * (1.45 + lineH * (n - 1));
   const cx = x + (align === 'LEFT' ? w / 2 - size * 0.4 : align === 'RIGHT' ? -w / 2 + size * 0.4 : 0);
   const cv = document.createElement('canvas'); cv.width = Math.min(4096, Math.ceil(w * PPM)); cv.height = Math.ceil(h * PPM);
   const g = cv.getContext('2d'); g.scale(cv.width / (w * PPM), 1);
   g.fillStyle = '#f4ecdc'; g.fillRect(0, 0, w * PPM, cv.height);
   g.fillStyle = 'rgba(120,100,70,0.10)'; for (let i = 0; i < 300; i++) g.fillRect(Math.random() * w * PPM, Math.random() * cv.height, 2, 2);
   g.fillStyle = CARD_INK; g.font = `${wgt} ${px}px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'center';
-  g.fillText(s, w * PPM / 2, cv.height / 2 + px * 0.04);
+  if (n === 1) g.fillText(lines[0], w * PPM / 2, cv.height / 2 + px * 0.04);
+  else { g.textAlign = 'left'; lines.forEach((l, i) => g.fillText(l, size * 0.4 * PPM, cv.height / 2 + px * (0.04 + lineH * (i - (n - 1) / 2)))); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const grp = new THREE.Group(); grp.name = 'card'; grp.userData.tag = tag;
   const T_ = 0.045, body = new RoundedBoxGeometry(w, T_, h, 2, 0.01);   // r5: card board 4.5 cm proud of the face again
@@ -684,6 +687,13 @@ function circledMarker(n, x, z, size = 0.42) {
 }
 // face mask: G = rock (1) / opening (0) [alpha-tested]; R = rim levels: 0.45 hewn rock (8 cm), 0.7 crevice, 1.0 lit lip
 // at the very edge; B = painted ink (ruler). r5 (critic r4 issue 1): no dark gradient trough any more.
+// the scale bracket "[" beside the depth ruler: spans exactly zd(C_TOP)..zd(C_BOT), the compressed band (diorama.json compression.bracket)
+export function scaleBracket(ctx) {
+  const c = ctx.cfg.compression.bracket;
+  if (!c || !(ctx.C_BOT > ctx.C_TOP)) return null;
+  const x = ctx.X0 + 0.17 + c.offsetM, zTop = ctx.zd(ctx.C_TOP), zBot = ctx.zd(ctx.C_BOT);
+  return { cfg: c, x, zTop, zBot, zMid: (zTop + zBot) / 2, tick: c.tickM, leader: c.pairsWith === 'notToScale' ? c.leaderM : 0, topM: ctx.C_TOP, botM: ctx.C_BOT };
+}
 export function faceMask(ctx) {
   const { X0, X1, Z_BOT } = ctx, zTop = ctx.faceTop, W = X1 - X0, H = zTop - Z_BOT, PPM = 220;
   const cv = document.createElement('canvas'); cv.width = Math.round(W * PPM); cv.height = Math.round(H * PPM);
@@ -712,8 +722,15 @@ export function faceMask(ctx) {
   for (const d of ticks) { const fl = d === Math.round(ctx.depth), z = d === 0 ? ctx.surf(X0, 0) - 0.05 : fl ? ctx.Z_FLOOR : ctx.zd(d), L = fl ? 0.1 : d % 10 === 0 ? 0.42 : 0.26;
     g.lineWidth = 0.035 * PPM; g.beginPath(); g.moveTo(...P([rx, z])); g.lineTo(...P([rx + L, z])); g.stroke();
     if (d) g.fillText(fl ? `${d} m: gallery floor` : `${d} m`, ...P([fl ? rx - 0.05 : rx + 0.5, fl ? z - 0.3 : z])); }
-  for (const zz of [ctx.zd(ctx.C_TOP) - 0.15, ctx.zd(ctx.C_BOT) + 0.15]) {
+  const BR = scaleBracket(ctx), inset = BR ? BR.cfg.breakMarkInsetM ?? 0.15 : 0.15;
+  for (const zz of [ctx.zd(ctx.C_TOP) - inset, ctx.zd(ctx.C_BOT) + inset]) {
     g.lineWidth = 0.03 * PPM; g.beginPath(); for (let k = 0; k <= 4; k++) { const p = P([rx - 0.24 + k * 0.12, zz + (k % 2 ? 0.05 : -0.05)]); k ? g.lineTo(...p) : g.moveTo(...p); } g.stroke();
+  }
+  if (BR) {   // the "[" around the compressed band (same ink and weight as the ruler), ticks pointing at the card; leader from its middle
+    g.lineCap = 'butt'; g.lineJoin = 'miter';
+    g.lineWidth = BR.cfg.lineM * PPM; g.beginPath(); g.moveTo(...P([BR.x + BR.tick, BR.zTop])); g.lineTo(...P([BR.x, BR.zTop])); g.lineTo(...P([BR.x, BR.zBot])); g.lineTo(...P([BR.x + BR.tick, BR.zBot])); g.stroke();
+    if (BR.leader) { g.lineWidth = BR.cfg.tickLineM * PPM; g.beginPath(); g.moveTo(...P([BR.x, BR.zMid])); g.lineTo(...P([BR.x + BR.leader, BR.zMid])); g.stroke(); }
+    g.lineCap = 'round';
   }
   g.globalCompositeOperation = 'source-over';
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = true; tex.anisotropy = 8;
@@ -758,15 +775,26 @@ export function buildBaseAndText(ctx) {
   }
   const ST = ctx.story, NB = ctx.neighbours;
   out.add(card('← Water seeps out here', 0.24, ctx.G.eastEndX + 0.75, ctx.Z_IF + 0.28, 'LEFT', 'small'));
-  const zm = (zd(ctx.C_TOP) + zd(ctx.C_BOT)) / 2, midM = ctx.C_BOT - ctx.C_TOP;
-  out.add(card('NOT TO SCALE', 0.46, -0.85, zm + 0.5, 'RIGHT'));
-  out.add(card(`The middle ${Number.isInteger(midM) ? midM : midM.toFixed(1)} m are drawn ${ctx.K}× shorter. People and tools are true size.`, 0.2, -0.85, zm - 0.05, 'RIGHT', 'small'));
-  const zg = ctx.Z_FLOOR + ctx.G.heightM;
-  out.add(card(ST.caption || ctx.cfg.story.genericNoData, 0.19, -1.05, zg + 1.05, 'RIGHT', 'cut'));
-  if (ctx.hasBreakthrough) out.add(card(ST.breakthrough.caption.replace('{from}', ST.incoming.fromShaft), 0.19, -1.05, zg + 0.62, 'RIGHT', 'cut'));
+  const zm = (zd(ctx.C_TOP) + zd(ctx.C_BOT)) / 2, midM = ctx.C_BOT - ctx.C_TOP, midS = Number.isInteger(midM) ? midM : midM.toFixed(1);
+  const BR = scaleBracket(ctx);
+  if (BR && BR.leader) {   // the card pair sits beside the bracket's middle, the leader points at the title
+    const t = 0.46, xL = BR.x + BR.leader + BR.cfg.cardGapM + t * 1.1 * 0.4, hT = t * 1.1 * 1.45;
+    out.add(card('NOT TO SCALE', t, xL, BR.zMid, 'LEFT'));
+    const e = 0.2, lh = BR.cfg.explainLineHeightEm, nL = BR.cfg.explainLines.length, hE = e * 1.1 * (1.45 + lh * (nL - 1));   // one two-line plaque under the title, same left edge
+    out.add(card(BR.cfg.explainLines.map((s) => s.replace('{mid}', midS).replace('{k}', ctx.K)), e, xL - (t - e) * 1.1 * 0.4,
+      BR.zMid - hT / 2 - BR.cfg.explainGapM - hE / 2, 'LEFT', 'small', lh));
+  } else {
+    out.add(card('NOT TO SCALE', 0.46, -0.85, zm + 0.5, 'RIGHT'));
+    out.add(card(`The middle ${midS} m are drawn ${ctx.K}× shorter. People and tools are true size.`, 0.2, -0.85, zm - 0.05, 'RIGHT', 'small'));
+  }
+  const zg = ctx.Z_FLOOR + ctx.G.heightM, capS = ctx.cfg.story.captionCardM ?? 0.19, capH = capS * 1.1 * 1.45, zRow = zg + (ctx.cfg.story.tunnelRowAboveCrownM ?? 0.3);
+  const zCap = BR ? Math.min(zg + 1.05, BR.zBot - BR.cfg.tickLineM / 2 - BR.cfg.captionClearM - capH / 2) : zg + 1.05;   // keep clear of the bracket's bottom tick
+  out.add(card(ST.caption || ctx.cfg.story.genericNoData, capS, -1.05, zCap, 'RIGHT', 'cut'));
+  // the breakthrough caption shares one row with the west tunnel label (left end / right end, a clear gap between), no staggered overlap
+  if (ctx.hasBreakthrough) out.add(card(ST.breakthrough.caption.replace('{from}', ST.incoming.fromShaft), capS, -1.05, BR ? zRow : zg + 0.62, 'RIGHT', 'cut'));
   const inc = ST.incoming ? NB.west && NB.west.id === ST.incoming.fromShaft ? NB.west : { id: ST.incoming.fromShaft, distM: null } : null;
   const westTxt = inc ? `← tunnel from shaft ${inc.id}${inc.distM ? ` (${inc.distM} m)` : ''}` : NB.west ? `← tunnel toward shaft ${NB.west.id}${NB.west.distM ? ` (${NB.west.distM} m)` : ''}` : '← tunnel continues';
-  out.add(card(westTxt, 0.2, X0 + 0.75, zg + 0.3, 'LEFT', 'small'));
+  out.add(card(westTxt, 0.2, X0 + 0.5, zRow, 'LEFT', 'small'));   // nearer the ruler: room for the breakthrough card on the same row
   if (ST.outgoing) out.add(card('working face →', 0.17, ctx.G.eastEndX - 0.2, zg + 0.3, 'RIGHT', 'cut'));
   (ST.features || []).forEach((f, i) => out.add(card(f.caption, 0.17, -1.05, zg + 1.45 + 0.4 * i, 'RIGHT', 'cut')));
   if (ctx.showPlatforms) {
