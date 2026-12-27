@@ -509,7 +509,12 @@
       -8.75,
       0.26
      ]
-    ]
+    ],
+    "withoutChannelLook": {
+     "wetMarginM": 0.22,
+     "streaks": 0.8,
+     "_note": "channel off: a streaky dark wet margin along the runnel, so 'water runs here' reads without the channel"
+    }
    }
   ],
   "sump": {
@@ -620,7 +625,7 @@
      "toneLow": 0.7,
      "toneGain": 1.8,
      "outline": 0.6,
-     "cardInk": "#6b6457",
+     "cardInk": "#585247",
      "cardPaper": "#f1ece2"
     }
    },
@@ -658,7 +663,7 @@
   }
  },
  "figures": {
-  "_doc": "Figure placement and the overlap check (diorama-rt.js applyAdjust, checkFigures, overlapCheck; round 3 audit). Names are kit node names as in Blender. holds: props a figure carries; they move with it, and only the parts in holdContact may touch them. grips: fixed props it legitimately touches (crank handles); exempt only. standsOn: props whose top face is ground under its feet (the figure is settled onto them). mudOkM: floor figures are lifted until no foot is deeper than this in the trodden-mud skin. pushAside: loose stones (name prefixes) a figure stands in are pushed aside until clear. adjust: placement fixes in the engine frame (x east, y into the block, z up, metres): move [dx, dy, dz], rotDeg about the vertical, swingOutDeg (a held prop swings about its top, bottom away from 'from'); optional shafts: [...] limits a fix to some shafts.",
+  "_doc": "Figure placement and the overlap check (diorama-rt.js applyAdjust, checkFigures, overlapCheck; round 3 audit). Names are kit node names as in Blender. holds: props a figure carries; they move with it, and only the parts in holdContact may touch them. grips: fixed props it legitimately touches (crank handles); exempt only. standsOn: {nodes: [exact kit node names]} whose top face is ground under its feet (the figure is settled onto them); exact names, so it cannot silently match other planks. mudOkM: floor figures are lifted until no foot is deeper than this in the trodden-mud skin. pushAside: loose stones (name prefixes) a figure stands in are pushed aside until clear. adjust: placement fixes in the engine frame (x east, y into the block, z up, metres): move [dx, dy, dz], rotDeg about the vertical, rotAbout {pivot: [x, y, height above the gallery floor], axis, deg} (engine frame), layFlat {at:[x,y], headingDeg, rollDeg} (a tool set down on the floor), swingOutDeg (a held prop swings about its top, bottom away from 'from'); optional shafts: [...] limits a fix to some shafts.",
   "holds": {
    "carrier": [
     "carrier_basket"
@@ -703,9 +708,16 @@
    ]
   },
   "standsOn": {
-   "receiver": [
-    "plank_"
-   ]
+   "receiver": {
+    "nodes": [
+     "plank_0",
+     "plank_1",
+     "plank_2",
+     "plank_3",
+     "plank_4"
+    ],
+    "_note": "the collar planks over the shaft mouth (kit nodes, exact names): the receiver works at the surface, taking the basket off the hook. Not the landing planks in the shaft (engine mesh 'landing_plank', which this check never sees)"
+   }
   },
   "mudOkM": 0.015,
   "pushAside": [
@@ -736,21 +748,37 @@
     ]
    },
    "digger_pick_haft": {
+    "rotAbout": {
+     "pivot": [
+      3.478,
+      0.335,
+      1.456
+     ],
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "deg": -30
+    },
     "move": [
-     0,
-     0,
-     -0.04
+     0.071,
+     0.03,
+     0.097
     ],
     "with": [
      "digger_pick_head"
     ]
    },
    "digger_w_hammer": {
-    "move": [
-     0.05,
-     0.08,
-     -0.22
-    ],
+    "layFlat": {
+     "at": [
+      -1.7,
+      0.12
+     ],
+     "headingDeg": 15,
+     "rollDeg": -55
+    },
     "with": [
      "digger_w_hammerhead"
     ]
@@ -784,11 +812,11 @@
    }
   },
   "_adjustWhy": {
-   "loader": "stood with one shin inside the spoil basket at the shaft foot, head through a plumb cord, tunic in the foot ladder, 4 cm sunk in the mud and 8 cm in front of the cut plane: moved 24 cm east and 11.5 cm into the block, turned 11 degrees",
+   "loader": "stood with one shin inside the spoil basket at the shaft foot, head through a plumb cord, tunic in the foot ladder, 4 cm sunk in the mud and 8 cm in front of the cut plane: moved 24 cm east and 11.5 cm into the block, turned 11 degrees. r2: a turn that brings his hands to the basket rim is not possible with this kit pose (hands at the knee); every turn tried put his foot in the basket, his head in the ladder or his sleeve through the cut plane, so 11 degrees stays",
    "foot_basket": "6 cm west, clear of the loader's knee",
    "digger": "feet in two gallery chunks, 4 cm sunk, 13 cm in front of the cut plane: moved 15 cm west and 12.5 cm into the block",
-   "digger_pick_haft": "haft through his tunic: lowered 4 cm with its head",
-   "digger_w_hammer": "hammer haft and head inside his own head (no arm reaches there in the kit pose): set upright in his far hand, head beside the chin",
+   "digger_pick_haft": "haft ran through his tunic and ended at his shoulder: turned 30 degrees about the head end (rotAbout) and slid along the haft so its end sits in his front hand, with its head",
+   "digger_w_hammer": "hammer haft and head were inside his own head, and no arm of the kit pose reaches a raised hammer: set down flat on the gallery floor beside his near knee, head and handle together (layFlat), so he reads as setting the chisel before the next blows",
    "receiver": "feet in a landing plank and a collar log: settled onto the planks (standsOn) and moved 4 cm into the block",
    "carrier_basket": "basket pressed into the carrier's tunic: lifted 1.5 cm",
    "water_jug": "jug inside the water boy's tunic: swung 28 degrees out from the hip and moved 3.5 cm west, 2.8 cm out, the neck still in his hand",

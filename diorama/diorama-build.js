@@ -369,7 +369,8 @@ function resample(path, step = 0.03, straight = false) {   // Chaikin-smoothed, 
   return { pts: out, S, L: acc };
 }
 function floorSetup(F, breakthrough, CH) {
-  let runs = F.runs.map((r) => ({ ...r, path: !CH && r.pathWithoutChannel ? r.pathWithoutChannel : r.path }));   // channel off: the runnel goes on to the west end
+  // channel off: the runnel goes on to the west end, with wet streaks along it (withoutChannelLook) so the water path reads without the channel
+  let runs = F.runs.map((r) => (!CH && r.pathWithoutChannel ? { ...r, path: r.pathWithoutChannel, ...(r.withoutChannelLook || {}) } : { ...r }));
   if (CH) runs.push({ name: 'laid channel', path: [[CH.x1, CH.y], [CH.x0, CH.y]], halfWidthM: [CH.hi, CH.hi], bottomM: [CH.waterBottomM, CH.waterBottomM], waterDepthM: CH.waterDepthM, inChannel: true });
   if (!breakthrough && runs.length > 1) {   // no septum: one continuous runnel past the shaft foot, no sump
     runs = [{ ...runs[0], path: [...runs[0].path, ...runs.slice(1).flatMap((r) => r.path)], bottomM: [runs[0].bottomM[0], runs.at(-1).bottomM[1]] }]; }
@@ -419,12 +420,13 @@ export function buildFloor(ctx) {
   const DRY = [0.17, 0.158, 0.122], WET = [0.05, 0.05, 0.04], R0 = 0.003;
   const yMax = (x) => { const p = galleryParams(ctx, x, ctx.hasBreakthrough && x < sw); return p.wf / 2 + 0.12; };
   const colAt = (x, y, h, ym) => {
-    let wet = 0.42 + 0.3 * (vn(x * 1.3, y * 1.3, 2.2) - 0.5) + 0.55 * sstep(ym - 0.4, ym - 0.08, y);   // damp everywhere, wettest at the wall feet (fissure seepage)
+    let dk = 0, wet = 0.42 + 0.3 * (vn(x * 1.3, y * 1.3, 2.2) - 0.5) + 0.55 * sstep(ym - 0.4, ym - 0.08, y);   // damp everywhere, wettest at the wall feet (fissure seepage)
     const wl = waterAt(ctx, x, y); if (wl !== null || h < 0.03) wet += 0.6;
-    for (const r of FL.runs) if (x > r.x0 && x < r.x1) { const q = runAt(r, x, y); wet += 0.5 * Math.exp(-Math.max(0, q.d - runHalfW(r, q.t, q.s)) / 0.07); }
+    for (const r of FL.runs) if (x > r.x0 && x < r.x1) { const q = runAt(r, x, y), e = Math.max(0, q.d - runHalfW(r, q.t, q.s)); wet += 0.5 * Math.exp(-e / 0.07);
+      if (r.wetMarginM) { const st = Math.exp(-e / r.wetMarginM) * clamp(0.2 + 1.6 * (vn(x * 1.4, y * 18, 8.3) - 0.35), 0, 1); wet += r.streaks * st; dk = Math.max(dk, r.streaks * st); } }   // streaky wet margin, drawn out along the flow
     wet = clamp(wet, 0, 1);
     const v = 0.82 + 0.36 * vn(x * 9, y * 9, 5.5), tr = 0.9 + 0.2 * vn(x * 3.1, y * 3.1, 6.6);   // grain + trodden patches
-    return [0, 1, 2].map((k) => (DRY[k] + (WET[k] - DRY[k]) * wet) * v * tr);
+    return [0, 1, 2].map((k) => (DRY[k] + (WET[k] - DRY[k]) * wet) * v * tr * (1 - 0.5 * dk));
   };
   for (let i = 0; i <= nx; i++) { const x = xw + (xe - xw) * i / nx, ym = yMax(x);
     for (let j = 0; j <= ny; j++) { const y = R0 + (ym - R0) * Math.pow(j / ny, 0.9), h = floorH(ctx, x, y);

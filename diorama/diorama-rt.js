@@ -310,6 +310,21 @@ function applyAdjust(root, figCfg) {
       const sz = g.boundingBox.getSize(new THREE.Vector3()), ax = sz.x >= sz.y && sz.x >= sz.z ? 0 : sz.y >= sz.z ? 1 : 2;
       const dir = new THREE.Vector3().setFromMatrixColumn(n.matrixWorld, ax).normalize().multiplyScalar(a.slide);   // along the haft: the grip stays on it
       n.position.add(dir); }
+    if (a.rotAbout) {   // turn about an engine-frame axis through a point [x, y, height above the gallery floor] (a held tool brought into the hand)
+      const R = a.rotAbout, B = ([x, y, z]) => new THREE.Vector3(x, z, -y), piv = B([R.pivot[0], R.pivot[1], Z_FLOOR + R.pivot[2]]);
+      const q = new THREE.Quaternion().setFromAxisAngle(B(R.axis).normalize(), THREE.MathUtils.degToRad(R.deg));
+      group.forEach((o) => { o.position.sub(piv).applyQuaternion(q).add(piv); o.quaternion.premultiply(q); }); }
+    if (a.layFlat) {   // a tool set down: its long axis turned horizontal (heading from east, toward +y), rolled about that axis, resting on the floor at [x, y]
+      n.updateMatrixWorld(true); let g = null; n.traverse((o) => { if (o.isMesh && !g) g = o.geometry; }); g.computeBoundingBox();
+      const sz = g.boundingBox.getSize(new THREE.Vector3()), ax = sz.x >= sz.y && sz.x >= sz.z ? 0 : sz.y >= sz.z ? 1 : 2;
+      const L = a.layFlat, hd = THREE.MathUtils.degToRad(L.headingDeg || 0), from = new THREE.Vector3().setFromMatrixColumn(n.matrixWorld, ax).normalize();
+      const to = new THREE.Vector3(Math.cos(hd), 0, -Math.sin(hd));
+      const q = new THREE.Quaternion().setFromUnitVectors(from, to).premultiply(new THREE.Quaternion().setFromAxisAngle(to, THREE.MathUtils.degToRad(L.rollDeg || 0)));
+      bb.makeEmpty(); group.forEach((o) => { o.updateMatrixWorld(true); bb.expandByObject(o); }); const c = bb.getCenter(new THREE.Vector3());
+      group.forEach((o) => { o.position.sub(c).applyQuaternion(q).add(c); o.quaternion.premultiply(q); o.updateMatrixWorld(true); });
+      bb.makeEmpty(); group.forEach((o) => bb.expandByObject(o)); const c2 = bb.getCenter(new THREE.Vector3()), [tx, ty] = L.at;
+      const zf = Z_FLOOR + DB.floorH(ctx, tx, ty) - (L.sinkM ?? 0.01);
+      group.forEach((o) => { o.position.x += tx - c2.x; o.position.z += -ty - c2.z; o.position.y += zf - bb.min.y; }); }
     if (a.move) { const [dx, dy, dz = 0] = a.move, x0 = n.position.x, y0 = -n.position.z;
       const dg = n.userData.anchor === 'surface' && !n.userData.fig ? ctx.groundZ(x0 + dx, y0 + dy) - ctx.groundZ(x0, y0) : 0;
       group.forEach((g) => { g.position.x += dx; g.position.z -= dy; g.position.y += dz + dg; }); }
@@ -340,7 +355,8 @@ function pushAside(root, figCfg) {
 function checkFigures(root, figCfg) {
   const res = {}, v = new THREE.Vector3(), bb = new THREE.Box3();
   // what a figure stands on besides the terrain (planks at the mouth): their top faces count as ground under the feet
-  const decks = (id) => root.children.filter((c) => nameIn(c.name, figCfg?.standsOn?.[id])).map((c) => { c.updateMatrixWorld(true); return new THREE.Box3().setFromObject(c); });
+  // standsOn: exact kit node names, never a prefix
+  const decks = (id) => root.children.filter((c) => (figCfg?.standsOn?.[id]?.nodes || []).some((s) => c.name === kitName(s))).map((c) => { c.updateMatrixWorld(true); return new THREE.Box3().setFromObject(c); });
   root.children.filter((n) => n.userData.fig).forEach((n) => {
     n.updateMatrixWorld(true);
     const feet = [], body = [];
