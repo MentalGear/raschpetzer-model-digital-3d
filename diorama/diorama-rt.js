@@ -595,7 +595,8 @@ new GLTFLoader().load(glbURL, (gltf) => {
     shaft: ctx.shaftId, channel: ctx.channelMode, channelShown: !!ctx.CH, depth: ctx.depth, depthEstimated: ctx.depthEstimated, platforms: PLAT, platformsShown: ctx.showPlatforms, platformNotes: FIT.notes, landingCheck: ctx.landingCheck ?? null, compressedBandM: [ctx.C_TOP, ctx.C_BOT], zFloor: Z_FLOOR,
     rings: ctx.rings, figcheck: window.__figcheck, overlaps: window.__overlaps, pushedAside: window.__pushed, gripErrors: KIT.grips };
   modelReady = true;
-  applyScatterTier(); invalidateShadows();
+  scene.traverse((o) => { if (o.isMesh && o.userData.label) markLabel(o); });
+  applyScatterTier(); applyLabelTier(); invalidateShadows();
   setView(Q.get('view') || 'hero');
   if (qualityChoice === 'auto' && PRIOR.tier !== 'low' && !Q.has('headless')) applyTier(autoDetect());   // timed frames; headless keeps the prior
   updateQualityUI();
@@ -673,6 +674,11 @@ function addScatter(model) {
   const tuftGeo = mergeGeometries(blades); tuftGeo.deleteAttribute('uv');
   tuftGeo.setAttribute('grain', new THREE.BufferAttribute(new Float32Array(tuftGeo.attributes.position.count * 3), 3));
   const tuftMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, side: THREE.DoubleSide }); paintify(tuftMat, { kind: 0 });
+  { const pc = tuftMat.onBeforeCompile;   // root gradient (tiers without GTAO: FILL.rootDark < 1 darkens the blade bases; 1 = unchanged)
+    tuftMat.onBeforeCompile = (sh, r) => { pc(sh, r); sh.uniforms.rootDark = FILL.rootDark;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vRootH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRootH = position.y;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRootH;\nuniform float rootDark;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 - (1.0 - rootDark) * (1.0 - smoothstep(0.0, 0.45, vRootH));'); }; }
   const desat = (c, k) => { const hsl = {}; c.getHSL(hsl); return c.setHSL(hsl.h, hsl.s * k, hsl.l); };
   const GR = [0x4d6a22, 0x6f8a2c, 0x8f9a3c, 0xb3a456, 0x5e7a2a, 0x9a8a4e].map((c) => desat(new THREE.Color(c), 0.36));   // r5: x0.8 (close-up S <= 0.62)
   const nTuft = scatter('tuft', ground, 26000, 0.16, 0.42, (p, n) => top(p, n) && R() > wearAt(p.x, -p.z) * 1.3, tuftGeo, tuftMat, GR, 0.2, 0.1);
@@ -698,9 +704,9 @@ function addScatter(model) {
 //            The still scripts use it (?quality=high or ultra). Its settled frame is the image of the pre-tier engine.
 //   high   : pixel ratio <= 2, GTAO at half size, 48 taps.
 //   medium : pixel ratio 1.25, 2x MSAA, no GTAO (the depth of field reads the scene depth), 32 taps, 1024 shadow map.
-//   low    : pixel ratio 1, no MSAA, 1024 shadow map with a short blur, half the grass tufts and tree crumbs (only rubble and
-//            gravel cast shadows), still water,
-//            and a tilt-shift band (blur grows with screen distance from the focus band) instead of the lens blur.
+//   low    : pixel ratio 1, FXAA instead of MSAA, 16 taps, 1024 shadow map with a short blur, half the grass tufts and tree
+//            crumbs (only rubble and gravel cast shadows), still water, +5 % saturation and contrast.
+//   medium and low (no GTAO): a darker hemisphere ground colour and darker grass roots (fill); labels kept out of the blur.
 // Every tier draws cheap 'draft' frames while the view moves (quality.draft) and one full frame when it settles.
 // Choice: ?quality= / ?tier= (url) > the menu choice saved in localStorage (saved) > auto (a GPU/device prior, then timed frames).
 const QCFG = CFG.quality, TIERS = QCFG.tiers, ORDER = QCFG.order;
@@ -737,13 +743,28 @@ function applyScatterTier() {
   for (const S of SCATTER) { S.im.count = Math.round(S.n * (T.scatterDensity?.[S.cat] ?? 1));
     S.im.castShadow = T.scatterCast === 'all' || T.scatterCast.includes(S.cat); }
 }
+// tiers without GTAO: a darker hemisphere ground colour and darker grass roots stand in for the missing ambient occlusion
+// (quality.tiers.*.fill); Ultra/High keep the exact original values
+const FILL = { rootDark: { value: 1.0 } }, HEMI_GROUND = hemi.groundColor.clone();
+function applyFillTier() { hemi.groundColor.copy(HEMI_GROUND); if (T.fill?.hemiGround) hemi.groundColor.multiplyScalar(T.fill.hemiGround);
+  FILL.rootDark.value = T.fill?.rootDark ?? 1.0; }
+// labels kept out of the blur (tiers with keepLabelsSharp): label materials write alpha = 2 into the scene target and the post
+// pass uses the sharp image wherever alpha > 1.5. Other tiers write 1 (unchanged). Transparent plaques render alpha-tested.
+const LABEL_MARK = { value: 1.0 }, LABELS = [];
+function markLabel(m) { const mat = m.material, pc = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => { pc?.call(mat, sh, r); sh.uniforms.labelMark = LABEL_MARK;
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float labelMark;\nvoid main() {').replace(/}\s*$/, '\tgl_FragColor.a *= labelMark;\n}'); };
+  mat.customProgramCacheKey = () => 'label|' + (pc ? pc.toString() : ''); mat.userData.wasTransparent = mat.transparent; mat.needsUpdate = true; LABELS.push(m); }
+function applyLabelTier() { const on = !!T.keepLabelsSharp; LABEL_MARK.value = on ? 2.0 : 1.0; post.uniforms.markSharp.value = on ? 1 : 0;
+  for (const m of LABELS) { const tr = m.material.userData.wasTransparent && !on; if (m.material.transparent !== tr) { m.material.transparent = tr; m.material.needsUpdate = true; } } }
 function applyTier(name) {
   TIER = name; T = TIERS[name];
   renderer.setPixelRatio(tierDPR(T)); renderer.setSize(innerWidth, innerHeight);
   const sh = T.shadow;
   if (key.shadow.mapSize.x !== sh.map) { key.shadow.mapSize.set(sh.map, sh.map); key.shadow.map?.dispose(); key.shadow.map = null; key.shadow.mapPass?.dispose(); key.shadow.mapPass = null; }
   key.shadow.radius = sh.radius; key.shadow.blurSamples = sh.blur;
-  applyScatterTier(); makeRT(); invalidateShadows(); dirty = true; updateQualityUI();
+  applyScatterTier(); applyFillTier(); applyLabelTier(); makeRT(); invalidateShadows(); dirty = true; updateQualityUI();
+  const u = post.uniforms; u.fxaa.value = T.fxaa ? 1 : 0; u.gradeSat.value = T.grade?.saturation ?? 1.0; u.gradeCon.value = T.grade?.contrast ?? 1.0;
 }
 function updateQualityUI() {
   const sel = document.getElementById('quality'); if (!sel) return;
@@ -785,29 +806,10 @@ const U = () => ({ tColor: { value: null }, tDepth: { value: null }, tAO: { valu
   focus: { value: 40 }, aperture: { value: 18 }, maxCoC: { value: 14 }, texel: { value: new THREE.Vector2() }, aoK: { value: 1.0 } });
 const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }';
 // pass 1 (half res): scatter-as-gather disc blur; alpha = how much of the blurred result to use. DOF_N taps (per tier and for
-// draft frames); TILT: tilt-shift (low tier): the blur radius grows with the screen distance from a horizontal band through
-// the focus point, no depth needed
+// draft frames)
 const DOF = {};
-const dofMat = (n, tilt) => DOF[n + (tilt ? 't' : '')] ||= new THREE.ShaderMaterial({ uniforms: { ...U(), focusY: { value: 0.5 }, band: { value: 0.07 }, ramp: { value: 0.3 } },
-  defines: { DOF_N: n, ...(tilt ? { TILT: 1 } : {}) }, vertexShader: VS, depthTest: false, depthWrite: false, fragmentShader: COMMON + /* glsl */`
-  #ifdef TILT
-  uniform float focusY, band, ramp;
-  float cocT(vec2 uv){ return maxCoC * smoothstep(band, band + ramp, abs(uv.y - focusY)); }
-  void main(){
-    float cc = cocT(vUv);
-    vec3 acc = colAO(vUv); float ws = 1.0;
-    float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831;
-    const int N = DOF_N;
-    for (int i = 0; i < N; i++) {
-      float r = sqrt((float(i) + 0.5) / float(N)) * maxCoC;
-      float a = float(i) * 2.39996323 + jit;
-      vec2 uv = vUv + vec2(cos(a), sin(a)) * r * texel;
-      float w = smoothstep(r - 1.5, r + 1.5, cocT(uv)) * smoothstep(r - 1.5, r + 1.5, cc + 2.0);
-      acc += colAO(uv) * w; ws += w;
-    }
-    gl_FragColor = vec4(acc / ws, smoothstep(0.8, 2.5, cc));
-  }
-  #else
+const dofMat = (n) => DOF[n] ||= new THREE.ShaderMaterial({ uniforms: U(), defines: { DOF_N: n }, vertexShader: VS, depthTest: false, depthWrite: false,
+  fragmentShader: COMMON + /* glsl */`
   void main(){
     float zc = lin(vUv), cc = coc(zc);
     vec3 acc = colAO(vUv); float ws = 1.0, nearW = 0.0;
@@ -824,25 +826,40 @@ const dofMat = (n, tilt) => DOF[n + (tilt ? 't' : '')] ||= new THREE.ShaderMater
       if (zs < zc - 0.05) nearW += w;
     }
     gl_FragColor = vec4(acc / ws, max(smoothstep(0.8, 2.5, cc), clamp(nearW / ws * 2.5, 0.0, 1.0)));
-  }
-  #endif` });
+  }` });
 // pass 2 (full res): 9-tap tent upsample of the blur, composite over the sharp image, grade, tone map, grain + dither
-const post = new THREE.ShaderMaterial({ uniforms: { ...U(), tBlur: { value: null }, halfTexel: { value: new THREE.Vector2() }, mini: { value: 1 }, seed: { value: 0 } },
+const post = new THREE.ShaderMaterial({ uniforms: { ...U(), tBlur: { value: null }, halfTexel: { value: new THREE.Vector2() }, mini: { value: 1 }, seed: { value: 0 },
+    markSharp: { value: 0 }, fxaa: { value: 0 }, gradeSat: { value: 1 }, gradeCon: { value: 1 } },   // per tier (applyTier); 0/1/1 = the original pass
   vertexShader: VS, depthTest: false, depthWrite: false, fragmentShader: COMMON + /* glsl */`
-  uniform sampler2D tBlur; uniform vec2 halfTexel; uniform float mini, seed;
+  uniform sampler2D tBlur; uniform vec2 halfTexel; uniform float mini, seed, markSharp, fxaa, gradeSat, gradeCon;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  float lumaT(vec3 c){ return dot(c / (1.0 + c), vec3(0.299, 0.587, 0.114)); }
+  vec3 fxaaCol(vec2 uv){   // FXAA (tiers without MSAA): edge-directed 1-pixel antialiasing of the scene image
+    vec3 m = colAO(uv), nw = colAO(uv + vec2(-1.0, -1.0) * texel), ne = colAO(uv + vec2(1.0, -1.0) * texel),
+         sw = colAO(uv + vec2(-1.0, 1.0) * texel), se = colAO(uv + vec2(1.0, 1.0) * texel);
+    float lM = lumaT(m), lNW = lumaT(nw), lNE = lumaT(ne), lSW = lumaT(sw), lSE = lumaT(se);
+    float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+    if (lMax - lMin < max(0.0312, lMax * 0.125)) return m;
+    vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+    float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
+    dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), -8.0, 8.0) * texel;
+    vec3 a = 0.5 * (colAO(uv - dir / 6.0) + colAO(uv + dir / 6.0));
+    vec3 b = 0.5 * a + 0.25 * (colAO(uv - dir * 0.5) + colAO(uv + dir * 0.5));
+    float lB = lumaT(b); return (lB < lMin || lB > lMax) ? a : b;
+  }
   void main(){
-    vec3 col = colAO(vUv);
+    vec3 col = fxaa > 0.5 ? fxaaCol(vUv) : colAO(vUv);
     if (mini > 0.5) {
       vec4 b = vec4(0.0); float tw = 0.0;
       for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { float w = (2.0 - abs(float(x))) * (2.0 - abs(float(y)));
         b += texture2D(tBlur, vUv + vec2(x, y) * halfTexel) * w; tw += w; }
       b /= tw;
+      if (markSharp > 0.5 && texture2D(tColor, vUv).a > 1.5) b.a = 0.0;   // labels stay sharp
       col = mix(col, b.rgb, b.a);
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       float mx = max(col.r, max(col.g, col.b)), sv = mx > 1e-4 ? (mx - min(col.r, min(col.g, col.b))) / mx : 0.0;
-      col = mix(vec3(l), col, 1.0 + 0.25 * (1.0 - sv)) * vec3(1.03, 1.0, 0.96);   // vibrance: boosts only dull colours
-      col = 0.18 * pow(max(col, 0.0) / 0.18, vec3(1.35));   // 'medium-high contrast' look, as the Cycles AgX grade
+      col = mix(vec3(l), col, (1.0 + 0.25 * (1.0 - sv)) * gradeSat) * vec3(1.03, 1.0, 0.96);   // vibrance: boosts only dull colours
+      col = 0.18 * pow(max(col, 0.0) / 0.18, vec3(1.35 * gradeCon));   // 'medium-high contrast' look, as the Cycles AgX grade
       vec2 q = vUv - 0.5; col *= 1.0 - 0.5 * dot(q, q) * 1.6;
     }
     gl_FragColor = vec4(col, 1.0);
@@ -869,10 +886,10 @@ const VIEWS = {
   close: { pos: B(4.2, -5.6, 5.2), tgt: B(-0.4, 1.4, 0.9), foc: B(-0.6, 0.3, 1.0), lens: 60, ap: 58, max: 60, ev: 0.2 },   // r5: +0.2 EV
   floor: { pos: B(-3.4, -5.0, Z_FLOOR + 1.9), tgt: B(-3.9, 0.25, Z_FLOOR - 0.05), foc: B(-4.8, 0.1, Z_FLOOR + 0.2), lens: 24, ap: 14, max: 22, ev: 0.35 },   // low close-up of the gallery floor (seepage, channel stones)
 };
-let focusPoint = new THREE.Vector3(), cutOnly = [], smallOnly = [], viewName = 'hero';
+let focusPoint = new THREE.Vector3(), cutOnly = [], smallOnly = [];
 function setLens(mm) { camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan((18 / camera.aspect) / mm)); camera.updateProjectionMatrix(); }
 function setView(name) {
-  const v = VIEWS[name]; viewName = name; camera.position.copy(v.pos); controls.target.copy(v.tgt); camera.lookAt(v.tgt);
+  const v = VIEWS[name]; camera.position.copy(v.pos); controls.target.copy(v.tgt); camera.lookAt(v.tgt);
   setLens(v.lens); focusPoint.copy(v.foc); apPx = v.ap; maxPx = v.max; renderer.toneMappingExposure = 0.95 * Math.pow(2, v.ev || 0);
   cutOnly.forEach((m) => m.visible = name === 'cut');
   smallOnly.forEach((m) => m.visible = name !== 'hero');   // too small to read at hero distance (x-height ~3 px)   // story caption only in the cut-face view
@@ -882,7 +899,7 @@ function setTurntable(f, n = 144) {
   const a = THREE.MathUtils.degToRad(-60) + 2 * Math.PI * f / n, c = B(0, 5.5, -5.6);
   camera.position.set(c.x + Math.sin(a) * 46, c.y + 13, c.z + Math.cos(a) * 46);
   camera.lookAt(c.x, c.y - 1, c.z); controls.target.set(c.x, c.y - 1, c.z);
-  setLens(40); focusPoint.copy(B(0, 2, 0)); apPx = 6; maxPx = 8; viewName = 'turntable'; invalidateShadows();
+  setLens(40); focusPoint.copy(B(0, 2, 0)); apPx = 6; maxPx = 8; invalidateShadows();
 }
 document.querySelectorAll('#ui button').forEach((b) => b.onclick = () => setView(b.dataset.v));
 for (const [id, val] of [['platforms', PLAT], ['channel', ctx.channelMode]]) {   // settings rebuild the scene: reload with the URL parameter
@@ -890,16 +907,13 @@ for (const [id, val] of [['platforms', PLAT], ['channel', ctx.channelMode]]) {  
 document.getElementById('mini').onchange = (e) => post.uniforms.mini.value = e.target.checked ? 1 : 0;
 
 // one frame. Settled (draft = false): the tier's full chain. Draft: scaled-down target, no MSAA, no GTAO, few blur taps.
-const _fp = new THREE.Vector3();
 function renderFrame(draft = false) {
-  const R = draft ? rtD : rt, H = draft ? rtDHalf : rtHalf, useAO = !draft && !!T.ao, tilt = T.dof === 'tilt';
-  const dm = dofMat(draft ? Math.min(QCFG.draft.dofTaps, T.dofTaps) : T.dofTaps, tilt);
+  const R = draft ? rtD : rt, H = draft ? rtDHalf : rtHalf, useAO = !draft && !!T.ao;
+  const dm = dofMat(draft ? Math.min(QCFG.draft.dofTaps, T.dofTaps) : T.dofTaps);
   const k = R.width / 1600;
   for (const m of [dm, post]) { const u = m.uniforms;
     u.focus.value = camera.position.distanceTo(focusPoint); u.aperture.value = apPx * k; u.maxCoC.value = maxPx * k;
     u.texel.value.set(1 / R.width, 1 / R.height); u.near.value = camera.near; u.far.value = camera.far; }
-  if (tilt) { _fp.copy(focusPoint).project(camera); dm.uniforms.focusY.value = _fp.y * 0.5 + 0.5; const tv = { ...T.tilt, ...(T.tilt.byView?.[viewName] || {}) };
-    dm.uniforms.band.value = tv.band; dm.uniforms.ramp.value = tv.ramp; dm.uniforms.maxCoC.value *= tv.strength ?? 1; }
   if (shadowsDirty) { renderer.shadowMap.needsUpdate = true; shadowsDirty = false; }   // drawn in the next scene render, then kept
   renderer.setRenderTarget(R); renderer.render(scene, camera);
   if (useAO) gtao.render(renderer, null, R);
@@ -945,6 +959,18 @@ function adaptAfterInteraction(dts) {
     else if (ADAPT.tierDrops && !ADAPT.tierRaised && mean < 0.35 * B_) { ADAPT.tierRaised = true; autoTier = ORDER[ORDER.indexOf(TIER) + 1]; applyTier(autoTier); } }
   else ADAPT.fast = 0;
 }
+// why this tier (stats().qualityReason): the URL, the saved menu choice, or Auto's prior / frame times / run-time steps
+function qualityReason() {
+  if (qualitySource === 'url') return `URL parameter (${Q.has('tier') ? 'tier=' + Q.get('tier') : 'quality=' + Q.get('quality')})`;
+  if (qualitySource === 'saved') return 'saved menu choice';
+  const A = QCFG.auto, r = [`device prior ${PRIOR.tier}: ${PRIOR.why.join(', ')} (GPU: ${GPU})`];
+  const tt = Object.entries(TIMINGS.perTier);
+  if (tt.length) r.push('timed ' + tt.map(([t, v]) => `${t} ${v.settledMs}/${v.draftMs} ms`).join(', ') + ` (budget ${A.budgetSettledMs}/${A.budgetDraftMs} ms settled/draft)`);
+  else if (autoTimed || PRIOR.tier === 'low' || Q.has('headless')) r.push(PRIOR.tier === 'low' ? 'no timing needed' : 'not timed (headless)');
+  if (ADAPT.tierDrops) r.push(`lowered ${ADAPT.tierDrops}x while moving (draft ${ADAPT.last} ms)`);
+  if (ADAPT.tierRaised) r.push('raised once (fast drafts)');
+  return r.join('; ');
+}
 function setQuality(choice, save = true) {
   qualityChoice = choice; qualitySource = choice === 'auto' ? 'auto' : save ? 'saved' : qualitySource;
   if (save) { try { localStorage.setItem('diorama.quality', choice); } catch (e) { /* storage blocked */ }
@@ -961,7 +987,7 @@ window.diorama = {
   turntable: (f, n) => setTurntable(f, n),
   frame: (mode) => timedFrame(mode === 'draft'),   // settled frame (stills, headless) unless 'draft'; ms with a full GPU sync
   setQuality: (choice, save = false) => setQuality(choice, save),   // 'auto' | tier name; save: as the menu does
-  stats: () => ({ ...window.__stats, scatter: window.__scatter, quality: TIER, qualityChoice, qualitySource, gpu: GPU, pixelRatio: renderer.getPixelRatio(),
+  stats: () => ({ ...window.__stats, scatter: window.__scatter, quality: TIER, qualityChoice, qualitySource, qualityReason: qualityReason(), gpu: GPU, pixelRatio: renderer.getPixelRatio(),
     draftScale: draftScale(), tier: T, timings: TIMINGS, adapt: ADAPT, shadowCasters: [...new Set(SCATTER.filter((S) => S.im.castShadow).map((S) => S.cat))] }),
   screenCheck: () => screenCheck(),
   nodeBox: (name) => { const out = {}; KITROOT?.children.filter((c) => c.name.startsWith(name)).forEach((n) => n.traverse((o) => { if (!o.isMesh) return;   // developer aid: world boxes, engine frame [x0,y0,z0,x1,y1,z1]

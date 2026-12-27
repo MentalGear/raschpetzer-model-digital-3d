@@ -696,7 +696,7 @@ export function card(s, size0, x, z, align = 'LEFT', tag = '', lineH = 1.15, sty
   const m0 = new THREE.MeshStandardMaterial({ color: 0xd9ccb2, roughness: 0.85 });
   const b = new THREE.Mesh(body, m0); b.position.set(cx, -0.003 - T_ / 2, z + size * 0.02); grp.add(b);
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.012, h - 0.012), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
-  pl.rotation.x = Math.PI / 2; pl.position.set(cx, -0.0045 - T_, z + size * 0.02); grp.add(pl);
+  pl.rotation.x = Math.PI / 2; pl.position.set(cx, -0.0045 - T_, z + size * 0.02); pl.userData.label = true; grp.add(pl);   // label: kept out of the blur on some tiers
   grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   // contact shadow on the face: down-left of the card (key light from the upper right)
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.12, h + 0.12), new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: shadowTex(), transparent: true, opacity: 0.3, depthWrite: false }));
@@ -710,7 +710,7 @@ function circledMarker(n, x, z, size = 0.42) {
   g.fillStyle = CARD_INK; g.font = `700 130px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 128, 136);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.CircleGeometry(size * 0.62, 32), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
-  m.rotation.x = Math.PI / 2; m.position.set(x, -0.022, z); m.castShadow = true; return m;
+  m.rotation.x = Math.PI / 2; m.position.set(x, -0.022, z); m.castShadow = true; m.userData.label = true; return m;
 }
 // face mask: G = rock (1) / opening (0) [alpha-tested]; R = rim levels: 0.45 hewn rock (8 cm), 0.7 crevice, 1.0 lit lip
 // at the very edge; B = painted ink (ruler). r5 (critic r4 issue 1): no dark gradient trough any more.
@@ -792,7 +792,7 @@ export function buildBaseAndText(ctx) {
     const b = new THREE.Mesh(new RoundedBoxGeometry(8.6, 0.05, 1.05, 2, 0.02), mat('brass')); b.position.set(px, -0.37, zc); merged.push(b);
     const tex = plaqueCanvas(8.6, 1.05, (g) => draw(g));
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 1.05), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.3, roughness: 0.5, metalness: 0.2 }));
-    pl.rotation.x = Math.PI / 2; pl.position.set(px, -0.396, zc); out.add(pl);
+    pl.rotation.x = Math.PI / 2; pl.position.set(px, -0.396, zc); pl.userData.label = true; out.add(pl);
   }
   // section-face labels (tier 1 from STRATA), honest-simplification note, captions (cut view only), markers.
   // r5: every story string comes from diorama.json story.byShaft[shaft] (else story.default) + neighbours from shafts.json
@@ -838,7 +838,7 @@ export function buildBaseAndText(ctx) {
     const txt = n ? (side === 'west' ? `← to shaft ${n.id}${n.distM ? ` · ${n.distM} m` : ''}` : `shaft ${n.id}${n.distM ? ` · ${n.distM} m` : ''} →`) : 'end of the tunnel';
     const t = plaqueCanvas(2.3, 0.42, (g) => { g.fillStyle = '#efe6d2'; g.fillRect(0, 0, 2.3, 0.42); g.font = `600 0.24px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = CARD_INK; g.fillText(txt, 1.15, 0.225, 2.2); });
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 0.39), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }));
-    pl.rotation.x = Math.PI / 2; pl.position.set(bx, y - 0.087, zz); pl.name = 'sign_' + side; out.add(pl);
+    pl.rotation.x = Math.PI / 2; pl.position.set(bx, y - 0.087, zz); pl.name = 'sign_' + side; pl.userData.label = true; out.add(pl);
   }
   if (ctx.FLOOR && ctx.FLOOR.F.label) out.add(card(ctx.FLOOR.F.label, 0.17, 0.35, ctx.Z_FLOOR - 0.3, 'LEFT', 'small'));
   if (ctx.CH && ctx.CH.label) out.add(card('← ' + ctx.CH.label, 0.17, -6.55, ctx.Z_FLOOR - 0.3, 'LEFT', 'small', 1.15,

@@ -61,11 +61,12 @@ Four tiers, defined in `quality.tiers` in data/diorama.json. All of them switch 
 |---|---|---|---|---|---|---|
 | **Ultra** | native | 4× | GTAO, full size | lens blur, 80 taps | 2048 VSM, radius 14 | all of it casts shadows |
 | **High** | ≤ 2 | 4× | GTAO, half size | lens blur, 48 taps | 2048 VSM, radius 14 | all of it casts shadows |
-| **Medium** | ≤ 1.25 | 2× | off | lens blur, 32 taps | 1024 VSM | all of it casts shadows |
-| **Low** | 1 | off | off | **tilt-shift** band, 16 taps | 1024 VSM, short blur | half the grass tufts and tree crumbs; only rubble and gravel cast shadows; the water is still |
+| **Medium** | ≤ 1.25 | 2× | off (fill instead) | lens blur, 32 taps | 1024 VSM | all of it casts shadows |
+| **Low** | 1 | FXAA instead | off (fill instead) | lens blur, 16 taps | 1024 VSM, short blur | half the grass tufts and tree crumbs; only rubble and gravel cast shadows; the water is still |
 
 - **Ultra** is the old full chain (`?quality=high`, the still scripts). Its settled frame is the same image as before the tiers.
-- **Low** replaces the lens blur with a tilt-shift band: the blur grows with the distance on screen from a horizontal band through the focus point. That keeps the miniature look without a depth pass.
+- **Medium and Low** have no ambient occlusion, so they *fill* instead: the hemisphere light's ground colour is 20 % darker and the grass blades darken towards the root (0.8×). Cards, signs, plaques and markers are kept out of the blur (their materials mark the alpha channel, and the post pass uses the sharp image there), so no label is blurred.
+- **Low** keeps the lens blur with 16 taps, so it still reads as a miniature (an earlier screen-space tilt-shift band blurred figures at the focus depth and kept the far heap sharp). FXAA replaces MSAA, and the grade adds 5 % saturation and contrast.
 - **All tiers:**
   - The shadow map is drawn once and kept, because the scene is static. It is redrawn only on a build, a view change, a resize or a tier change. Shadow casters therefore cost little, so the scatter keeps casting above Low. The darker meadow of Ultra and High comes from the ambient occlusion, which Medium and Low leave out.
   - While the view moves, and for 150 ms after the last change, a cheap *draft* frame is drawn: scaled to 0.7, no MSAA, no ambient occlusion, 16 blur taps. When the view settles, one full frame for the tier follows.
@@ -80,7 +81,7 @@ Four tiers, defined in `quality.tiers` in data/diorama.json. All of them switch 
 
 **While running:** slow draft frames (> 22 ms on average during an interaction) first step the draft scale down (0.7 → 0.55 → 0.45), then, in Auto only, the tier. Raising them back needs three fast interactions in a row, and a dropped tier comes back at most once, so it never oscillates.
 
-`window.diorama.stats()` reports `quality` (the tier), `qualityChoice`, `qualitySource` (`url`, `saved` or `auto`), `gpu`, `timings` (prior, timed frames per tier), `draftScale` and `shadowCasters`. `diorama.frame()` draws a settled frame and `diorama.frame('draft')` a draft frame; both return milliseconds, with a full GPU sync.
+`window.diorama.stats()` reports `quality` (the tier), `qualityChoice`, `qualitySource` (`url`, `saved` or `auto`), `qualityReason` (why: the URL, the saved choice, or Auto's GPU prior, frame times and run-time steps), `gpu`, `timings` (prior, timed frames per tier), `draftScale` and `shadowCasters`. `diorama.frame()` draws a settled frame and `diorama.frame('draft')` a draft frame; both return milliseconds, with a full GPU sync.
 
 While the 5.4 MB kit loads, the page shows a progress message; if WebGL2 is missing or loading fails, it shows a visible error with the back link.
 

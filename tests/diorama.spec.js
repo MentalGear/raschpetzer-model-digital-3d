@@ -97,6 +97,8 @@ test('quality tiers: auto picks Low on software WebGL, the menu switches and sav
   let s = await q();
   expect(s).toMatchObject({ quality: 'low', choice: 'auto', source: 'auto', pixelRatio: 1 });
   expect(s.gpu.toLowerCase()).toContain('swiftshader');
+  expect((await page.evaluate(() => window.diorama.stats().qualityReason)).toLowerCase()).toContain('swiftshader');   // Auto says why
+  expect(await page.evaluate(() => window.diorama.frame())).toBeGreaterThan(0);   // Low's chain (FXAA, label marks) draws
   // the menu switches at run time (no reload) and saves the choice
   await sel.selectOption('medium');
   s = await q();
