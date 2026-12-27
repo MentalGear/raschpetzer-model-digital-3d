@@ -6,9 +6,15 @@
   "trueTopM": 2.5,
   "trueBottomM": 3.0,
   "k": 5.0,
-  "_note": "top 2.5 m and bottom 3 m at true scale, the middle drawn k times shorter",
+  "_note": "top 2.5 m and bottom 3 m (at least) at true scale, the middle drawn k times shorter; see bottomZone",
+  "bottomZone": {
+   "holdsLowestRing": true,
+   "clearAboveLedgeM": 0.26,
+   "roundToM": 0.5,
+   "_doc": "Landings are never in the compressed middle (PLATFORMS.md). Where rings are drawn, the bottom true-scale zone is deepened to hold the lowest ring, its ledge (ringHalfHeightM above the ring centre) and the landing card above it (clearAboveLedgeM), rounded up to roundToM; never shallower than trueBottomM. P5: lowest ring 33 m, so the zone is 3.5 m and the band 2.5-32.5 m. The ring series is not moved."
+  },
   "bracket": {
-   "_doc": "Painted square bracket '[' on the cut face, beside the depth ruler, spanning exactly the compressed band: from trueTopM down to (depth - trueBottomM), positions from zd() like the ruler ticks. Same ink as the ruler. It pairs with the NOT TO SCALE card through a short leader from its middle.",
+   "_doc": "Painted square bracket '[' on the cut face, beside the depth ruler, spanning exactly the compressed band: from trueTopM down to the top of the bottom true-scale zone (depth - trueBottomM, deepened by bottomZone where rings are drawn), positions from zd() like the ruler ticks. Same ink as the ruler. It pairs with the NOT TO SCALE card through a short leader from its middle.",
    "offsetM": 1.35,
    "tickM": 0.22,
    "lineM": 0.04,
@@ -156,7 +162,17 @@
  "shaft": {
   "defaultDiameterM": 1.2,
   "ringSpacingM": 5.0,
+  "firstRingM": 3.0,
   "ringSpacingNote": "assumption: 'regularly distributed' (B p.18); one ladder length",
+  "ringHalfHeightM": 0.17,
+  "ladder": {
+   "x": [
+    -0.5,
+    -0.17
+   ],
+   "y": 0.3,
+   "_note": "rails of the foot and top ladders (engine metres from the shaft axis; y into the block). r3: 5 cm further west than before, so the loader at the shaft foot clears both the ladder and the plumb cords"
+  },
   "breakouts": {
    "P5": [
     {
@@ -455,7 +471,45 @@
      0.008
     ],
     "waterDepthM": 0.013,
-    "_note": "ends where the laid channel begins (channel.laid.x1); downstream of it the water runs inside the channel"
+    "_note": "ends where the laid channel begins (channel.laid.x1); downstream of it the water runs inside the channel. pathWithoutChannel: with the channel setting off the runnel goes on to the west end of the tunnel",
+    "pathWithoutChannel": [
+     [
+      -1.18,
+      0.4
+     ],
+     [
+      -2.2,
+      0.36
+     ],
+     [
+      -3.3,
+      0.36
+     ],
+     [
+      -4.0,
+      0.3
+     ],
+     [
+      -4.9,
+      0.26
+     ],
+     [
+      -5.9,
+      0.29
+     ],
+     [
+      -6.9,
+      0.25
+     ],
+     [
+      -7.9,
+      0.28
+     ],
+     [
+      -8.75,
+      0.26
+     ]
+    ]
    }
   ],
   "sump": {
@@ -551,6 +605,25 @@
    "_doc": "Hypothetical stretch of channel already laid in the P4 tunnel, downstream of the P4 team, built from the west (downstream) end toward the face so the seepage always drains through what is built. It runs on the gallery axis (y = 0), so the cut face splits it lengthwise like the gallery itself: the front half (front wall, half of each slab) is cut away and the cut faces of slabs, ballast and water are drawn on the cut face. x1 = construction front (engine metres from the shaft centre). See SCIENCE_FACTS.md section 9.",
    "status": "hypothetical",
    "onlyWithBreakthrough": true,
+   "display": {
+    "_doc": "The laid stretch is a page setting (UI 'Laid channel', URL ?channel=). faint (default): drawn as a pencil reconstruction: stones and ballast desaturated and washed toward a pale paper grey with graphite silhouettes, the cut-face plate washed the same way, its card in grey ink with a dashed edge; still opaque, so nothing z-fights or shows through. on: painted like the rest of the model. off: no stretch and no card; the P4-tunnel runnel takes floor.runs pathWithoutChannel to the west end.",
+    "default": "faint",
+    "modes": [
+     "faint",
+     "on",
+     "off"
+    ],
+    "faint": {
+     "desaturate": 0.85,
+     "paper": "#e2dbcd",
+     "wash": 0.8,
+     "toneLow": 0.7,
+     "toneGain": 1.8,
+     "outline": 0.6,
+     "cardInk": "#6b6457",
+     "cardPaper": "#f1ece2"
+    }
+   },
    "x1": -4.62,
    "y": 0.0,
    "innerWidthM": 0.135,
@@ -582,6 +655,144 @@
     "section": "the cut plane is the gallery axis, so it cuts the channel lengthwise; fig.5-24 shows the cross-section (walls, 45 cm water space, cover slab, ballast)"
    },
    "_note": "the courses step back 0.16-0.46 m each at the construction front; cover slabs reach the end of the top course, so the last 0.3-0.9 m is uncovered and the water shows"
+  }
+ },
+ "figures": {
+  "_doc": "Figure placement and the overlap check (diorama-rt.js applyAdjust, checkFigures, overlapCheck; round 3 audit). Names are kit node names as in Blender. holds: props a figure carries; they move with it, and only the parts in holdContact may touch them. grips: fixed props it legitimately touches (crank handles); exempt only. standsOn: props whose top face is ground under its feet (the figure is settled onto them). mudOkM: floor figures are lifted until no foot is deeper than this in the trodden-mud skin. pushAside: loose stones (name prefixes) a figure stands in are pushed aside until clear. adjust: placement fixes in the engine frame (x east, y into the block, z up, metres): move [dx, dy, dz], rotDeg about the vertical, swingOutDeg (a held prop swings about its top, bottom away from 'from'); optional shafts: [...] limits a fix to some shafts.",
+  "holds": {
+   "carrier": [
+    "carrier_basket"
+   ],
+   "tipper": [
+    "tipper_basket",
+    "tip_spill"
+   ],
+   "receiver": [
+    "receiver_basket"
+   ],
+   "water_boy": [
+    "water_jug"
+   ],
+   "digger": [
+    "digger_pick_"
+   ],
+   "digger_w": [
+    "digger_w_"
+   ],
+   "surveyor": [
+    "groma_"
+   ]
+  },
+  "holdContact": {
+   "_doc": "body parts that may touch a held or gripped prop (body_m = limbs and hands); anything else touching it is an overlap",
+   "default": [
+    "body_m"
+   ],
+   "carrier": [
+    "body_m",
+    "hair_m",
+    "skin_m"
+   ]
+  },
+  "grips": {
+   "crank_0": [
+    "crank_handle-1.55"
+   ],
+   "crank_1": [
+    "crank_handle1.55"
+   ]
+  },
+  "standsOn": {
+   "receiver": [
+    "plank_"
+   ]
+  },
+  "mudOkM": 0.015,
+  "pushAside": [
+   "gal_chunk",
+   "floor_chip",
+   "chunk",
+   "field_stone",
+   "hole_chip"
+  ],
+  "adjust": {
+   "loader": {
+    "move": [
+     0.24,
+     0.115
+    ],
+    "rotDeg": 11
+   },
+   "foot_basket": {
+    "move": [
+     -0.06,
+     0
+    ]
+   },
+   "digger": {
+    "move": [
+     -0.15,
+     0.125
+    ]
+   },
+   "digger_pick_haft": {
+    "move": [
+     0,
+     0,
+     -0.04
+    ],
+    "with": [
+     "digger_pick_head"
+    ]
+   },
+   "digger_w_hammer": {
+    "move": [
+     0.05,
+     0.08,
+     -0.22
+    ],
+    "with": [
+     "digger_w_hammerhead"
+    ]
+   },
+   "receiver": {
+    "move": [
+     0,
+     0.04
+    ]
+   },
+   "carrier_basket": {
+    "move": [
+     0,
+     0,
+     0.015
+    ]
+   },
+   "water_jug": {
+    "swingOutDeg": 28,
+    "from": "water_boy",
+    "move": [
+     -0.035,
+     -0.028
+    ]
+   },
+   "bush26_0": {
+    "move": [
+     -0.29,
+     0.2
+    ]
+   }
+  },
+  "_adjustWhy": {
+   "loader": "stood with one shin inside the spoil basket at the shaft foot, head through a plumb cord, tunic in the foot ladder, 4 cm sunk in the mud and 8 cm in front of the cut plane: moved 24 cm east and 11.5 cm into the block, turned 11 degrees",
+   "foot_basket": "6 cm west, clear of the loader's knee",
+   "digger": "feet in two gallery chunks, 4 cm sunk, 13 cm in front of the cut plane: moved 15 cm west and 12.5 cm into the block",
+   "digger_pick_haft": "haft through his tunic: lowered 4 cm with its head",
+   "digger_w_hammer": "hammer haft and head inside his own head (no arm reaches there in the kit pose): set upright in his far hand, head beside the chin",
+   "receiver": "feet in a landing plank and a collar log: settled onto the planks (standsOn) and moved 4 cm into the block",
+   "carrier_basket": "basket pressed into the carrier's tunic: lifted 1.5 cm",
+   "water_jug": "jug inside the water boy's tunic: swung 28 degrees out from the hip and moved 3.5 cm west, 2.8 cm out, the neck still in his hand",
+   "bush26_0": "the water boy stood in this bush: bush moved 29 cm west, 20 cm into the block"
   }
  }
 }

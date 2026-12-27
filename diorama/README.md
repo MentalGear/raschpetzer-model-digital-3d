@@ -40,13 +40,14 @@ npm run dev           # then open /diorama/index.html
 # or: python3 -m http.server 8765 --bind 127.0.0.1   (from the repo root), open http://127.0.0.1:8765/diorama/
 ```
 
-The UI bar has three view buttons (hero, cut face, windlass), the "miniature look" toggle, and the **Shaft platforms** setting.
+The UI bar has four view buttons (hero, cut face, windlass, gallery floor), the "miniature look" toggle, and the **Shaft platforms** and **Laid channel** settings.
 
 URL parameters:
 
 | parameter | values | meaning |
 |---|---|---|
 | `platforms` | `auto` (default), `on`, `off` | Shaft half-landings. **Auto:** only where the data supports them (P5: "maybe a ladder landing", brochure p.18). **On:** also on shafts without evidence, with a card saying "illustrative only". **Off:** no landings. |
+| `channel` | `faint` (default), `on`, `off` | The hypothetical stretch of water channel already laid in the P4 tunnel (SCIENCE_FACTS.md section 9). **Faint:** drawn as a pencil reconstruction (stones and ballast washed to a pale grey with dark outlines, the cut-face plate washed the same way, the card in grey ink with a dashed edge). **On:** painted like the rest of the model. **Off:** no stretch and no card; the seep water runs in the trodden runnel to the west end of the tunnel. The default is `channel.laid.display.default` in diorama.json. |
 | `shaft` | e.g. `P1` | Builds the scene for another shaft from the data. **Developer preview only:** it is deliberately not in the UI. Only P5 has been reviewed. P1 and other shafts work, but some of their features are still on the backlog. |
 | `view` | `hero`, `cut`, `close` | starting camera |
 | `quality` | `low`, `high` | post-processing quality, see below |
@@ -90,7 +91,8 @@ Post-processing in `diorama-rt.js`:
 Blender and the engine share one value-noise function, so props sit exactly on the engine's terrain.
 
 Checks:
-- **Engine figure contact check:** 11/11 figures OK, foot gaps ≤ 5 mm, nothing through walls.
+- **Engine figure contact check:** 11/11 figures OK, ground foot gaps ≤ 5 mm, floor figures at most 1.5 cm deep in the trodden mud, nothing through walls.
+- **Engine overlap check** (round 3, `stats().overlaps`): figure vs figure (2 cm clearance), figure vs props (kit props, ladders, landing, ropes, plumb cords, channel and stockpile stones; held props only where the hands may touch them), feet sunk in the mud, gallery figures through the cut plane. Placement fixes are data (`figures.adjust` in diorama.json). `window.diorama.screenCheck()` reports, for the current view, figures covered by other figures or by cards.
 - **Blender grip check:** all hands at 0.0 cm from their grip.
 - **Blender cloth-poke check.**
 
@@ -113,13 +115,13 @@ Critic scripts are in `critic/`.
 
 ## What is assumed or simplified (and labelled)
 
-- **Depth compression:** the middle of the shaft is drawn 5× shorter. People and tools are true size. The "NOT TO SCALE" card says so; the bracket beside the ruler marks the squashed span (2.5 m to 33 m at P5).
+- **Depth compression:** the middle of the shaft is drawn 5× shorter. People and tools are true size. The "NOT TO SCALE" card says so; the bracket beside the ruler marks the squashed span (2.5 m to 32.5 m at P5). The bottom true-scale zone is made deep enough to hold the lowest rock ring and the possible landing on it, so no landing is ever drawn squashed (docs/PLATFORMS.md, section 3a).
 - **Flat beds:** strata are horizontal across the block. In reality they dip about 2% SE.
 - **Rock rings:** drawn every 5 m. The brochure only says they are "regularly distributed".
 - **Landing:** the half-landing on the lowest ring is "maybe a ladder landing". No wood or beam holes were found.
 - **Breakthrough scene:** the P4 and P5 teams meeting at the septum is a teaching scene, not a documented event. The section P5 → P4 is described on B p.23.
 - **Water line:** the seepage line is schematic (construction time). It is not the operating water level.
-- **Floor water and channel stones:** the runnel, sump and puddles (`floor` in diorama.json) the stockpile of channel stones (`channel.stockpile`) and the laid channel stretch (`channel.laid`) are reconstructions; the brochure says nothing about drainage while digging, where the stones came from, or whether the channel was laid in stretches. The laid stretch carries a "(hypothetical)" card.
+- **Floor water and channel stones:** the runnel, sump and puddles (`floor` in diorama.json) the stockpile of channel stones (`channel.stockpile`) and the laid channel stretch (`channel.laid`) are reconstructions; the brochure says nothing about drainage while digging, where the stones came from, or whether the channel was laid in stretches. The laid stretch carries a "(hypothetical)" card, and it is a setting (**Laid channel**): by default it is drawn *faint*, like a pencil reconstruction.
 - **Views:** `?view=floor` is a low close-up of the gallery floor (also the "gallery floor" button).
 - **Colours:** blue is sandstone, not water, as on the trail panel; the plaque says this.
 - **Clothing:** wool tunics and hooded capes in muted dyes. Generic Gallo-Roman workwear.

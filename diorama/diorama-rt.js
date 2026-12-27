@@ -36,7 +36,8 @@ async function getJSON(url) {
 // shafts.json is the app's own file (one source): ../data/shafts.json, also in the built site (scripts/build.mjs)
 const [CFG, SHAFTS, KIT] = await Promise.all([getJSON('./data/diorama.json'), getJSON('../data/shafts.json'), getJSON('./kit_meta.json')]);
 const PLAT = (Q.get('platforms') || 'auto').toLowerCase();
-const ctx = DB.makeContext(CFG, SHAFTS, Q.get('shaft') || CFG.defaultShaft, PLAT);
+const ctx = DB.makeContext(CFG, SHAFTS, Q.get('shaft') || CFG.defaultShaft, PLAT, (Q.get('channel') || '').toLowerCase());   // ?channel=faint|on|off (default in diorama.json)
+const FAINT = CFG.channel?.laid?.display?.faint;
 ctx.faceTop = Math.max(...Array.from({ length: 181 }, (_, i) => ctx.surf(-9 + i * 0.1, 0))) + 0.6;
 const C_TOP = ctx.C_TOP, C_BOT = ctx.C_BOT, C_K = ctx.K, zd = ctx.zd;
 const STR = (p) => ctx.strata.find((L) => L.pattern === p);
@@ -135,7 +136,7 @@ const DETAIL_GLSL = /* glsl */`
     float det=dot(sx,r1)*fd; vec3 g=sign(det)*(dH.x*r1+dH.y*r2); return normalize(abs(det)*n-g); }
 `;
 const KIND = { wood_oak: 1, wood_oak_x: 1, wood_weathered: 1, base_walnut: 1, thatch: 1, bark: 2, birch_bark: 2,
-  spoil_sandstone: 3, sandstone_chunk: 3, section_paint: 4, rock_hewn: 7, ground_flock: 8, wicker: 9, rope_hemp: 9, floor_marl: 10, channel_ballast: 3 };
+  spoil_sandstone: 3, sandstone_chunk: 3, section_paint: 4, rock_hewn: 7, ground_flock: 8, wicker: 9, rope_hemp: 9, floor_marl: 10, channel_ballast: 3, channel_ballast_faint: 3 };
 const BUMP = { 1: 1.2, 2: 2.5, 3: 3.0, 4: 2.4, 5: 3.0, 6: 1.6, 7: 2.5, 8: 1.0, 9: 1.5 };
 
 function paintify(mat, opts = {}) {
@@ -150,6 +151,7 @@ function paintify(mat, opts = {}) {
     if (opts.mask) sh.uniforms.tFaceMask = { value: FACE.tex };
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;\nvarying float vWear;\nuniform sampler2D tFaceMask;\nfloat holeGlow = 0.0;\nfloat wetK = 0.0;\n' + NOISE_GLSL + ZD_GLSL + SECTION_GLSL + DETAIL_GLSL)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        ${opts.faint ? `diffuseColor.rgb *= 1.0 - ${FAINT.outline.toFixed(2)} * smoothstep(0.55, 0.92, 1.0 - abs(dot(normal, normalize(vViewPosition))));   // graphite outline at the silhouettes` : ''}
         ${kind === 7 ? 'totalEmissiveRadiance += vec3(1.0, 0.55, 0.22) * 0.6 * holeGlow;   // r6: lamp light from the P5 side spills through the hole' : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         ${kind === 7 ? 'roughnessFactor = mix(roughnessFactor, 0.3, wetK);' : ''}
@@ -221,6 +223,10 @@ function paintify(mat, opts = {}) {
           diffuseColor.rgb *= mix(0.05, 1.0, smoothstep(${(ctx.X0 + 0.3).toFixed(2)}, ${(ctx.X0 + ctx.G.westFadeM).toFixed(2)}, vW.x));   // P4 tunnel fades into the dark
         }` : ''}
         ${opts.section ? 'diffuseColor.rgb *= detail(4, vW).y;' : `diffuseColor.rgb *= 0.9 + 0.2*fbm(vW*${opts.scale || '3.0'});`}
+        ${opts.faint ? `{ // hypothetical channel, 'faint' setting: a pencil reconstruction, desaturated and washed toward pale paper grey
+          float fl = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(fl), ${FAINT.desaturate.toFixed(2)});
+          diffuseColor.rgb = mix(diffuseColor.rgb, pow(vec3(${new THREE.Color(FAINT.paper).toArray().map((c) => c.toFixed(3)).join(', ')}), vec3(2.2)) * (${FAINT.toneLow.toFixed(2)} + ${FAINT.toneGain.toFixed(2)} * fl), ${FAINT.wash.toFixed(2)}); }` : ''}
         ${opts.fade ? `diffuseColor.rgb *= mix(0.05, 1.0, smoothstep(${(ctx.X0 + 0.3).toFixed(2)}, ${(ctx.X0 + ctx.G.westFadeM).toFixed(2)}, vW.x));   // fades into the dark with the P4 tunnel` : ''}`);
   };
   if (opts.mask) { mat.alphaMap = FACE.tex; mat.alphaTest = 0.5; }
@@ -279,20 +285,78 @@ if (CHAN) TXTG.add(CHAN.section);   // cut faces of the laid channel, in the cut
   const fg = new THREE.Group(); fg.rotation.x = -Math.PI / 2; fg.add(FACES.front); scene.add(fg); }
 const buildMs = performance.now() - T0;
 // ---- figure contact check against the engine's own terrain / heap / gallery floor (analytic, same functions as the meshes) ----
-const FEET = [];
-function checkFigures(root) {
-  const res = {}, v = new THREE.Vector3();
+const FEET = []; let KITROOT = null;
+// diorama.json figures: names as in the kit (Blender); three's loader drops '.', ':', '/', '[' and ']' from node names
+const kitName = (s) => s.replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');
+const nameIn = (name, list) => (list || []).some((s) => name.startsWith(kitName(s)));
+const carried = (root, id, figCfg) => root.children.filter((n) => !n.userData.fig && nameIn(n.name, figCfg?.holds?.[id]));
+// figure / prop placement fixes (diorama.json figures.adjust, round 3 overlap audit): move in the engine frame (x east, y into
+// the block, z up), turn figures about the vertical through their origin (held props go along), swing a held prop about the
+// top of its bounding box so its bottom moves away from the holder. Surface props are re-seated on the terrain.
+function applyAdjust(root, figCfg) {
+  const A = figCfg?.adjust || {}, bb = new THREE.Box3(), up = new THREE.Vector3(0, 1, 0);
+  for (const [nm, a] of Object.entries(A)) {
+    if (nm.startsWith('_') || (a.shafts && !a.shafts.includes(ctx.shaftId))) continue;
+    const n = root.children.find((c) => c.name === kitName(nm)); if (!n) continue;
+    const group = [n, ...(n.userData.fig ? carried(root, n.userData.fig, figCfg) : []), ...root.children.filter((c) => nameIn(c.name, a.with))];
+    if (a.rotDeg) { const q = new THREE.Quaternion().setFromAxisAngle(up, THREE.MathUtils.degToRad(a.rotDeg)), o = n.position.clone();
+      group.forEach((g) => { g.position.sub(o).applyQuaternion(q).add(o); g.quaternion.premultiply(q); }); }
+    if (a.swingOutDeg && a.from) {   // pivot 'top' (default): the bottom swings away from the holder; 'bottom': the top does
+      const f = root.children.find((c) => c.userData.fig === a.from), top = a.pivot !== 'bottom'; bb.makeEmpty(); group.forEach((g) => { g.updateMatrixWorld(true); bb.expandByObject(g); });
+      const piv = new THREE.Vector3((bb.min.x + bb.max.x) / 2, top ? bb.max.y : bb.min.y, (bb.min.z + bb.max.z) / 2), d = piv.clone().sub(f.position); d.y = 0;
+      const q = new THREE.Quaternion().setFromAxisAngle(up.clone().cross(d).normalize(), THREE.MathUtils.degToRad(top ? -a.swingOutDeg : a.swingOutDeg));
+      group.forEach((g) => { g.position.sub(piv).applyQuaternion(q).add(piv); g.quaternion.premultiply(q); }); }
+    if (a.slide) { n.updateMatrixWorld(true); let g = null; n.traverse((o) => { if (o.isMesh && !g) g = o.geometry; }); g.computeBoundingBox();
+      const sz = g.boundingBox.getSize(new THREE.Vector3()), ax = sz.x >= sz.y && sz.x >= sz.z ? 0 : sz.y >= sz.z ? 1 : 2;
+      const dir = new THREE.Vector3().setFromMatrixColumn(n.matrixWorld, ax).normalize().multiplyScalar(a.slide);   // along the haft: the grip stays on it
+      n.position.add(dir); }
+    if (a.move) { const [dx, dy, dz = 0] = a.move, x0 = n.position.x, y0 = -n.position.z;
+      const dg = n.userData.anchor === 'surface' && !n.userData.fig ? ctx.groundZ(x0 + dx, y0 + dy) - ctx.groundZ(x0, y0) : 0;
+      group.forEach((g) => { g.position.x += dx; g.position.z -= dy; g.position.y += dz + dg; }); }
+    group.forEach((g) => g.updateMatrixWorld(true));
+  }
+}
+// loose stones and chips (diorama.json figures.pushAside: name prefixes) that a figure stands in are pushed aside, horizontally
+// away from the figure, in 2 cm steps until clear (at most 40 cm); surface stones are re-seated on the terrain
+function pushAside(root, figCfg) {
+  const list = figCfg?.pushAside; if (!list) return [];
+  const figs = root.children.filter((n) => n.userData.fig).map((n) => { const pts = figPoints(n, 2); return { n, pts, box: new THREE.Box3().setFromPoints(pts) }; });
+  const moved = [], inv = new THREE.Matrix4(), lp = new THREE.Vector3();
+  const hits = (o, F) => { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); o.updateMatrixWorld(true);
+    if (!g.boundingBox.clone().applyMatrix4(o.matrixWorld).intersectsBox(F.box)) return false;
+    const c = g.boundingBox.getCenter(new THREE.Vector3()), h = g.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5).addScalar(0.005); inv.copy(o.matrixWorld).invert();
+    return F.pts.some((p) => { lp.copy(p).applyMatrix4(inv).sub(c); return (lp.x / h.x) ** 4 + (lp.y / h.y) ** 4 + (lp.z / h.z) ** 4 < 1; }); };
+  for (const n of root.children) { if (n.userData.fig || !nameIn(n.name, list)) continue;
+    const meshes = []; n.traverse((o) => { if (o.isMesh) meshes.push(o); });
+    for (const F of figs) { if (!meshes.some((o) => hits(o, F))) continue;
+      const d = new THREE.Vector3(n.position.x - F.n.position.x, 0, n.position.z - F.n.position.z); if (d.lengthSq() < 1e-6) d.set(1, 0, 0); d.normalize().multiplyScalar(0.02);
+      const x0 = n.position.x, y0 = -n.position.z; let k = 0;
+      while (k++ < 20 && meshes.some((o) => hits(o, F))) { n.position.add(d); n.updateMatrixWorld(true); }
+      if (n.userData.anchor === 'surface') { n.position.y += ctx.groundZ(n.position.x, -n.position.z) - ctx.groundZ(x0, y0); n.updateMatrixWorld(true); }
+      moved.push(n.name); }
+  }
+  return moved;
+}
+function checkFigures(root, figCfg) {
+  const res = {}, v = new THREE.Vector3(), bb = new THREE.Box3();
+  // what a figure stands on besides the terrain (planks at the mouth): their top faces count as ground under the feet
+  const decks = (id) => root.children.filter((c) => nameIn(c.name, figCfg?.standsOn?.[id])).map((c) => { c.updateMatrixWorld(true); return new THREE.Box3().setFromObject(c); });
   root.children.filter((n) => n.userData.fig).forEach((n) => {
     n.updateMatrixWorld(true);
     const feet = [], body = [];
     n.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position, step = /_shoe_m/.test(o.name) ? 1 : 7;
       for (let i = 0; i < P.count; i += step) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); (/_shoe_m/.test(o.name) ? feet : body).push(v.clone()); } });
-    const onGround = n.userData.support === 'ground';
-    const sup = (p) => onGround ? ctx.groundZ(p.x, -p.z) : Z_FLOOR;            // floor: rock floor under the trodden mud
+    const onGround = n.userData.support === 'ground', D = decks(n.userData.fig);
+    const deck = (p) => Math.max(-1e9, ...D.filter((b) => p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z).map((b) => b.max.y));
+    const sup = (p) => onGround ? Math.max(ctx.groundZ(p.x, -p.z), deck(p)) : Z_FLOOR;            // floor: rock floor under the trodden mud
     let low = feet.reduce((a, b) => (b.y - sup(b) < a.y - sup(a) ? b : a));
     let gap = low.y - sup(low), moved = 0;
-    if (onGround && Math.abs(gap) > 0.004) { moved = -gap + 0.003; n.position.y += moved; n.updateMatrixWorld(true);
-      feet.forEach((p) => p.y += moved); body.forEach((p) => p.y += moved); gap = 0.003; }
+    const lift = (dy) => { [n, ...carried(root, n.userData.fig, figCfg)].forEach((g) => { g.position.y += dy; g.updateMatrixWorld(true); });
+      feet.forEach((p) => p.y += dy); body.forEach((p) => p.y += dy); };
+    if (onGround && Math.abs(gap) > 0.004) { moved = -gap + 0.003; lift(moved); gap = 0.003; }
+    if (!onGround && figCfg?.mudOkM !== undefined) {   // floor figures stand in the trodden mud (2-6 cm on the rock): at most mudOkM deep
+      const deep = Math.max(...feet.map((p) => Z_FLOOR + DB.floorH(ctx, p.x, -p.z) - p.y));
+      if (deep > figCfg.mudOkM) { moved = deep - figCfg.mudOkM; lift(moved); gap += moved; } }
     const sunk = feet.filter((p) => p.y < sup(p) - 0.02).length;
     const inside = body.filter((p) => p.y < sup(p) - 0.02).length;
     let walls = 0;
@@ -303,6 +367,112 @@ function checkFigures(root) {
     const c = feet.reduce((a, b) => a.add(b), new THREE.Vector3()).multiplyScalar(1 / feet.length); FEET.push(c);
   });
   return res;
+}
+// ---- overlap check (round 3): figure vs figure and figure vs prop, as bounding volumes ----
+// Figure vs figure: any vertex of one figure closer than FIG_CLEAR to a vertex of another (both full meshes, spatial hash).
+// Figure vs prop: figure vertices inside a prop's rounded local box (superellipsoid |x/a|^4+|y/b|^4+|z/c|^4 < 1, so cylinders
+// and rocks are not over-reported at the box corners). Props = every other kit node plus the engine-built ladders, landing,
+// ropes, plumb cords and channel / stockpile stones. A figure's own held props (diorama.json figures.holds) and what it stands
+// on are exempt. Floor figures: feet sunk deeper than MUD_SINK into the trodden-mud skin are reported too.
+const FIG_CLEAR = 0.02, MUD_SINK = 0.035, CUT_TOL = 0.01;
+function figPoints(n, step = 1) {
+  const pts = [], v = new THREE.Vector3(); n.updateMatrixWorld(true);
+  n.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position, part = o.name.replace(/^.*?_(?=[a-z]+_m)/, '');
+    for (let i = 0; i < P.count; i += step) { const q = v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).clone(); q.part = part; pts.push(q); } });
+  return pts;
+}
+function overlapCheck(root, engProps, figCfg) {
+  const holds = figCfg?.holds || {}, grips = figCfg?.grips || {};
+  const figs = root.children.filter((n) => n.userData.fig).map((n) => {
+    const pts = figPoints(n), box = new THREE.Box3().setFromPoints(pts);
+    return { n, id: n.userData.fig, pts, box };
+  });
+  const out = { figure_figure: [], figure_prop: [], mud_sink: [] };
+  // figure vs figure
+  for (let i = 0; i < figs.length; i++) for (let j = i + 1; j < figs.length; j++) {
+    const A = figs[i], Bf = figs[j]; if (!A.box.clone().expandByScalar(FIG_CLEAR).intersectsBox(Bf.box)) continue;
+    const grid = new Map(), cs = FIG_CLEAR, key = (x, y, z) => `${x},${y},${z}`;
+    for (const p of Bf.pts) { const k = key(Math.floor(p.x / cs), Math.floor(p.y / cs), Math.floor(p.z / cs)); (grid.get(k) || grid.set(k, []).get(k)).push(p); }
+    let hits = 0, minD = 1e9;
+    for (const p of A.pts) { const gx = Math.floor(p.x / cs), gy = Math.floor(p.y / cs), gz = Math.floor(p.z / cs);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        const L = grid.get(key(gx + dx, gy + dy, gz + dz)); if (L) for (const q of L) { const d = p.distanceTo(q); if (d < minD) minD = d; if (d < FIG_CLEAR) hits++; } } }
+    if (hits) out.figure_figure.push({ a: A.id, b: Bf.id, verts_within_2cm: hits, min_gap_m: +minD.toFixed(3) });
+  }
+  // figure vs prop
+  const props = [];
+  root.children.forEach((n) => { if (n.userData.fig || !n.name) return; n.traverse((o) => { if (o.isMesh) props.push({ name: n.name, o }); }); });
+  engProps.forEach((o) => o.traverse((m) => { if (m.isMesh) props.push({ name: m.name || o.name || 'engine', o: m }); }));
+  const inv = new THREE.Matrix4(), lp = new THREE.Vector3();
+  for (const P of props) {
+    const g = P.o.geometry; if (!g.boundingBox) g.computeBoundingBox(); P.o.updateMatrixWorld(true);
+    const wb = g.boundingBox.clone().applyMatrix4(P.o.matrixWorld), c = g.boundingBox.getCenter(new THREE.Vector3()), h = g.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+    if (Math.min(h.x, h.y, h.z) < 1e-4) continue;
+    inv.copy(P.o.matrixWorld).invert();
+    for (const F of figs) {
+      const held = nameIn(P.name, holds[F.id]) || nameIn(P.name, grips[F.id]), okParts = held ? (figCfg?.holdContact?.[F.id] || figCfg?.holdContact?.default || ['body_m']) : [];
+      if (!wb.intersectsBox(F.box)) continue;
+      let k = 0; const parts = {};
+      for (const p of F.pts) { if (okParts.includes(p.part)) continue; lp.copy(p).applyMatrix4(inv).sub(c);
+        if ((lp.x / h.x) ** 4 + (lp.y / h.y) ** 4 + (lp.z / h.z) ** 4 < 1) { k++; parts[p.part] = (parts[p.part] || 0) + 1; } }
+      if (k) { const e = out.figure_prop.find((q) => q.fig === F.id && q.prop === P.name);
+        if (e) { e.verts_inside += k; for (const [a, b] of Object.entries(parts)) e.parts[a] = (e.parts[a] || 0) + b; } else out.figure_prop.push({ fig: F.id, prop: P.name, verts_inside: k, parts }); }
+    }
+  }
+  // floor figures: feet sunk into the trodden-mud skin
+  for (const F of figs) if (F.n.userData.support === 'floor') {
+    const feet = []; F.n.traverse((o) => { if (o.isMesh && /_shoe_m/.test(o.name)) { const P = o.geometry.attributes.position, v = new THREE.Vector3();
+      for (let i = 0; i < P.count; i++) feet.push(v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).clone()); } });
+    const sunk = feet.filter((p) => p.y < Z_FLOOR + DB.floorH(ctx, p.x, -p.z) - MUD_SINK).length;
+    const deep = Math.max(0, ...feet.map((p) => Z_FLOOR + DB.floorH(ctx, p.x, -p.z) - p.y));
+    if (sunk) out.mud_sink.push({ fig: F.id, feet_sunk: `${sunk}/${feet.length}`, deepest_m: +deep.toFixed(3) });
+  }
+  // gallery figures: nothing may stick out through the cut plane (y = 0) into the open front of the section
+  out.cut_plane = [];
+  for (const F of figs) if (F.n.userData.support === 'floor') { const parts = {}; let k = 0, far = 0;
+    for (const p of F.pts) if (-p.z < -CUT_TOL) { k++; far = Math.max(far, p.z); parts[p.part] = (parts[p.part] || 0) + 1; }
+    if (k) out.cut_plane.push({ fig: F.id, verts_in_front: k, furthest_m: +far.toFixed(3), parts }); }
+  out.ok = !out.figure_figure.length && !out.figure_prop.length && !out.mud_sink.length && !out.cut_plane.length;
+  out.boxes = Object.fromEntries(figs.map((F) => [F.id, [F.box.min.x, -F.box.max.z, F.box.min.y, F.box.max.x, -F.box.min.z, F.box.max.y].map((t) => +t.toFixed(2))]));   // engine frame [x0, y0, z0, x1, y1, z1]
+  FIGPTS = figs.map((F) => ({ id: F.id, nodes: [F.n, ...carried(root, F.id, figCfg)] }));   // a figure with what it carries
+  return out;
+}
+// screen-space check for the current view: how much of each figure is covered by another figure in front of it, and by
+// a visible card or label (cards sit on the cut face, so a card over a gallery figure hides it). The figures' triangles are
+// rasterised into 4 px cells (1600 px wide frame), nearest depth per cell; a card counts where its face quad covers a cell
+// and lies in front of the figure there.
+let FIGPTS = [];
+function screenCheck() {
+  const W = 1600, H = Math.round(1600 / camera.aspect), CS = 4, v = new THREE.Vector3(), nx = Math.ceil(W / CS);
+  camera.updateMatrixWorld(); scene.updateMatrixWorld(true);
+  const proj = (p) => { v.copy(p).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, v.z]; };
+  const figs = FIGPTS.map((F) => { const cells = new Map(), a = new THREE.Vector3(), w = [];
+    F.nodes.forEach((nd) => nd.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position, I = o.geometry.index, S = [];
+      for (let i = 0; i < P.count; i++) S.push(proj(a.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld)));
+      const nt = I ? I.count / 3 : P.count / 3;
+      for (let t = 0; t < nt; t++) { const [p0, p1, p2] = [0, 1, 2].map((k) => S[I ? I.getX(3 * t + k) : 3 * t + k]);
+        if (p0[2] > 1 || p1[2] > 1 || p2[2] > 1) continue;
+        const x0 = Math.max(0, Math.floor(Math.min(p0[0], p1[0], p2[0]) / CS)), x1 = Math.min(nx - 1, Math.floor(Math.max(p0[0], p1[0], p2[0]) / CS));
+        const y0 = Math.max(0, Math.floor(Math.min(p0[1], p1[1], p2[1]) / CS)), y1 = Math.floor(Math.min(H - 1, Math.max(p0[1], p1[1], p2[1])) / CS);
+        const d = (p1[1] - p2[1]) * (p0[0] - p2[0]) + (p2[0] - p1[0]) * (p0[1] - p2[1]); if (Math.abs(d) < 1e-9) continue;
+        for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) { const px = (cx + 0.5) * CS, py = (cy + 0.5) * CS;
+          const l0 = ((p1[1] - p2[1]) * (px - p2[0]) + (p2[0] - p1[0]) * (py - p2[1])) / d, l1 = ((p2[1] - p0[1]) * (px - p2[0]) + (p0[0] - p2[0]) * (py - p2[1])) / d, l2 = 1 - l0 - l1;
+          if (l0 < 0 || l1 < 0 || l2 < 0) continue; const z = l0 * p0[2] + l1 * p1[2] + l2 * p2[2], k = cy * nx + cx; if (!(cells.get(k) <= z)) cells.set(k, z); } } }));
+    return { id: F.id, cells }; }).filter((f) => f.cells.size >= 4);
+  const out = { figure_figure: [], figure_card: [], figure_cells: Object.fromEntries(figs.map((f) => [f.id, f.cells.size])) };
+  for (let i = 0; i < figs.length; i++) for (let j = i + 1; j < figs.length; j++) {
+    const A = figs[i], Bf = figs[j]; let n = 0; for (const k of A.cells.keys()) if (Bf.cells.has(k)) n++;
+    if (n) out.figure_figure.push({ a: A.id, b: Bf.id, shared_cells: n, frac_of_smaller: +(n / Math.min(A.cells.size, Bf.cells.size)).toFixed(3) });
+  }
+  const cards = []; TXT.group.traverse((c) => { if (c.name !== 'card') return; let vis = true; for (let q = c; q; q = q.parent) if (!q.visible) vis = false; if (!vis) return;
+    const b = c.children[0]; b.geometry.computeBoundingBox(); const bb = b.geometry.boundingBox, P = [];
+    for (const [x, z] of [[bb.min.x, bb.min.z], [bb.max.x, bb.min.z], [bb.max.x, bb.max.z], [bb.min.x, bb.max.z]]) P.push(proj(v.set(x, bb.min.y, z).applyMatrix4(b.matrixWorld).clone()));
+    cards.push({ text: c.userData.text, P }); });
+  const inQuad = (P, x, y) => { let s = 0; for (let i = 0; i < 4; i++) { const [ax, ay] = P[i], [bx, by] = P[(i + 1) % 4], c = (bx - ax) * (y - ay) - (by - ay) * (x - ax); if (c !== 0) { if (s && Math.sign(c) !== s) return false; s = Math.sign(c); } } return true; };
+  for (const F of figs) for (const C of cards) { let n = 0; const zc = Math.min(...C.P.map((q) => q[2]));
+    for (const [k, z] of F.cells) { const cx = (k % nx + 0.5) * CS, cy = (Math.floor(k / nx) + 0.5) * CS; if (zc < z && inQuad(C.P, cx, cy)) n++; }
+    if (n) out.figure_card.push({ fig: F.id, card: C.text, frac_covered: +(n / F.cells.size).toFixed(3) }); }
+  return out;
 }
 new GLTFLoader().load(glbURL, (gltf) => {
   if (loadMsg) loadMsg.textContent = 'Building the scene…';
@@ -317,7 +487,11 @@ new GLTFLoader().load(glbURL, (gltf) => {
       root.children.filter((n) => n.name === 'oil_lamp_p4' || n.name === 'lamp_flame_p4').forEach((n) => { n.position.x += dx; n.position.y += dy; n.position.z += dz; }); } }
   root.children.forEach((n) => { if (n.userData.anchor === 'floor') n.position.y += dFloor; else if (n.userData.anchor === 'hoist') n.position.y += dHoist; });
   root.updateMatrixWorld(true);
-  window.__figcheck = checkFigures(root);
+  applyAdjust(root, CFG.figures); KITROOT = root;
+  window.__figcheck = checkFigures(root, CFG.figures);
+  window.__pushed = pushAside(root, CFG.figures);
+  ENG.updateMatrixWorld(true);
+  window.__overlaps = overlapCheck(root, [...FIT.meshes, ...(CHAN ? CHAN.meshes : []), ...STOCK], CFG.figures);
   root.add(ENG);
   root.updateMatrixWorld(true);
   const groups = new Map();
@@ -331,7 +505,7 @@ new GLTFLoader().load(glbURL, (gltf) => {
       for (let i = 0; i < c.count; i++) { a[3 * i] = c.getX(i); a[3 * i + 1] = c.getY(i); a[3 * i + 2] = c.getZ(i); } vcol = new THREE.BufferAttribute(a, 3); }
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
     if (vcol) g.setAttribute('color', vcol);
-    if (o.material.name === 'sandstone_chunk' || o.material.name === 'stone_grey' || o.material.name === 'channel_stone') { g.deleteAttribute('normal'); const mv = mergeVertices(g, 1e-3); mv.computeVertexNormals(); g.copy(mv); }
+    if (o.material.name === 'sandstone_chunk' || o.material.name === 'stone_grey' || o.material.name.startsWith('channel_stone')) { g.deleteAttribute('normal'); const mv = mergeVertices(g, 1e-3); mv.computeVertexNormals(); g.copy(mv); }
     if (o.material.name === 'sandstone_chunk') {
       const wx = o.matrixWorld.elements[12], wy = o.matrixWorld.elements[13], wz = o.matrixWorld.elements[14];
       const h = Math.abs(Math.sin(wx * 12.9898 + wz * 78.233) * 43758.5453) % 1;
@@ -381,7 +555,7 @@ new GLTFLoader().load(glbURL, (gltf) => {
     if (name === 'wood_oak_x') mat.color.set(0x7a5634);   // dark oak drum + beams: separates the windlass from the heap
     if (name.startsWith('foliage')) mat.vertexColors = true;
     if (name === 'sandstone_chunk') { mat.flatShading = true; mat.vertexColors = true; mat.color.set(0xb8945e); }
-    if (name === 'channel_stone') mat.vertexColors = true;   // rounded, smooth-shaded blocks
+    if (name.startsWith('channel_stone')) mat.vertexColors = true;   // rounded, smooth-shaded blocks
     if (name === 'spoil_sandstone') mat.color.set(0xb89055);   // ochre sand base
     if (name.startsWith('foliage') || name === 'ground_flock') {   // olive, less saturated (refs: H ~58 deg, S 0.5-0.6)
       const hsl = {}; mat.color.getHSL(hsl, THREE.SRGBColorSpace);
@@ -389,7 +563,7 @@ new GLTFLoader().load(glbURL, (gltf) => {
     }
     if (name === 'backdrop' || name === 'table_felt') continue;
     const kind = KIND[name] ?? (name.startsWith('foliage') ? 5 : name.startsWith('tunic') ? 6 : 0);
-    paintify(mat, { section: name === 'section_paint', flock: name === 'ground_flock', scale: name.startsWith('foliage') ? '6.0' : '3.0', kind, fade: name.startsWith('channel_') });
+    paintify(mat, { section: name === 'section_paint', flock: name === 'ground_flock', scale: name.startsWith('foliage') ? '6.0' : '3.0', kind, fade: name.startsWith('channel_'), faint: name.endsWith('_faint') });
     if (name.startsWith('skin')) { mat.roughness = 0.8; }
     if (name.startsWith('foliage')) mat.envMapIntensity = 0.5;
     mat.userData.name = name;
@@ -407,8 +581,8 @@ new GLTFLoader().load(glbURL, (gltf) => {
     scene.add(lampP4); }   // P4 team's lamp back in the tunnel
   TXT.group.children.forEach((c) => { if (c.userData.tag === 'cut') cutOnly.push(c); else if (c.userData.tag === 'small') smallOnly.push(c); });
   window.__stats = { meshes, drawCallsAfterMerge: groups.size, tris: Math.round(tris), materials: groups.size, engineBuildMs: Math.round(buildMs),
-    shaft: ctx.shaftId, depth: ctx.depth, depthEstimated: ctx.depthEstimated, platforms: PLAT, platformsShown: ctx.showPlatforms, platformNotes: FIT.notes,
-    rings: ctx.rings, figcheck: window.__figcheck, gripErrors: KIT.grips };
+    shaft: ctx.shaftId, channel: ctx.channelMode, channelShown: !!ctx.CH, depth: ctx.depth, depthEstimated: ctx.depthEstimated, platforms: PLAT, platformsShown: ctx.showPlatforms, platformNotes: FIT.notes, landingCheck: ctx.landingCheck ?? null, compressedBandM: [ctx.C_TOP, ctx.C_BOT], zFloor: Z_FLOOR,
+    rings: ctx.rings, figcheck: window.__figcheck, overlaps: window.__overlaps, pushedAside: window.__pushed, gripErrors: KIT.grips };
   window.__stats.quality = QUALITY; window.__stats.pixelRatio = renderer.getPixelRatio();
   modelReady = true;
   setView(Q.get('view') || 'hero');
@@ -610,7 +784,8 @@ function setTurntable(f, n = 144) {
   setLens(40); focusPoint.copy(B(0, 2, 0)); apPx = 6; maxPx = 8;
 }
 document.querySelectorAll('#ui button').forEach((b) => b.onclick = () => setView(b.dataset.v));
-{ const sel = document.getElementById('platforms'); if (sel) { sel.value = PLAT; sel.onchange = () => { const u = new URL(location.href); u.searchParams.set('platforms', sel.value); location.href = u; }; } }
+for (const [id, val] of [['platforms', PLAT], ['channel', ctx.channelMode]]) {   // settings rebuild the scene: reload with the URL parameter
+  const sel = document.getElementById(id); if (sel) { sel.value = val; sel.onchange = () => { const u = new URL(location.href); u.searchParams.set(id, sel.value); location.href = u; }; } }
 document.getElementById('mini').onchange = (e) => post.uniforms.mini.value = e.target.checked ? 1 : 0;
 
 function renderFrame() {
@@ -638,6 +813,11 @@ window.diorama = {
   frame: () => { const gl = renderer.getContext(); const px = new Uint8Array(4); const t = performance.now(); renderFrame();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; },   // readPixels forces a full GPU sync
   stats: () => ({ ...window.__stats, scatter: window.__scatter }),
+  screenCheck: () => screenCheck(),
+  nodeBox: (name) => { const out = {}; KITROOT?.children.filter((c) => c.name.startsWith(name)).forEach((n) => n.traverse((o) => { if (!o.isMesh) return;   // developer aid: world boxes, engine frame [x0,y0,z0,x1,y1,z1]
+    const b = new THREE.Box3().setFromObject(o); out[o.name] = [b.min.x, -b.max.z, b.min.y, b.max.x, -b.min.z, b.max.y].map((t) => +t.toFixed(3)); })); return out; },
+  look: (pos, tgt, lens = 50) => { camera.position.copy(B(...pos)); controls.target.copy(B(...tgt)); camera.lookAt(controls.target); setLens(lens);
+    focusPoint.copy(B(...tgt)); apPx = 2; maxPx = 3; controls.update(); dirty = true; },   // inspection camera (engine frame: x east, y into the block, z up)
 };
 // battery: draw only when something changed (camera, view, resize, toggle), never while the tab is hidden; the water animation
 // redraws at most 30 times a second and only when the camera is close to the gallery; none at low quality

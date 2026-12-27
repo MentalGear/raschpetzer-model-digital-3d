@@ -76,7 +76,7 @@ An art-style test of shaft P5 of the Raschpëtzer qanat (Walferdange, LU) as it 
 ## Scale and exaggeration
 
 - **Prototype units and model scale.** 1 Blender unit = 1 prototype metre. The model is notionally H0, 1:87. The 18 × 12 m block footprint would be a 20.7 × 13.8 cm model, and figures are 1.7 m (about 2 cm at H0).
-- **Depth compression.** The top 2.5 m and the bottom zone (from 33 m depth down) are at true scale, so the surface, figures, windlass and gallery keep honest proportions. The 30.5 m in between is **compressed 5×**. The 36 m shaft is therefore drawn 11.6 m deep (overall about 3.1× shorter).
+- **Depth compression.** The top 2.5 m and the bottom zone (from 32.5 m depth down) are at true scale, so the surface, figures, windlass, gallery and the possible landing on the lowest ring keep honest proportions. The 30 m in between is **compressed 5×**. The 36 m shaft is therefore drawn 12 m deep (overall 3× shorter). (Round 3: the bottom zone was 3 m, which put the landing on the 33 m ring just inside the squashed band; see docs/PLATFORMS.md section 3a.)
 - **Painted depth ruler.** It sits on the west edge of the section, with zig-zag scale-break marks at the two compression joints. Ticks at 5, 10, 15, 20, 25, 30 and 36 m are placed through the compression.
 
 ## Look: how the miniature feel is made
