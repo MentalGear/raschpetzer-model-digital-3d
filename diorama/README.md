@@ -53,15 +53,34 @@ URL parameters:
 | `quality` | `low`, `high` | post-processing quality, see below |
 | `headless` | (flag) | hides the UI, for the capture scripts |
 
-### Quality fallback
+### Quality tiers
 
-The post chain (GTAO ambient occlusion, depth of field, grade and grain) is heavy. **Low quality** caps the pixel ratio at 1.5 and turns off the ambient-occlusion pass (its extra scene render, the AO and its denoise); the depth of field reads the scene's own depth buffer instead, and the grade stays. Low quality is chosen:
+Four tiers, defined in `quality.tiers` in data/diorama.json. All of them switch at run time without a reload.
 
-- on phones and tablets (user agent, or a coarse touch pointer);
-- when `devicePixelRatio > 2`;
-- with `?quality=low` (the tests use this; software rendering is slow).
+| Tier | Pixel ratio | MSAA | Ambient occlusion | Depth of field | Shadows | Scatter |
+|---|---|---|---|---|---|---|
+| **Ultra** | native | 4× | GTAO, full size | lens blur, 80 taps | 2048 VSM, radius 14 | all of it casts shadows |
+| **High** | ≤ 2 | 4× | GTAO, half size | lens blur, 48 taps | 2048 VSM, radius 14 | all of it casts shadows |
+| **Medium** | ≤ 1.25 | 2× | off | lens blur, 32 taps | 1024 VSM | all of it casts shadows |
+| **Low** | 1 | off | off | **tilt-shift** band, 16 taps | 1024 VSM, short blur | half the grass tufts and tree crumbs; only rubble and gravel cast shadows; the water is still |
 
-`?quality=high` forces the full chain. `window.diorama.stats().quality` says which one runs.
+- **Ultra** is the old full chain (`?quality=high`, the still scripts). Its settled frame is the same image as before the tiers.
+- **Low** replaces the lens blur with a tilt-shift band: the blur grows with the distance on screen from a horizontal band through the focus point. That keeps the miniature look without a depth pass.
+- **All tiers:**
+  - The shadow map is drawn once and kept, because the scene is static. It is redrawn only on a build, a view change, a resize or a tier change. Shadow casters therefore cost little, so the scatter keeps casting above Low. The darker meadow of Ultra and High comes from the ambient occlusion, which Medium and Low leave out.
+  - While the view moves, and for 150 ms after the last change, a cheap *draft* frame is drawn: scaled to 0.7, no MSAA, no ambient occlusion, 16 blur taps. When the view settles, one full frame for the tier follows.
+
+**How the tier is chosen:**
+1. `?quality=` or `?tier=` in the URL. `?quality=high` and `ultra` mean Ultra, `low` means Low, `medium` means Medium; `?tier=high` gives the High tier.
+2. Otherwise, the choice saved from the **Quality** menu (localStorage).
+3. Otherwise, **Auto**:
+   - A prior from the GPU name (`WEBGL_debug_renderer_info`): a software or weak GPU (swiftshader, llvmpipe, Mali, older Adreno) means Low; an integrated GPU means at most Medium.
+   - The prior is also capped by device memory, CPU cores, Save-Data, phones and tablets, and very high pixel ratios.
+   - Then, starting from the prior and going down, a few timed frames per tier. Auto picks the first tier whose settled frame takes ≤ 50 ms and whose draft frame takes ≤ 22 ms.
+
+**While running:** slow draft frames (> 22 ms on average during an interaction) first step the draft scale down (0.7 → 0.55 → 0.45), then, in Auto only, the tier. Raising them back needs three fast interactions in a row, and a dropped tier comes back at most once, so it never oscillates.
+
+`window.diorama.stats()` reports `quality` (the tier), `qualityChoice`, `qualitySource` (`url`, `saved` or `auto`), `gpu`, `timings` (prior, timed frames per tier), `draftScale` and `shadowCasters`. `diorama.frame()` draws a settled frame and `diorama.frame('draft')` a draft frame; both return milliseconds, with a full GPU sync.
 
 While the 5.4 MB kit loads, the page shows a progress message; if WebGL2 is missing or loading fails, it shows a visible error with the back link.
 
