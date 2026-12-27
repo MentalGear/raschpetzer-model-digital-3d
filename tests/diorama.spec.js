@@ -54,6 +54,32 @@ test('the diorama page builds its scene without errors', async ({ page }) => {
   expectNoErrors(errors);
 });
 
+test('the laid-channel setting: a control in the bar, faint by default, ?channel= switches it', async ({ page }) => {
+  const errors = collectErrors(page);
+  await serveApp(page);
+  const ready = () => page.waitForFunction(() => window.diorama && window.diorama.ready(), null, { timeout: READY_MS, polling: 500 });
+  await page.goto(DIORAMA + '?quality=low');
+  await ready();
+  const sel = page.locator('#channel');
+  await expect(sel).toBeVisible();
+  expect(await sel.evaluate(el => el.closest('#ui') !== null && el.closest('label').textContent.includes('Laid channel'))).toBe(true);
+  expect(await sel.locator('option').evaluateAll(o => o.map(x => x.value))).toEqual(['faint', 'on', 'off']);
+  await expect(sel).toHaveValue('faint');
+  let s = await page.evaluate(() => { const s = window.diorama.stats(); return { channel: s.channel, shown: s.channelShown, overlapsOK: s.overlaps.ok, landing: s.landingCheck }; });
+  expect(s).toMatchObject({ channel: 'faint', shown: true, overlapsOK: true });
+  expect(s.landing.ok).toBe(true);   // the landing and its card sit below the compressed band
+  // no figure is hidden behind a card in any view
+  for (const v of ['hero', 'cut', 'close', 'floor']) expect(await page.evaluate(v => { window.diorama.view(v); return window.diorama.screenCheck().figure_card; }, v)).toEqual([]);
+  for (const mode of ['on', 'off']) {
+    await page.goto(DIORAMA + '?quality=low&channel=' + mode);
+    await ready();
+    await expect(page.locator('#channel')).toHaveValue(mode);
+    s = await page.evaluate(() => { const s = window.diorama.stats(); return { channel: s.channel, shown: s.channelShown, figuresOK: Object.values(s.figcheck).every(f => f.ok) }; });
+    expect(s).toEqual({ channel: mode, shown: mode === 'on', figuresOK: true });
+  }
+  expectNoErrors(errors);
+});
+
 test('without WebGL2 the diorama page says so', async ({ page }) => {
   const errors = collectErrors(page);
   await serveApp(page);

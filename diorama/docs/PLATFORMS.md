@@ -52,6 +52,19 @@
    - Optional, for the app or tour text: "No wood or beam holes were found, so the platforms are a guess."
 5. **Do not** draw beam sockets, notches or footholds. None are documented, and the 1964 descent noted only chisel marks.
 
+### 3a. Where the landing sits relative to the compressed band (round 3)
+
+The advisor found the "maybe a ladder landing" drawn at about 32.2 m, inside the band that is drawn 5× shorter (then 2.5–33 m), although rule 3 says no landing may sit in the compressed middle.
+
+- **Cause.** The rings are drawn every 5 m from 3 m (spacing and start are both assumptions), so the lowest ring falls at 33 m, exactly on the edge of the 3 m bottom zone. The planks rest on the ring's upper ledge, which is 17 cm (the ring's half-height) above its centre, so the landing, and its card above it, were drawn on the squashed side of the edge.
+- **Options weighed.**
+  - *Move the ring series* (e.g. start at 3.5 m) so the lowest ring clears the edge: this swaps one unsupported number for another, chosen only to dodge a drawing boundary.
+  - *Drop rings that touch the band edge*: the lowest drawn ring would then be 28 m, inside the band, so P5 would lose its only "possible" landing (Auto would show nothing), and the foot ladder would have nowhere to end.
+  - *Make the true-scale bottom zone deep enough to hold the lowest ring* (chosen): the compression is a presentation device, not data, so it is the thing that should give way. The rings stay exactly where the stated assumption puts them.
+- **Rule (diorama.json `compression.bottomZone`).** Where rings are drawn, the bottom true-scale zone reaches from the gallery floor up past the lowest ring, its ledge and the landing card (`clearAboveLedgeM` 0.26 m above the ledge), rounded up to 0.5 m, and is never shallower than `trueBottomM` (3 m). At P5 this gives 3.5 m: the compressed band is now **2.5–32.5 m** ("the middle 30 m is drawn 5× shorter"), the 33 m ring, the planks (32.75–32.83 m) and the card are all drawn at true scale. The bracket and the ruler follow from the same numbers, so they stay correct.
+- Shafts without drawn rings (On mode, "illustrative") put the landing ledge just inside the bottom zone, so its card also stays below the band. The page reports this as `stats().landingCheck`.
+- The top ladder still ends at the 3 m ring, just inside the top of the band; it is unchanged (not a landing).
+
 **Teaching value:** high for the rings ("look, the Romans shaped the shaft on purpose"). It is **low and risky** for many platforms, which would present a guess as fact and confuse the basket-hauling story.
 
 ## 4. Per-shaft evidence for the "Platforms: Auto" setting
