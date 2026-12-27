@@ -144,7 +144,7 @@ function paintify(mat, opts = {}) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (opts.flock ? 'vWear = wear;' : 'vWear = 0.0;'))
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n{ vec4 wp = vec4(transformed,1.0);\n#ifdef USE_INSTANCING\n wp = instanceMatrix * wp;\n#endif\n vW = (modelMatrix * wp).xyz; }\nvGrain = grain;');
     if (opts.mask) sh.uniforms.tFaceMask = { value: FACE.tex };
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;\nvarying float vWear;\nuniform sampler2D tFaceMask;\nfloat holeGlow = 0.0;\nfloat wetK = 0.0;\n' + NOISE_GLSL + ZD_GLSL + SECTION_GLSL + DETAIL_GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;\nvarying float vWear;\nuniform sampler2D tFaceMask;\nfloat holeGlow = 0.0;\nfloat wetK = 0.0;\nfloat inkK = 0.0;\n' + NOISE_GLSL + ZD_GLSL + SECTION_GLSL + DETAIL_GLSL)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${opts.faint ? `diffuseColor.rgb *= 1.0 - ${FAINT.outline.toFixed(2)} * smoothstep(0.55, 0.92, 1.0 - abs(dot(normal, normalize(vViewPosition))));   // graphite outline at the silhouettes` : ''}
         ${kind === 7 ? 'totalEmissiveRadiance += vec3(1.0, 0.55, 0.22) * 0.6 * holeGlow;   // r6: lamp light from the P5 side spills through the hole' : ''}`)
@@ -178,7 +178,7 @@ function paintify(mat, opts = {}) {
             diffuseColor.rgb = mix(diffuseColor.rgb, rockC, rz);                 // hewn rock for ~8 cm along every opening
             diffuseColor.rgb *= 1.0 - 0.3*crev;                                  // 1-px crevice (>= 0.7 x wall)
             diffuseColor.rgb *= mix(1.0, 0.92 + 0.55*lit, lip);                  // lit bevel lip on edges facing the key light
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012,0.010,0.008), mk.b * 0.92); }` : ''}
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012,0.010,0.008), mk.b * 0.92); inkK = mk.b; }` : ''}
         ${opts.flock ? `diffuseColor.rgb *= mix(vec3(0.85,0.85,0.7), vec3(1.05,1.0,0.9), fbm(vW*2.2)) * (0.85+0.3*vnoise(vW*30.0));
           { float wr = clamp(pow(vWear,0.7)*(0.6+0.8*fbm(vW*2.2)),0.0,1.0);
             vec3 dirt = mix(vec3(0.16,0.10,0.05), vec3(0.30,0.22,0.12), fbm(vW*14.0));
@@ -277,6 +277,7 @@ const TXTG = new THREE.Group(); TXTG.rotation.x = -Math.PI / 2; TXTG.add(TXT.gro
 if (CHAN) TXTG.add(CHAN.section);   // cut faces of the laid channel, in the cut plane
 { const fm = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.521, 0.716, 0.888), roughness: 0.55 });
   paintify(fm, { section: true, kind: 4, mask: true }); FACES.front.material = fm; FACES.front.castShadow = FACES.front.receiveShadow = true;
+  FACES.front.userData.label = 'ink';   // the painted ruler and bracket are labels (inkK: the mask's ink channel)
   const fg = new THREE.Group(); fg.rotation.x = -Math.PI / 2; fg.add(FACES.front); scene.add(fg); }
 const buildMs = performance.now() - T0;
 // ---- figure contact check against the engine's own terrain / heap / gallery floor (analytic, same functions as the meshes) ----
@@ -751,14 +752,15 @@ function applyFillTier() { hemi.groundColor.copy(HEMI_GROUND); if (T.fill?.hemiG
 // labels kept out of the blur (tiers with keepLabelsSharp): label materials write alpha = 2 into the scene target and the post
 // pass uses the sharp image wherever alpha > 1.5. Other tiers write 1 (unchanged). Transparent plaques render alpha-tested.
 const LABEL_MARK = { value: 1.0 }, LABELS = [];
-function markLabel(m) { const mat = m.material, pc = mat.onBeforeCompile;
+function markLabel(m) { const mat = m.material, pc = mat.onBeforeCompile, pk = mat.customProgramCacheKey.bind(mat);
   if (m.userData.labelMaskCanvas) m.userData.labelMask = new THREE.CanvasTexture(m.userData.labelMaskCanvas);   // made here, after the build: a texture uuid draws on Math.random, which the card speckles also use
   mat.onBeforeCompile = (sh, r) => { pc?.call(mat, sh, r); sh.uniforms.labelMark = LABEL_MARK;
     const lm = m.userData.labelMask;   // only the texels this mask marks are labels (tags painted on a larger plate)
     if (lm) sh.uniforms.labelMaskTex = { value: lm };
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float labelMark;' + (lm ? '\nuniform sampler2D labelMaskTex;' : '') + '\nvoid main() {')
-      .replace(/}\s*$/, lm ? '\tgl_FragColor.a *= mix(1.0, labelMark, step(0.5, texture2D(labelMaskTex, vMapUv).r));\n}' : '\tgl_FragColor.a *= labelMark;\n}'); };
-  mat.customProgramCacheKey = () => 'label|' + (m.userData.labelMask ? 'mask|' : '') + (pc ? pc.toString() : ''); mat.userData.wasTransparent = mat.transparent; mat.needsUpdate = true; LABELS.push(m); }
+      .replace(/}\s*$/, lm ? '\tgl_FragColor.a *= mix(1.0, labelMark, step(0.5, texture2D(labelMaskTex, vMapUv).r));\n}'
+        : m.userData.label === 'ink' ? '\tgl_FragColor.a *= mix(1.0, labelMark, step(0.5, inkK));\n}' : '\tgl_FragColor.a *= labelMark;\n}'); };
+  mat.customProgramCacheKey = () => 'label|' + (m.userData.labelMask ? 'mask|' : '') + (m.userData.label === 'ink' ? 'ink|' : '') + pk(); mat.userData.wasTransparent = mat.transparent; mat.needsUpdate = true; LABELS.push(m); }
 function applyLabelTier() { const on = !!T.keepLabelsSharp; LABEL_MARK.value = on ? 2.0 : 1.0; post.uniforms.markSharp.value = on ? 1 : 0;
   for (const m of LABELS) { const tr = m.material.userData.wasTransparent && !on; if (m.material.transparent !== tr) { m.material.transparent = tr; m.material.needsUpdate = true; } } }
 function applyTier(name) {
@@ -793,10 +795,41 @@ function makeRT() {
   rtDHalf = new THREE.WebGLRenderTarget(Math.ceil(dw / 2), Math.ceil(dh / 2), { type: THREE.HalfFloatType });
   if (!T.ao) return;
   const aw = Math.floor(w * (T.aoScale || 1)), ah = Math.floor(h * (T.aoScale || 1));
-  if (!gtao) {   // AO radius ~ a figure's foot (prototype metres)
-    { const mr = Math.random; Math.random = rnd(4242); gtao = new GTAOPass(scene, camera, aw, ah, undefined, { radius: 0.45, distanceExponent: 1.2, thickness: 1.0, scale: 1.5, samples: 16 }, { radius: 6, rings: 2, samples: 16 }); Math.random = mr; }   // seeded denoise noise (GTAOPass uses Math.random): reproducible stills
-    gtao.output = GTAOPass.OUTPUT.Off;
+  if (!gtao) {   // AO radius ~ a figure's foot (prototype metres); thickness 0.6 (was 1.0): an occluder more than 0.6 m in front
+    // (the windlass roller before the carrier's basket) no longer casts a false dark halo on what is behind it
+    { const mr = Math.random; Math.random = rnd(4242); gtao = new GTAOPass(scene, camera, aw, ah, undefined, { radius: 0.45, distanceExponent: 1.2, thickness: 0.6, scale: 1.5, samples: 16 }, { radius: 6, rings: 2, samples: 16 }); Math.random = mr; }   // seeded denoise noise (GTAOPass uses Math.random): reproducible stills
+    gtao.output = GTAOPass.OUTPUT.Off; gtaoMaterialAwareGBuffer(gtao);
   } else gtao.setSize(aw, ah);
+}
+// GTAO's normal/depth pre-pass draws the whole scene with one MeshNormalMaterial (front faces only, no alpha test). That
+// fills the alpha-tested openings of the cut face (shaft, gallery: their AO and, on Ultra/High, the depth of field read the
+// face plane instead of the gallery behind it) and drops the back faces of double-sided meshes (basket and bucket insides,
+// grass tufts, cloth). Instead, each mesh gets a normal material with its own side and alpha test; every other mesh keeps
+// GTAO's own material, so its depth and normals are unchanged.
+function gtaoMaterialAwareGBuffer(pass) {
+  const base = pass.normalMaterial, variants = new Map();
+  const variant = (m) => {
+    const alpha = m.alphaTest > 0 && (m.alphaMap || m.map);
+    if (m.side === THREE.FrontSide && !alpha) return base;
+    const key = m.side + '|' + (alpha ? (m.alphaMap?.uuid || '') + '|' + (m.map?.uuid || '') + '|' + m.alphaTest : '');
+    let v = variants.get(key); if (v) return v;
+    v = new THREE.MeshNormalMaterial({ side: m.side }); v.blending = THREE.NoBlending;
+    if (alpha) { v.alphaTest = m.alphaTest; v.alphaMap = m.alphaMap || null; v.map = m.map || null;
+      v.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader
+        .replace('void main() {', '#include <map_pars_fragment>\n#include <alphamap_pars_fragment>\n#include <alphatest_pars_fragment>\nvoid main() {')
+        .replace('\tgl_FragColor = vec4( normalize( normal )', '\t#include <map_fragment>\n\t#include <alphamap_fragment>\n\t#include <alphatest_fragment>\n\tgl_FragColor = vec4( normalize( normal )'); }; }
+    variants.set(key, v); return v; };
+  const render = pass._renderOverride.bind(pass), cc = new THREE.Color();
+  pass._renderOverride = (renderer, overrideMaterial, target, clearColor, clearAlpha) => {
+    if (overrideMaterial !== base) return render(renderer, overrideMaterial, target, clearColor, clearAlpha);
+    const swapped = [];
+    scene.traverse((o) => { if (!o.isMesh) return; const m = o.material; if (Array.isArray(m) ? false : m.visible === false) return;
+      swapped.push([o, m]); o.material = Array.isArray(m) ? m.map(variant) : variant(m); });
+    renderer.getClearColor(cc); const ca = renderer.getClearAlpha(), ac = renderer.autoClear;
+    try { renderer.setRenderTarget(target); renderer.autoClear = false; renderer.setClearColor(clearColor); renderer.setClearAlpha(clearAlpha || 0); renderer.clear();
+      renderer.render(scene, pass.camera); }
+    finally { for (const [o, m] of swapped) o.material = m; renderer.autoClear = ac; renderer.setClearColor(cc); renderer.setClearAlpha(ca); }
+  };
 }
 const COMMON = /* glsl */`
   #include <packing>
