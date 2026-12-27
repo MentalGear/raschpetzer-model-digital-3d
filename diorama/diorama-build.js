@@ -592,7 +592,10 @@ export function buildChannel(ctx) {
       for (let k = 0; k < 3; k++) { const c = l + (d[i + k] - l) * (1 - C.faint.desaturate); d[i + k] = c + (P[k] * (0.55 + 0.45 * l / 255) - c) * C.faint.wash; } }
     g.putImageData(im, 0, 0); }
   // annotations, technical-drawing style (readable in the floor and close views): parts of the section and the 45 cm water space
+  const cvM = document.createElement('canvas'); cvM.width = cv.width; cvM.height = cv.height; const gM = cvM.getContext('2d');   // label mask: where the tags are
+  gM.fillStyle = '#000'; gM.fillRect(0, 0, cvM.width, cvM.height); gM.fillStyle = '#fff';
   const tag = (txt, xx, zz, px, ink, box) => { g.font = `600 ${px}px ${FONT}`; const w = g.measureText(txt).width;
+    gM.fillRect(X(xx) - w / 2 - 8, Y(zz) - px * 0.75, w + 16, px * 1.5);
     if (box) { g.fillStyle = box; g.fillRect(X(xx) - w / 2 - 5, Y(zz) - px * 0.62, w + 10, px * 1.24); }
     g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, X(xx), Y(zz)); };
   const sl = slabs.filter((q) => q[0] > C.x0 + 1.2).at(-3) || slabs.at(-1);
@@ -603,10 +606,11 @@ export function buildChannel(ctx) {
   const dx = coverEnd - 0.3;   // dimension: inside height of the channel
   g.strokeStyle = '#f4ecdc'; g.lineWidth = 3; g.beginPath(); g.moveTo(X(dx), Y(Z) - 2); g.lineTo(X(dx), Y(topZ) + 2);
   for (const [zz, sg] of [[Z, 1], [topZ, -1]]) { g.moveTo(X(dx) - 7, Y(zz) - sg * 9); g.lineTo(X(dx), Y(zz) - sg * 1); g.lineTo(X(dx) + 7, Y(zz) - sg * 9); }
-  g.stroke(); tag('45 cm', dx + 0.13, (Z + topZ) / 2 + 0.03, 30, CARD_INK, 'rgba(244,236,220,0.9)');
+  g.stroke(); gM.fillRect(X(dx) - 10, Y(topZ) - 4, 20, Y(Z) - Y(topZ) + 8); tag('45 cm', dx + 0.13, (Z + topZ) / 2 + 0.03, 30, CARD_INK, 'rgba(244,236,220,0.9)');
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(sx1 - sx0, sz1 - sz0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, alphaTest: 0.5, transparent: false }));
   plate.rotation.x = Math.PI / 2; plate.position.set((sx0 + sx1) / 2, -0.003, (sz0 + sz1) / 2); plate.name = 'channel_section';
+  plate.userData.label = true; plate.userData.labelMaskCanvas = cvM;   // only the tags and the 45 cm dimension are labels (texture made by the engine)
   return { meshes: [...stones, ballast], section: plate };
 }
 // black backstop behind the cavities: whatever sliver opens between meshes shows black rock, never the teal back face

@@ -704,7 +704,7 @@ function addScatter(model) {
 //            The still scripts use it (?quality=high or ultra). Its settled frame is the image of the pre-tier engine.
 //   high   : pixel ratio <= 2, GTAO at half size, 48 taps.
 //   medium : pixel ratio 1.25, 2x MSAA, no GTAO (the depth of field reads the scene depth), 32 taps, 1024 shadow map.
-//   low    : pixel ratio 1, FXAA instead of MSAA, 16 taps, 1024 shadow map with a short blur, half the grass tufts and tree
+//   low    : pixel ratio 1, no MSAA, 16 taps, 1024 shadow map with a short blur, half the grass tufts and tree
 //            crumbs (only rubble and gravel cast shadows), still water, +5 % saturation and contrast.
 //   medium and low (no GTAO): a darker hemisphere ground colour and darker grass roots (fill); labels kept out of the blur.
 // Every tier draws cheap 'draft' frames while the view moves (quality.draft) and one full frame when it settles.
@@ -752,9 +752,13 @@ function applyFillTier() { hemi.groundColor.copy(HEMI_GROUND); if (T.fill?.hemiG
 // pass uses the sharp image wherever alpha > 1.5. Other tiers write 1 (unchanged). Transparent plaques render alpha-tested.
 const LABEL_MARK = { value: 1.0 }, LABELS = [];
 function markLabel(m) { const mat = m.material, pc = mat.onBeforeCompile;
+  if (m.userData.labelMaskCanvas) m.userData.labelMask = new THREE.CanvasTexture(m.userData.labelMaskCanvas);   // made here, after the build: a texture uuid draws on Math.random, which the card speckles also use
   mat.onBeforeCompile = (sh, r) => { pc?.call(mat, sh, r); sh.uniforms.labelMark = LABEL_MARK;
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float labelMark;\nvoid main() {').replace(/}\s*$/, '\tgl_FragColor.a *= labelMark;\n}'); };
-  mat.customProgramCacheKey = () => 'label|' + (pc ? pc.toString() : ''); mat.userData.wasTransparent = mat.transparent; mat.needsUpdate = true; LABELS.push(m); }
+    const lm = m.userData.labelMask;   // only the texels this mask marks are labels (tags painted on a larger plate)
+    if (lm) sh.uniforms.labelMaskTex = { value: lm };
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float labelMark;' + (lm ? '\nuniform sampler2D labelMaskTex;' : '') + '\nvoid main() {')
+      .replace(/}\s*$/, lm ? '\tgl_FragColor.a *= mix(1.0, labelMark, step(0.5, texture2D(labelMaskTex, vMapUv).r));\n}' : '\tgl_FragColor.a *= labelMark;\n}'); };
+  mat.customProgramCacheKey = () => 'label|' + (m.userData.labelMask ? 'mask|' : '') + (pc ? pc.toString() : ''); mat.userData.wasTransparent = mat.transparent; mat.needsUpdate = true; LABELS.push(m); }
 function applyLabelTier() { const on = !!T.keepLabelsSharp; LABEL_MARK.value = on ? 2.0 : 1.0; post.uniforms.markSharp.value = on ? 1 : 0;
   for (const m of LABELS) { const tr = m.material.userData.wasTransparent && !on; if (m.material.transparent !== tr) { m.material.transparent = tr; m.material.needsUpdate = true; } } }
 function applyTier(name) {
@@ -764,7 +768,7 @@ function applyTier(name) {
   if (key.shadow.mapSize.x !== sh.map) { key.shadow.mapSize.set(sh.map, sh.map); key.shadow.map?.dispose(); key.shadow.map = null; key.shadow.mapPass?.dispose(); key.shadow.mapPass = null; }
   key.shadow.radius = sh.radius; key.shadow.blurSamples = sh.blur;
   applyScatterTier(); applyFillTier(); applyLabelTier(); makeRT(); invalidateShadows(); dirty = true; updateQualityUI();
-  const u = post.uniforms; u.fxaa.value = T.fxaa ? 1 : 0; u.gradeSat.value = T.grade?.saturation ?? 1.0; u.gradeCon.value = T.grade?.contrast ?? 1.0;
+  const u = post.uniforms; u.gradeSat.value = T.grade?.saturation ?? 1.0; u.gradeCon.value = T.grade?.contrast ?? 1.0;
 }
 function updateQualityUI() {
   const sel = document.getElementById('quality'); if (!sel) return;
@@ -829,37 +833,24 @@ const dofMat = (n) => DOF[n] ||= new THREE.ShaderMaterial({ uniforms: U(), defin
   }` });
 // pass 2 (full res): 9-tap tent upsample of the blur, composite over the sharp image, grade, tone map, grain + dither
 const post = new THREE.ShaderMaterial({ uniforms: { ...U(), tBlur: { value: null }, halfTexel: { value: new THREE.Vector2() }, mini: { value: 1 }, seed: { value: 0 },
-    markSharp: { value: 0 }, fxaa: { value: 0 }, gradeSat: { value: 1 }, gradeCon: { value: 1 } },   // per tier (applyTier); 0/1/1 = the original pass
+    markSharp: { value: 0 }, gradeSat: { value: 1 }, gradeCon: { value: 1 } },   // per tier (applyTier); 0/1/1 = the original pass
   vertexShader: VS, depthTest: false, depthWrite: false, fragmentShader: COMMON + /* glsl */`
-  uniform sampler2D tBlur; uniform vec2 halfTexel; uniform float mini, seed, markSharp, fxaa, gradeSat, gradeCon;
+  uniform sampler2D tBlur; uniform vec2 halfTexel; uniform float mini, seed, markSharp, gradeSat, gradeCon;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-  float lumaT(vec3 c){ return dot(c / (1.0 + c), vec3(0.299, 0.587, 0.114)); }
-  vec3 fxaaCol(vec2 uv){   // FXAA (tiers without MSAA): edge-directed 1-pixel antialiasing of the scene image
-    vec3 m = colAO(uv), nw = colAO(uv + vec2(-1.0, -1.0) * texel), ne = colAO(uv + vec2(1.0, -1.0) * texel),
-         sw = colAO(uv + vec2(-1.0, 1.0) * texel), se = colAO(uv + vec2(1.0, 1.0) * texel);
-    float lM = lumaT(m), lNW = lumaT(nw), lNE = lumaT(ne), lSW = lumaT(sw), lSE = lumaT(se);
-    float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
-    if (lMax - lMin < max(0.0312, lMax * 0.125)) return m;
-    vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
-    float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
-    dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), -8.0, 8.0) * texel;
-    vec3 a = 0.5 * (colAO(uv - dir / 6.0) + colAO(uv + dir / 6.0));
-    vec3 b = 0.5 * a + 0.25 * (colAO(uv - dir * 0.5) + colAO(uv + dir * 0.5));
-    float lB = lumaT(b); return (lB < lMin || lB > lMax) ? a : b;
-  }
   void main(){
-    vec3 col = fxaa > 0.5 ? fxaaCol(vUv) : colAO(vUv);
+    bool lab = markSharp > 0.5 && texture2D(tColor, vUv).a > 1.5;   // a label pixel: no blur, no extra grade (text stays crisp)
+    vec3 col = colAO(vUv);
     if (mini > 0.5) {
       vec4 b = vec4(0.0); float tw = 0.0;
       for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { float w = (2.0 - abs(float(x))) * (2.0 - abs(float(y)));
         b += texture2D(tBlur, vUv + vec2(x, y) * halfTexel) * w; tw += w; }
       b /= tw;
-      if (markSharp > 0.5 && texture2D(tColor, vUv).a > 1.5) b.a = 0.0;   // labels stay sharp
+      if (lab) b.a = 0.0;   // labels stay sharp
       col = mix(col, b.rgb, b.a);
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       float mx = max(col.r, max(col.g, col.b)), sv = mx > 1e-4 ? (mx - min(col.r, min(col.g, col.b))) / mx : 0.0;
-      col = mix(vec3(l), col, (1.0 + 0.25 * (1.0 - sv)) * gradeSat) * vec3(1.03, 1.0, 0.96);   // vibrance: boosts only dull colours
-      col = 0.18 * pow(max(col, 0.0) / 0.18, vec3(1.35 * gradeCon));   // 'medium-high contrast' look, as the Cycles AgX grade
+      col = mix(vec3(l), col, (1.0 + 0.25 * (1.0 - sv)) * (lab ? 1.0 : gradeSat)) * vec3(1.03, 1.0, 0.96);   // vibrance: boosts only dull colours
+      col = 0.18 * pow(max(col, 0.0) / 0.18, vec3(1.35 * (lab ? 1.0 : gradeCon)));   // 'medium-high contrast' look, as the Cycles AgX grade
       vec2 q = vUv - 0.5; col *= 1.0 - 0.5 * dot(q, q) * 1.6;
     }
     gl_FragColor = vec4(col, 1.0);

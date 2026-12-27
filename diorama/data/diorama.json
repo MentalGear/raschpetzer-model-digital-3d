@@ -824,7 +824,7 @@
   }
  },
  "quality": {
-  "_doc": "Render quality tiers (diorama-rt.js 'quality tiers'; README 'Quality tiers'). Every value here can change at run time without a reload. dprMax: cap on the pixel ratio (null: native). msaa: samples of the main target. ao: GTAO on/off, aoScale its render size. dof: 'lens' (thin-lens depth of field from the depth buffer). dofTaps: gather taps of the half-size blur. shadow: VSM map size, radius and blur samples (the map is rendered once and kept: the scene is static). scatterCast: scatter kinds that cast shadows ('all' or a list; the rest only receive). The shadow map is static, so casters cost only when it is redrawn (view change, resize, tier change); in the stills the scatter's own shadows make no measurable difference (the dark mass of the meadow is the ambient occlusion), so only Low trims them. scatterDensity: share of each scatter kind drawn. water: the seepage water animates. keepLabelsSharp: cards, signs, plaques and markers are kept out of the blur. fill: tiers without GTAO: hemiGround scales the hemisphere light's ground colour, rootDark darkens the grass blade bases. fxaa: 1-pixel FXAA of the scene image (for tiers without MSAA). grade: saturation and contrast factors on the post grade.",
+  "_doc": "Render quality tiers (diorama-rt.js 'quality tiers'; README 'Quality tiers'). Every value here can change at run time without a reload. dprMax: cap on the pixel ratio (null: native). msaa: samples of the main target. ao: GTAO on/off, aoScale its render size. dof: 'lens' (thin-lens depth of field from the depth buffer). dofTaps: gather taps of the half-size blur. shadow: VSM map size, radius and blur samples (the map is rendered once and kept: the scene is static). scatterCast: scatter kinds that cast shadows ('all' or a list; the rest only receive). The shadow map is static, so casters cost only when it is redrawn (view change, resize, tier change); in the stills the scatter's own shadows make no measurable difference (the dark mass of the meadow is the ambient occlusion), so only Low trims them. scatterDensity: share of each scatter kind drawn. water: the seepage water animates. keepLabelsSharp: cards, signs, plaques and markers are kept out of the blur. fill: tiers without GTAO: hemiGround scales the hemisphere light's ground colour, rootDark darkens the grass blade bases. grade: saturation and contrast factors on the post grade.",
   "default": "auto",
   "order": [
    "low",
@@ -915,12 +915,11 @@
      "hemiGround": 0.8,
      "rootDark": 0.8
     },
-    "fxaa": true,
-    "grade": {
+        "grade": {
      "saturation": 1.05,
      "contrast": 1.05
     },
-    "_note": "the lens blur stays (16 taps) so Low still reads as a miniature; FXAA instead of MSAA; a slightly stronger grade"
+    "_note": "the lens blur stays (16 taps) so Low still reads as a miniature; a slightly stronger grade (not on labels)"
    }
   },
   "draft": {
