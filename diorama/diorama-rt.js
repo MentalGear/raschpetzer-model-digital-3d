@@ -908,7 +908,7 @@ const VIEWS = {
   hero:  { pos: B(28, -34, 22), tgt: B(0, 4, -6.6), foc: B(1.0, 0, -5.0), lens: 41, ap: 7, max: 14 },   // r6: focus on the middle of the cut face (all face labels sharp)   // r4: 1 m lower aim + 41 mm: tree tops in frame   // wider than round 1 so the plaques fit
   cut:   { pos: B(3, -33, -4), tgt: B(0.4, 2, -6.2), foc: B(0.6, 0, -6), lens: 45, ap: 4, max: 8 },
   close: { pos: B(4.2, -5.6, 5.2), tgt: B(-0.4, 1.4, 0.9), foc: B(-0.6, 0.3, 1.0), lens: 60, ap: 58, max: 60, ev: 0.2 },   // r5: +0.2 EV
-  floor: { pos: B(-3.4, -5.0, Z_FLOOR + 1.9), tgt: B(-3.9, 0.25, Z_FLOOR - 0.05), foc: B(-4.8, 0.1, Z_FLOOR + 0.2), lens: 24, ap: 14, max: 22, ev: 0.35 },   // low close-up of the gallery floor (seepage, channel stones)
+  floor: { pos: B(-3.4, -5.0, Z_FLOOR + 1.9), tgt: B(-3.9, 0.25, Z_FLOOR - 0.05), foc: B(-3.3, 0.2, Z_FLOOR + 0.35), lens: 24, ap: 7, max: 22, ev: 0.35 },   // focus in the gallery (5.2-5.9 m deep: stone-cutter, channel, back wall), aperture halved so all of it stays sharp   // low close-up of the gallery floor (seepage, channel stones)
 };
 let focusPoint = new THREE.Vector3(), cutOnly = [], smallOnly = [];
 function setLens(mm) { camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan((18 / camera.aspect) / mm)); camera.updateProjectionMatrix(); }
