@@ -822,5 +822,152 @@
    "water_jug": "jug inside the water boy's tunic: swung 28 degrees out from the hip and moved 3.5 cm west, 2.8 cm out, the neck still in his hand",
    "bush26_0": "the water boy stood in this bush: bush moved 29 cm west, 20 cm into the block"
   }
+ },
+ "quality": {
+  "_doc": "Render quality tiers (diorama-rt.js 'quality tiers'; README 'Quality tiers'). Every value here can change at run time without a reload. dprMax: cap on the pixel ratio (null: native). msaa: samples of the main target. ao: GTAO on/off, aoScale its render size. dof: 'lens' (thin-lens depth of field from the depth buffer). dofTaps: gather taps of the half-size blur. shadow: VSM map size, radius and blur samples (the map is rendered once and kept: the scene is static). scatterCast: scatter kinds that cast shadows ('all' or a list; the rest only receive). The shadow map is static, so casters cost only when it is redrawn (view change, resize, tier change); in the stills the scatter's own shadows make no measurable difference (the dark mass of the meadow is the ambient occlusion), so only Low trims them. scatterDensity: share of each scatter kind drawn. water: the seepage water animates. keepLabelsSharp: cards, signs, plaques and markers are kept out of the blur. fill: tiers without GTAO: hemiGround scales the hemisphere light's ground colour, rootDark darkens the grass blade bases. grade: saturation and contrast factors on the post grade.",
+  "default": "auto",
+  "order": [
+   "low",
+   "medium",
+   "high",
+   "ultra"
+  ],
+  "tiers": {
+   "ultra": {
+    "label": "Ultra",
+    "dprMax": null,
+    "msaa": 4,
+    "ao": true,
+    "aoScale": 1,
+    "dof": "lens",
+    "dofTaps": 80,
+    "shadow": {
+     "map": 2048,
+     "radius": 14,
+     "blur": 16
+    },
+    "scatterCast": "all",
+    "scatterDensity": {},
+    "water": true,
+    "_note": "today's full image chain at the native pixel ratio; the still scripts (?quality=high)"
+   },
+   "high": {
+    "label": "High",
+    "dprMax": 2,
+    "msaa": 4,
+    "ao": true,
+    "aoScale": 0.5,
+    "dof": "lens",
+    "dofTaps": 48,
+    "shadow": {
+     "map": 2048,
+     "radius": 14,
+     "blur": 16
+    },
+    "scatterCast": "all",
+    "scatterDensity": {},
+    "water": true
+   },
+   "medium": {
+    "label": "Medium",
+    "dprMax": 1.25,
+    "msaa": 2,
+    "ao": false,
+    "dof": "lens",
+    "dofTaps": 32,
+    "shadow": {
+     "map": 1024,
+     "radius": 7,
+     "blur": 8
+    },
+    "scatterCast": "all",
+    "scatterDensity": {},
+    "water": true,
+    "keepLabelsSharp": true,
+    "fill": {
+     "hemiGround": 0.8,
+     "rootDark": 0.8
+    }
+   },
+   "low": {
+    "label": "Low",
+    "dprMax": 1,
+    "msaa": 0,
+    "ao": false,
+    "dof": "lens",
+    "dofTaps": 16,
+    "shadow": {
+     "map": 1024,
+     "radius": 4,
+     "blur": 4
+    },
+    "scatterCast": [
+     "rubble",
+     "gravel"
+    ],
+    "scatterDensity": {
+     "tuft": 0.5,
+     "crumb": 0.5
+    },
+    "water": false,
+    "keepLabelsSharp": true,
+    "fill": {
+     "hemiGround": 0.8,
+     "rootDark": 0.8
+    },
+        "grade": {
+     "saturation": 1.05,
+     "contrast": 1.05
+    },
+    "_note": "the lens blur stays (16 taps) so Low still reads as a miniature; a slightly stronger grade (not on labels)"
+   }
+  },
+  "draft": {
+   "_doc": "while the view moves (and settleMs after the last change) a cheap frame is drawn: no GTAO, no MSAA, the render scaled down (scales: the adaptive steps), at most dofTaps blur taps; then one full frame for the tier",
+   "settleMs": 150,
+   "scales": [
+    0.7,
+    0.55,
+    0.45
+   ],
+   "dofTaps": 16
+  },
+  "auto": {
+   "_doc": "startup choice: a prior from the GPU name and the device, then a few timed frames; the highest tier (not above the prior) whose settled and draft frames fit the budgets. While running, slow draft frames step the draft scale down, then the tier (auto only); raising is slower (hysteresis) and happens at most once.",
+   "budgetSettledMs": 50,
+   "budgetDraftMs": 22,
+   "timedFrames": 3,
+   "weakGpu": [
+    "swiftshader",
+    "llvmpipe",
+    "softpipe",
+    "software",
+    "mali",
+    "adreno (tm) 5",
+    "adreno (tm) 4",
+    "adreno (tm) 3",
+    "powervr",
+    "videocore"
+   ],
+   "integratedGpu": [
+    "intel",
+    "uhd graphics",
+    "iris",
+    "radeon graphics",
+    "radeon(tm) graphics",
+    "vega",
+    "adreno",
+    "apple gpu"
+   ],
+   "discreteGpu": [
+    "nvidia",
+    "geforce",
+    "rtx",
+    "quadro",
+    "radeon rx",
+    "radeon pro",
+    "apple m"
+   ]
+  }
  }
 }

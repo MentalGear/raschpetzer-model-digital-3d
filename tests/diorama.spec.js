@@ -1,6 +1,6 @@
 // The miniature diorama page (diorama/, its own ES-module three.js scene) and its link in the
-// app's main panel. The diorama runs with ?quality=low here: software WebGL is slow, and low
-// quality drops the ambient-occlusion pass (see diorama/README.md, "Quality fallback").
+// app's main panel. The diorama runs with ?quality=low here: software WebGL is slow, and the low
+// tier drops the ambient-occlusion pass and MSAA (see diorama/README.md, "Quality tiers").
 import { test, expect } from '@playwright/test';
 import { openApp, serveApp, APP_ORIGIN, expectNoErrors } from './harness.js';
 
@@ -77,6 +77,52 @@ test('the laid-channel setting: a control in the bar, faint by default, ?channel
     s = await page.evaluate(() => { const s = window.diorama.stats(); return { channel: s.channel, shown: s.channelShown, figuresOK: Object.values(s.figcheck).every(f => f.ok) }; });
     expect(s).toEqual({ channel: mode, shown: mode === 'on', figuresOK: true });
   }
+  expectNoErrors(errors);
+});
+
+test('quality tiers: auto picks Low on software WebGL, the menu switches and saves, ?quality= overrides', async ({ page }) => {
+  const errors = collectErrors(page);
+  await serveApp(page);
+  const ready = () => page.waitForFunction(() => window.diorama && window.diorama.ready(), null, { timeout: READY_MS, polling: 500 });
+  const q = () => page.evaluate(() => { const s = window.diorama.stats(); return { quality: s.quality, choice: s.qualityChoice, source: s.qualitySource, pixelRatio: s.pixelRatio, gpu: s.gpu }; });
+  // auto: the software renderer is a known weak GPU, so the prior is Low (no timed frames)
+  await page.goto(DIORAMA);
+  await ready();
+  const sel = page.locator('#quality');
+  await expect(sel).toBeVisible();
+  expect(await sel.evaluate(el => el.closest('#ui') !== null && el.closest('label').textContent.includes('Quality'))).toBe(true);
+  expect(await sel.locator('option').evaluateAll(o => o.map(x => x.value))).toEqual(['auto', 'ultra', 'high', 'medium', 'low']);
+  await expect(sel).toHaveValue('auto');
+  await expect(sel.locator('option[value="auto"]')).toHaveText('Auto (Low)');
+  let s = await q();
+  expect(s).toMatchObject({ quality: 'low', choice: 'auto', source: 'auto', pixelRatio: 1 });
+  expect(s.gpu.toLowerCase()).toContain('swiftshader');
+  expect((await page.evaluate(() => window.diorama.stats().qualityReason)).toLowerCase()).toContain('swiftshader');   // Auto says why
+  expect(await page.evaluate(() => window.diorama.frame())).toBeGreaterThan(0);   // Low's chain (label marks) draws
+  // the menu switches at run time (no reload) and saves the choice
+  await sel.selectOption('medium');
+  s = await q();
+  expect(s).toMatchObject({ quality: 'medium', choice: 'medium', source: 'saved' });
+  expect(await page.evaluate(() => localStorage.getItem('diorama.quality'))).toBe('medium');
+  expect(await page.evaluate(() => window.diorama.stats().tier.msaa)).toBe(2);
+  // a reload keeps the saved choice; the URL overrides it; the old values keep working
+  await page.goto(DIORAMA);
+  await ready();
+  expect(await q()).toMatchObject({ quality: 'medium', source: 'saved' });
+  await expect(page.locator('#quality')).toHaveValue('medium');
+  await page.goto(DIORAMA + '?quality=low');
+  await ready();
+  expect(await q()).toMatchObject({ quality: 'low', source: 'url' });
+  await page.goto(DIORAMA + '?tier=high');
+  await ready();
+  expect(await q()).toMatchObject({ quality: 'high', source: 'url' });
+  expect(await page.evaluate(() => window.diorama.stats().tier.dofTaps)).toBe(48);
+  // ?quality=high is still the full chain (Ultra); a settled and a draft frame both draw
+  await page.goto(DIORAMA + '?quality=high&headless');
+  await ready();
+  expect(await q()).toMatchObject({ quality: 'ultra', source: 'url' });
+  expect(await page.evaluate(() => window.diorama.stats().shadowCasters)).toEqual(expect.arrayContaining(['tuft', 'crumb', 'gravel', 'rubble']));
+  expect(await page.evaluate(() => window.diorama.frame('draft'))).toBeGreaterThan(0);
   expectNoErrors(errors);
 });
 
